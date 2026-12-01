@@ -171,7 +171,7 @@ export const KnowledgeContextPanel: FC<KnowledgeContextPanelProps> = ({
               <nav className="kd-outline" aria-label="Record outline">
                 {outline.length === 0 ? (
                   <p className="kd-panel-empty">
-                    Headings appear here. Start a line with <code>#</code> or use the heading buttons.
+                    Headings appear here. Start a line with <code>#</code>, or select a line and choose a heading.
                   </p>
                 ) : (
                   <ol>

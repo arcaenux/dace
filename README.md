@@ -92,6 +92,12 @@ Dace works offline. It only goes online to:
 | `Alt+Shift+1` … `Alt+Shift+3` | Reader layout: Reading, Research, Writing |
 | `Esc` | Close the open overlay, or leave Focus Space |
 
+Shortcuts don't reach Dace while you are typing inside the side browser
+(click anywhere in Dace first). In the Terminal, `Ctrl+K`, `Ctrl+B`, `Ctrl+N`,
+`Ctrl+O`, `Ctrl+R` and `Ctrl+S` go to the shell. See
+[docs/QUALITY-PASS.md](docs/QUALITY-PASS.md) for what has been tested on each
+platform.
+
 ---
 
 ## Development

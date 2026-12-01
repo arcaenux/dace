@@ -17,6 +17,7 @@ import {
   activityFromHash,
   hashForActivity,
   isWorkspaceActivity,
+  ACTIVITY_NAMES,
 } from "./workspaceNavigation";
 import { buildCommandList } from "../core/commandRegistry";
 import { useKeyboardShortcuts } from "../core/useKeyboardShortcuts";
@@ -603,7 +604,7 @@ export const WorkspaceShell: FC = () => {
         >
           <div className="central-workspace">
               {activeActivity === "workspace" && (
-                <WorkspaceErrorBoundary workspace="Workspace Home">
+                <WorkspaceErrorBoundary workspace="Home">
                 <WorkspaceIntro
                   onOpenCommands={() => openOverlay("command-palette")}
                   onOpenShortcuts={() => openOverlay("shortcut-reference")}
@@ -704,17 +705,7 @@ export const WorkspaceShell: FC = () => {
                   Current Activity
                 </div>
                 <div style={{ fontWeight: 600, color: "var(--text-primary)", marginTop: "4px" }}>
-                  {activeActivity === "workspace"
-                    ? "Workspace Home"
-                    : activeActivity === "knowledge-desk"
-                    ? "Knowledge Desk"
-                    : activeActivity === "knowledge-graph"
-                    ? "Knowledge Graph"
-                    : activeActivity === "reader"
-                    ? "Research Reader"
-                    : activeActivity === "terminal"
-                    ? "Terminal"
-                    : "Settings"}
+                  {ACTIVITY_NAMES[activeActivity]}
                 </div>
               </div>
 
@@ -734,7 +725,7 @@ export const WorkspaceShell: FC = () => {
         </ContextualPanel>
       </main>
         <AssistantPanel
-          open={isAssistantOpen && !isFocusSpace}
+          open={isAssistantOpen}
           suspended={activeOverlay !== null || closeError !== null}
           onClose={() => setIsAssistantOpen(false)}
           onShowNotice={showNotice}

@@ -300,7 +300,12 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
   useImperativeHandle(
     ref,
     () => ({
-      focus: () => editor?.commands.focus(),
+      focus: () => {
+        if (!editor) return;
+        // Tiptap's focus waits a frame; take focus now so fast typing lands here.
+        editor.view.focus();
+        editor.commands.focus();
+      },
       run: (action) => {
         if (!editor) return;
         if (action === "link") openLink();

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal, type ITheme } from "@xterm/xterm";
+import { isAppShortcutInTerminal } from "../core/keyRules.ts";
 import "@xterm/xterm/css/xterm.css";
 import { useSettings } from "../settings/SettingsContext";
 import { terminalFontStack } from "../settings/fonts";
@@ -151,6 +152,8 @@ export function TerminalView({ onNotice }: TerminalViewProps) {
       });
       const fit = new FitAddon();
       terminal.loadAddon(fit);
+      // xterm swallows every key it handles; hand app-only shortcuts back.
+      terminal.attachCustomKeyEventHandler((event) => !isAppShortcutInTerminal(event));
 
       const container = containersRef.current.get(sessionId);
       if (container) {

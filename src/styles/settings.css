@@ -27,7 +27,7 @@ html[data-reduced-motion="true"] *::after {
 .settings-view {
   display: grid;
   /* The nav column grows by the rail curve's overhang so no label sits under it. */
-  grid-template-columns: calc(200px + var(--rail-safe-left, 0px) * 1.4) minmax(0, 1fr);
+  grid-template-columns: minmax(calc(200px + var(--rail-safe-left, 0px) * 1.4), max-content) minmax(0, 1fr);
   height: 100%;
   min-height: 0;
   background: var(--bg-app);
@@ -76,6 +76,7 @@ html[data-reduced-motion="true"] *::after {
 }
 
 .settings-nav-item span {
+  white-space: nowrap;
   font-size: var(--type-body);
   font-weight: var(--font-weight-medium);
 }
@@ -92,6 +93,12 @@ html[data-reduced-motion="true"] *::after {
   min-height: 0;
   padding: var(--space-5) var(--space-6);
   overflow-y: auto;
+}
+
+/* On wide screens keep each control near its label. */
+.settings-content > * {
+  width: 100%;
+  max-width: 920px;
 }
 
 .settings-header {

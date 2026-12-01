@@ -45,6 +45,8 @@ export interface RecordEditorProps {
   previousRecordTitle?: string | null;
   /** Small panel toggles rendered at the end of the editor bar. */
   trailingControls?: ReactNode;
+  /** Put the cursor in the title (selected) when the editor opens. */
+  autoFocusTitle?: boolean;
 }
 
 const statusLabels: Record<SaveStatus, string> = {
@@ -67,6 +69,7 @@ export const RecordEditor = forwardRef<RecordEditorHandle, RecordEditorProps>(fu
     onNavigateBack,
     previousRecordTitle,
     trailingControls,
+    autoFocusTitle = false,
   },
   ref
 ) {
@@ -285,6 +288,18 @@ export const RecordEditor = forwardRef<RecordEditorHandle, RecordEditorProps>(fu
       }
     };
   }, [flushSave, record.id]);
+
+  // A record that was just created is ready to be named straight away.
+  useEffect(() => {
+    if (!autoFocusTitle) return;
+    const frame = requestAnimationFrame(() => {
+      const textarea = titleTextareaRef.current;
+      if (!textarea) return;
+      textarea.focus();
+      textarea.select();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [autoFocusTitle, record.id]);
 
   // Long titles wrap naturally instead of being clipped by a single-line input.
   useLayoutEffect(() => {
