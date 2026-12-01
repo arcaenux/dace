@@ -9,6 +9,34 @@ and Dace uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+---
+
+## [0.1.1] — 2026-12-01
+
+### Fixed
+- `Ctrl+Shift+R`, `F5` and `Ctrl+R` reloaded the whole app (losing unsaved
+  work) outside the Reader; the browser engine's print, find and caret keys
+  are now claimed too
+- The side browser could not be opened in Focus Space
+- Dace stayed in Focus Space after full screen was left another way (the
+  window manager's own key on Linux, Windows Snap)
+- App shortcuts (`F11`, `Alt+1`…`6`, `Ctrl+Shift+P/A/L/F`) did nothing while the
+  Terminal had focus
+- `Alt+1`…`6` failed on keyboard layouts whose number row types other
+  characters
+- After `Ctrl+N`, typing went nowhere; new records now open with the title
+  ready, and fast typing after Enter lands in the body
+- At the smallest window size the rail's Settings icon sat under its footer
+  buttons, and Home was cut off at the bottom
+- Buttons and Settings menu labels wrapped onto two lines; Settings stretched
+  across very wide screens
+- Home was called "Workspace" in some places; Settings showed raw ids; the
+  Graph said "Concept" where the rest of the app says "record"
+
+---
+
+## [0.1.0] — 2026-11-27
+
 ### Added
 
 **Writing**
@@ -66,24 +94,6 @@ and Dace uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and have scrollable lists
 
 ### Fixed
-- `Ctrl+Shift+R`, `F5` and `Ctrl+R` reloaded the whole app (losing unsaved
-  work) outside the Reader; the browser engine's print, find and caret keys
-  are now claimed too
-- The side browser could not be opened in Focus Space
-- Dace stayed in Focus Space after full screen was left another way (the
-  window manager's own key on Linux, Windows Snap)
-- App shortcuts (`F11`, `Alt+1`…`6`, `Ctrl+Shift+P/A/L/F`) did nothing while the
-  Terminal had focus
-- `Alt+1`…`6` failed on keyboard layouts whose number row types other
-  characters
-- After `Ctrl+N`, typing went nowhere; new records now open with the title
-  ready, and fast typing after Enter lands in the body
-- At the smallest window size the rail's Settings icon sat under its footer
-  buttons, and Home was cut off at the bottom
-- Buttons and Settings menu labels wrapped onto two lines; Settings stretched
-  across very wide screens
-- Home was called "Workspace" in some places; Settings showed raw ids; the
-  Graph said "Concept" where the rest of the app says "record"
 - PDFs could not open in release builds (the content security policy blocked
   loading the file); documents are now passed directly and previews use local
   blob URLs

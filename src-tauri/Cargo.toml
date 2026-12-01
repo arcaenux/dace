@@ -1,6 +1,6 @@
 [package]
 name = "dace"
-version = "0.1.0"
+version = "0.1.1"
 description = "Dace — Research workspace"
 authors = ["arcaenux"]
 edition = "2024"
