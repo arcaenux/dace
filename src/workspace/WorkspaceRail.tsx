@@ -1,6 +1,7 @@
-import { CSSProperties, FC, RefObject, useMemo } from "react";
+import { CSSProperties, FC, RefObject, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, ChevronLeft, ChevronRight, FileText, Home, Network, PanelRight, Settings2, SquareTerminal } from "lucide-react";
 import { WorkspaceActivityId } from "../core/types";
+import { railScale } from "./workspaceNavigation";
 
 interface WorkspaceRailProps {
   activeActivity: WorkspaceActivityId;
@@ -31,7 +32,7 @@ interface OrbitNode {
  * Peak at x = 94.5px, y = 320px.
  */
 const navItems: OrbitNode[] = [
-  { id: "workspace", label: "Workspace", code: "01", icon: Home, x: 45, y: 112 },
+  { id: "workspace", label: "Home", code: "01", icon: Home, x: 45, y: 112 },
   { id: "knowledge-desk", label: "Knowledge Desk", code: "02", icon: BookOpen, x: 77, y: 190 },
   { id: "reader", label: "Research Reader", code: "03", icon: FileText, x: 93, y: 272 },
   { id: "knowledge-graph", label: "Knowledge Graph", code: "04", icon: Network, x: 93, y: 368 },
@@ -57,17 +58,32 @@ export const WorkspaceRail: FC<WorkspaceRailProps> = ({
     [activeActivity]
   );
 
+  const railRef = useRef<HTMLElement | null>(null);
+  const [scale, setScale] = useState(1);
+  const isRendered = !((isFocusSpace || hidden) && !isOverlayOpen);
+
+  useLayoutEffect(() => {
+    const rail = railRef.current;
+    if (!rail || typeof ResizeObserver === "undefined") return;
+    const update = () => setScale(railScale(rail.clientHeight));
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(rail);
+    return () => observer.disconnect();
+  }, [isRendered]);
+
   const isEffectivelyCollapsed = isCollapsed && !isOverlayOpen;
-  if ((isFocusSpace || hidden) && !isOverlayOpen) return null;
+  if (!isRendered) return null;
 
   const haloStyle = {
     "--active-x": `${activeNode.x}px`,
-    "--active-y": `${activeNode.y}px`,
+    "--active-y": `${activeNode.y * scale}px`,
   } as CSSProperties;
 
   return (
     <>
     <aside
+      ref={railRef}
       className={`workspace-rail ${isEffectivelyCollapsed ? "is-collapsed" : ""} ${compact ? "is-compact" : ""} ${isOverlayOpen ? "is-overlay" : ""}`}
       aria-label="Primary navigation"
       aria-hidden={isEffectivelyCollapsed}
@@ -78,7 +94,13 @@ export const WorkspaceRail: FC<WorkspaceRailProps> = ({
       </div>
 
       {/* Curved sidebar silhouette and orbital track */}
-      <svg className="rail-orbit" width="140" height="100%" aria-hidden="true">
+      <svg
+        className="rail-orbit"
+        width="140"
+        height="100%"
+        aria-hidden="true"
+        style={{ transform: `scaleY(${scale})`, transformOrigin: "top left" }}
+      >
         {/* 1. Curved sidebar surface fill matching the icon arrangement */}
         <path
           className="rail-curved-fill"
@@ -128,7 +150,7 @@ export const WorkspaceRail: FC<WorkspaceRailProps> = ({
               style={
                 {
                   "--node-x": `${item.x}px`,
-                  "--node-y": `${item.y}px`,
+                  "--node-y": `${item.y * scale}px`,
                 } as CSSProperties
               }
             >

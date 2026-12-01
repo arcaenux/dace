@@ -25,7 +25,7 @@ fn greet(name: &str) -> String {
 
 #[allow(dead_code)]
 #[tauri::command]
-fn toggle_fullscreen(window: tauri::Window) -> Result<bool, String> {
+async fn toggle_fullscreen(window: tauri::Window) -> Result<bool, String> {
     let is_fs = window.is_fullscreen().map_err(|e| e.to_string())?;
     let next_state = !is_fs;
     window.set_fullscreen(next_state).map_err(|e| e.to_string())?;
@@ -34,14 +34,14 @@ fn toggle_fullscreen(window: tauri::Window) -> Result<bool, String> {
 
 #[allow(dead_code)]
 #[tauri::command]
-fn set_fullscreen(window: tauri::Window, fullscreen: bool) -> Result<bool, String> {
+async fn set_fullscreen(window: tauri::Window, fullscreen: bool) -> Result<bool, String> {
     window.set_fullscreen(fullscreen).map_err(|e| e.to_string())?;
     Ok(fullscreen)
 }
 
 #[allow(dead_code)]
 #[tauri::command]
-fn is_fullscreen(window: tauri::Window) -> Result<bool, String> {
+async fn is_fullscreen(window: tauri::Window) -> Result<bool, String> {
     window.is_fullscreen().map_err(|e| e.to_string())
 }
 

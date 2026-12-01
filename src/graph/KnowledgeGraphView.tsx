@@ -370,7 +370,7 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
         // Node titles use the selected app typeface with restrained emphasis.
         ctx.font = `${isSelected ? 600 : 500} ${fontSize}px ${appFont}`;
 
-        const label = node.title || "Untitled Concept";
+        const label = node.title || "Untitled record";
         const textMetrics = ctx.measureText(label);
 
         const labelY = node.y + r + 10 / zoom;
@@ -732,7 +732,7 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
   }, [selectedEdge, graphData.nodes]);
 
   // Create new concept directly from graph
-  const handleCreateNewConcept = async () => {
+  const handleCreateNewRecord = async () => {
     try {
       const created = await api.createRecord({
         title: "",
@@ -791,7 +791,7 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
             ref={searchInputRef}
             type="text"
             className="graph-search-input"
-            placeholder="Search concepts in graph... (/)"
+            placeholder="Search records in the graph (/)"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onFocus={() => setIsSearchFocused(true)}
@@ -824,7 +824,7 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
                     setIsSearchFocused(false);
                   }}
                 >
-                  <div className="result-title">{n.title || "Untitled Concept"}</div>
+                  <div className="result-title">{n.title || "Untitled record"}</div>
                   {n.preview && <div className="result-preview">{n.preview}</div>}
                 </div>
               ))
@@ -838,10 +838,10 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
         <button
           type="button"
           className="desk-btn primary"
-          onClick={handleCreateNewConcept}
+          onClick={handleCreateNewRecord}
           title="Create a new concept in SQLite"
         >
-          + New Concept
+          + New record
         </button>
       </div>
 
@@ -883,9 +883,9 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
 
       {/* 5. Contextual Inspector Pill / Modal for Selected Node */}
       {selectedNode && (
-        <div className="graph-contextual-card" role="region" aria-label="Concept Inspector">
+        <div className="graph-contextual-card" role="region" aria-label="Record details">
           <div className="card-top">
-            <span className="card-badge">Concept</span>
+            <span className="card-badge">Record</span>
             <button
               type="button"
               className="card-close-btn"
@@ -896,13 +896,13 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
             </button>
           </div>
 
-          <h3 className="card-title">{selectedNode.title || "Untitled Concept"}</h3>
+          <h3 className="card-title">{selectedNode.title || "Untitled record"}</h3>
           {selectedNode.preview && <p className="card-preview">{selectedNode.preview}</p>}
 
           {/* Connected concepts summary */}
           <div className="card-connections-info">
             <div className="connections-heading">
-              Connected Concepts ({selectedNode.connection_count}):
+              Connected records ({selectedNode.connection_count}):
             </div>
             {selectedNode.connection_count === 0 ? (
               <div className="connections-empty">This concept is currently isolated.</div>
@@ -916,7 +916,7 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
                       key={e.id}
                       className="connected-chip outgoing"
                       onClick={() => centerOnNode(e.target)}
-                      title={`Go to ${target?.title || "Concept"} (${meta.label})`}
+                      title={`Go to ${target?.title || "record"} (${meta.label})`}
                     >
                       <span className="chip-type">{meta.outgoingLabel}:</span>{" "}
                       {target?.title || "Untitled"}
@@ -931,7 +931,7 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
                       key={e.id}
                       className="connected-chip incoming"
                       onClick={() => centerOnNode(e.source)}
-                      title={`Go to ${source?.title || "Concept"} (${meta.incomingLabel})`}
+                      title={`Go to ${source?.title || "record"} (${meta.incomingLabel})`}
                     >
                       <span className="chip-type">{meta.incomingLabel}:</span>{" "}
                       {source?.title || "Untitled"}
@@ -949,7 +949,7 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
               className="desk-btn primary"
               onClick={() => onOpenRecordInDesk(selectedNode.id)}
             >
-              Open Concept in Desk →
+              Open in Knowledge Desk →
             </button>
           </div>
         </div>
@@ -1018,17 +1018,16 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
         <div className="graph-empty-overlay">
           <div className="graph-empty-card">
             <div className="empty-constellation-icon">✧</div>
-            <h2 className="empty-heading">Knowledge Cosmos Empty</h2>
+            <h2 className="empty-heading">No records yet</h2>
             <p className="empty-sub">
-              Your knowledge graph will form an interconnected universe as you create concepts and
-              link them together.
+              Records appear here as you write them, and lines show how they link.
             </p>
             <button
               type="button"
               className="desk-btn primary"
-              onClick={handleCreateNewConcept}
+              onClick={handleCreateNewRecord}
             >
-              + Create First Concept
+              + New record
             </button>
           </div>
         </div>

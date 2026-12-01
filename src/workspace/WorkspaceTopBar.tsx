@@ -4,6 +4,7 @@ import logoDarkUrl from "../assets/brand/logo.png";
 import logoLightUrl from "../assets/brand/logo-light.png";
 import { WorkspaceActivityId } from "../core/types.ts";
 import type { ColorMode } from "../settings/types.ts";
+import { ACTIVITY_NAMES } from "./workspaceNavigation";
 
 interface WorkspaceTopBarProps {
   activeActivity: WorkspaceActivityId;
@@ -20,14 +21,7 @@ interface WorkspaceTopBarProps {
   onToggleAssistant?: () => void;
 }
 
-const activityNames: Record<WorkspaceActivityId, string> = {
-  workspace: "Workspace",
-  "knowledge-desk": "Knowledge Desk",
-  reader: "Research Reader",
-  "knowledge-graph": "Knowledge Graph",
-  terminal: "Terminal",
-  settings: "Settings",
-};
+const activityNames = ACTIVITY_NAMES;
 
 export const WorkspaceTopBar: FC<WorkspaceTopBarProps> = ({
   activeActivity,
@@ -57,7 +51,7 @@ export const WorkspaceTopBar: FC<WorkspaceTopBarProps> = ({
             {activeActivity !== "workspace" && (
               <>
                 <span className="topbar-breadcrumb-sep" aria-hidden="true">/</span>
-                <span className="topbar-workspace-name">{activityNames[activeActivity] || "Workspace"}</span>
+                <span className="topbar-workspace-name">{activityNames[activeActivity] || "Home"}</span>
               </>
             )}
           </div>

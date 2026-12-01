@@ -44,7 +44,7 @@ test("3. Terminal command is available with a real shortcut", () => {
   assert.match(commandRegistry, /id: "nav:terminal"/);
   assert.match(commandRegistry, /shortcut: "Alt\+6"/);
   assert.doesNotMatch(commandRegistry, /nav:terminal[\s\S]{0,400}available: false/);
-  assert.match(shortcuts, /setActiveActivity\("terminal"\)/);
+  assert.match(shortcuts, /altDigitActivity\(e\)/);
 });
 
 test("4. Tauri capabilities and CSP are hardened", () => {

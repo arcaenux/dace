@@ -5,6 +5,7 @@ import { listSystemFonts } from "./fontsApi";
 import type { SystemFont } from "./fonts";
 import { pickBackupDirectory } from "./settingsApi";
 import { isTauriEnvironment } from "../focus/tauriWindow.ts";
+import { ACTIVITY_NAMES } from "../workspace/workspaceNavigation";
 import { getVaultInfo, pickVaultFolder, restartApp, setVaultLocation, type VaultInfo } from "./vaultApi";
 import {
   checkForUpdate,
@@ -375,7 +376,7 @@ export function SettingsView({ onExportBackup, onRestoreBackup }: SettingsViewPr
                   }))
                 }
               >
-                <option value="workspace">Workspace</option>
+                <option value="workspace">Home</option>
                 <option value="knowledge-desk">Knowledge Desk</option>
                 <option value="reader">Research Reader</option>
                 <option value="knowledge-graph">Knowledge Graph</option>
@@ -398,7 +399,7 @@ export function SettingsView({ onExportBackup, onRestoreBackup }: SettingsViewPr
             </Field>
             <div className="settings-readout">
               <span>Last active workspace</span>
-              <strong>{settings.general.lastActiveActivity}</strong>
+              <strong>{ACTIVITY_NAMES[settings.general.lastActiveActivity] ?? settings.general.lastActiveActivity}</strong>
             </div>
           </>
         );

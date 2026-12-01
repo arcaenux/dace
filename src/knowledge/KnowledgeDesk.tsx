@@ -84,6 +84,7 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
   const pendingSwitchTargetRef = useRef<string | null>(null);
   const deleteDialogRef = useRef<HTMLDivElement>(null);
   const handledIntentIdsRef = useRef<Set<string>>(new Set());
+  const [justCreatedId, setJustCreatedId] = useState<string | null>(null);
 
   // The shell owns app close; this surface only reports its save state.
   useEffect(() => {
@@ -306,6 +307,7 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
         content: "",
         tags: selectedTag ? [selectedTag] : [],
       });
+      setJustCreatedId(created.id);
       setActiveRecord(created);
       await loadRecords(selectedTag);
       await refreshTags();
@@ -461,6 +463,7 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
               ref={editorRef}
               key={activeRecord.id}
               record={activeRecord}
+              autoFocusTitle={justCreatedId === activeRecord.id}
               onSaveRecord={handleSaveRecord}
               onDeleteRecord={(id) => setDeleteConfirmId(id)}
               isFocusSpace={isFocusSpace}

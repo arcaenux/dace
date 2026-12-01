@@ -479,19 +479,24 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
       if (
         event.defaultPrevented ||
         speedRead ||
-        !activeAttachment ||
         !(event.ctrlKey || event.metaKey) ||
         !event.shiftKey ||
+        event.altKey ||
         event.key.toLowerCase() !== "r"
       ) {
         return;
       }
+      // Always claim the key here, or the browser engine hard-reloads the app.
       event.preventDefault();
+      if (!activeAttachment) {
+        onShowNotice("Open a document first to use Speed Read.");
+        return;
+      }
       handleSpeedRead();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeAttachment, handleSpeedRead, speedRead]);
+  }, [activeAttachment, handleSpeedRead, onShowNotice, speedRead]);
 
   const showDocument = layout.mode !== "writing";
   // Narrow layouts still need a writing workspace: research shows the

@@ -414,6 +414,10 @@ body,
   pointer-events: none;
 }
 
+.rail-orbit path {
+  vector-effect: non-scaling-stroke;
+}
+
 .rail-curved-fill {
   fill: var(--bg-surface);
   stroke: none;

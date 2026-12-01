@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import type { WorkspaceIntentRequest } from "./appIntents.ts";
 import { OverlayType, WorkspaceActivityId } from "./types";
 import { areShortcutsBlocked } from "./useDismissable.ts";
+import { altDigitActivity, isBrowserEngineKey } from "./keyRules.ts";
 
 interface KeyboardShortcutsProps {
   activeOverlay: OverlayType;
@@ -38,6 +39,12 @@ export function useKeyboardShortcuts({
     const handleKeyDown = (e: KeyboardEvent) => {
       // Escape and other keys may already be claimed by a focused overlay.
       if (e.defaultPrevented) return;
+
+      // Development builds keep F5 / Ctrl+R so the page can be reloaded.
+      if (!import.meta.env?.DEV && isBrowserEngineKey(e, activeActivity)) {
+        e.preventDefault();
+        return;
+      }
       // Modal surfaces such as the Speed Reader own the keyboard while open.
       if (areShortcutsBlocked()) return;
 
@@ -58,14 +65,16 @@ export function useKeyboardShortcuts({
 
       // 2. Escape: Hierarchical dismissal
       if (e.key === "Escape") {
-        e.preventDefault();
+        // Only claim Escape when it does something, so editors and menus keep it.
         if (activeOverlay !== null) {
+          e.preventDefault();
           closeOverlay();
           return;
         }
 
         if (isFocusSpace) {
-          exitFocusSpace();
+          e.preventDefault();
+          void exitFocusSpace();
           setNotice("Exited Focus Space");
           return;
         }
@@ -169,33 +178,13 @@ export function useKeyboardShortcuts({
         }
       }
 
-      // 8. Alt+1 / Alt+2 / Alt+3 / Alt+4 / Alt+5 Navigation Shortcuts
-      if (e.altKey && !modifier && !e.shiftKey) {
-        if (e.key === "1") {
-          e.preventDefault();
-          setActiveActivity("workspace");
-          return;
-        } else if (e.key === "2") {
-          e.preventDefault();
-          setActiveActivity("knowledge-desk");
-          return;
-        } else if (e.key === "3") {
-          e.preventDefault();
-          setActiveActivity("knowledge-graph");
-          return;
-        } else if (e.key === "4") {
-          e.preventDefault();
-          setActiveActivity("reader");
-          return;
-        } else if (e.key === "5") {
-          e.preventDefault();
-          setActiveActivity("settings");
-          return;
-        } else if (e.key === "6") {
-          e.preventDefault();
-          setActiveActivity("terminal");
-          return;
-        }
+      // 8. Alt+1 … Alt+6: workspaces. Match the physical key so layouts whose
+      // number row types other characters (AZERTY, …) still work.
+      const altTarget = altDigitActivity(e);
+      if (altTarget) {
+        e.preventDefault();
+        setActiveActivity(altTarget);
+        return;
       }
 
       // Input isolation: do not trigger single-key shortcuts when typing in inputs
@@ -227,5 +216,6 @@ export function useKeyboardShortcuts({
     requestIntent,
     onToggleNav,
     onToggleColorMode,
+    onToggleAssistant,
   ]);
 }
