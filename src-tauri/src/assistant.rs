@@ -31,6 +31,7 @@ fn parse_url(raw: &str) -> Result<Url, String> {
     }
 }
 
+#[cfg(not(target_os = "linux"))]
 fn apply_bounds(webview: &tauri::Webview, bounds: PanelBounds) -> Result<(), String> {
     webview
         .set_position(LogicalPosition::new(bounds.x.max(0.0), bounds.y.max(0.0)))
@@ -38,6 +39,65 @@ fn apply_bounds(webview: &tauri::Webview, bounds: PanelBounds) -> Result<(), Str
     webview
         .set_size(LogicalSize::new(bounds.width.max(1.0), bounds.height.max(1.0)))
         .map_err(|e| e.to_string())
+}
+
+#[cfg(target_os = "linux")]
+fn apply_bounds(webview: &tauri::Webview, bounds: PanelBounds) -> Result<(), String> {
+    linux::place(webview, bounds)
+}
+
+/// On Linux, Tauri packs child webviews into the window's vertical GTK box,
+/// one below the other, and ignores their position and size: the side browser
+/// pushed the app into a strip at the top. Here the side browser is moved into
+/// an overlay on top of the app's own webview and placed over its slot.
+#[cfg(target_os = "linux")]
+mod linux {
+    use super::PanelBounds;
+    use gtk::prelude::*;
+
+    pub fn place(webview: &tauri::Webview, bounds: PanelBounds) -> Result<(), String> {
+        webview
+            .with_webview(move |platform| {
+                let side: gtk::Widget = platform.inner().upcast();
+                ensure_overlay(&side);
+                // GTK margins and sizes are logical pixels, like the bounds.
+                side.set_halign(gtk::Align::Start);
+                side.set_valign(gtk::Align::Start);
+                side.set_margin_start(bounds.x.max(0.0).round() as i32);
+                side.set_margin_top(bounds.y.max(0.0).round() as i32);
+                side.set_size_request(
+                    bounds.width.max(1.0).round() as i32,
+                    bounds.height.max(1.0).round() as i32,
+                );
+                side.queue_resize();
+            })
+            .map_err(|e| e.to_string())
+    }
+
+    /// Done once, when the side browser is still a sibling in the window's box.
+    fn ensure_overlay(side: &gtk::Widget) {
+        let Some(parent) = side.parent() else { return };
+        if parent.is::<gtk::Overlay>() {
+            return;
+        }
+        let Ok(vbox) = parent.downcast::<gtk::Box>() else { return };
+        // The app's own webview is the last other child (after any menu bar).
+        let Some(main) = vbox.children().into_iter().rev().find(|child| child != side) else {
+            return;
+        };
+
+        // The Rust handles keep both widgets alive while they change parent.
+        vbox.remove(side);
+        vbox.remove(&main);
+        let overlay = gtk::Overlay::new();
+        overlay.add(&main);
+        overlay.add_overlay(side);
+        // Clicks and scrolling over the side browser go to it, not the app.
+        overlay.set_overlay_pass_through(side, false);
+        vbox.pack_start(&overlay, true, true, 0);
+        overlay.show();
+        main.show();
+    }
 }
 
 /// Show the panel at `bounds`, creating it on first use. Navigates only when
@@ -64,6 +124,9 @@ pub async fn assistant_show(app: AppHandle, url: String, bounds: PanelBounds) ->
             LogicalSize::new(bounds.width.max(1.0), bounds.height.max(1.0)),
         )
         .map_err(|e| format!("Could not open the side panel: {}", e))?;
+    // Linux ignores the position given above; place it over the slot.
+    #[cfg(target_os = "linux")]
+    apply_bounds(&webview, bounds)?;
     let _ = webview.show();
     Ok(())
 }
