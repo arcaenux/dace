@@ -1,6 +1,7 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type KeyboardEvent } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
+import { PluginKey } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import Highlight from "@tiptap/extension-highlight";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -29,6 +30,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ExcerptMarker } from "./excerptMarker.ts";
+
+/** Lets the editor recognise the bubble menu's own bookkeeping transactions. */
+const BUBBLE_MENU_KEY = new PluginKey("rteBubbleMenu");
 
 /**
  * Write like a document, store as Markdown.
@@ -212,8 +216,14 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
   // The page scrolls inside its own pane, so the toolbar follows that pane.
   const [scrollParent, setScrollParent] = useState<HTMLElement | null>(null);
 
-  const editor = useEditor({
-    extensions: [
+  // Tiptap re-applies its options whenever they differ from the last render,
+  // and re-applying fires a transaction, which re-renders this component. New
+  // arrays and objects on every render therefore looped until React gave up
+  // ("Maximum update depth exceeded"), so options keep a stable identity.
+  // Content is only read at creation; later changes go through the effect below.
+  const initialContentRef = useRef(value);
+  const extensions = useMemo(
+    () => [
       StarterKit.configure({
         heading: { levels: [1, 2, 3, 4] },
         link: { openOnClick: false, autolink: true, defaultProtocol: "https" },
@@ -225,9 +235,10 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
       ExcerptMarker,
       Markdown,
     ],
-    content: value,
-    contentType: "markdown",
-    editorProps: {
+    [placeholder]
+  );
+  const editorProps = useMemo(
+    () => ({
       attributes: {
         class: `rte-content ${className}`.trim(),
         spellcheck: spellCheck ? "true" : "false",
@@ -235,14 +246,28 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
         role: "textbox",
         "aria-multiline": "true",
       },
-    },
+    }),
+    [className, spellCheck, ariaLabel]
+  );
+
+  const editor = useEditor({
+    extensions,
+    content: initialContentRef.current,
+    contentType: "markdown",
+    editorProps,
     onUpdate: ({ editor: current }) => {
       const markdown = current.getMarkdown();
       lastEmittedRef.current = markdown;
       onChangeRef.current(markdown);
     },
     onSelectionUpdate: () => forceRender((n) => n + 1),
-    onTransaction: () => forceRender((n) => n + 1),
+    // The bubble menu refreshes its options with a transaction of its own after
+    // every render. Re-rendering for those would loop forever ("Maximum update
+    // depth exceeded"), and they change nothing on screen, so skip them.
+    onTransaction: ({ transaction }) => {
+      if (transaction.getMeta(BUBBLE_MENU_KEY) !== undefined) return;
+      forceRender((n) => n + 1);
+    },
   });
 
   // Content replaced from outside (record switch, excerpt appended, restore).
@@ -263,9 +288,12 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
     setScrollParent(editor.view.dom.closest<HTMLElement>(".kd-scroll, .reader-drawer-content"));
   }, [editor]);
 
-  useEffect(() => {
-    if (linkDraft !== null) requestAnimationFrame(() => linkInputRef.current?.focus());
-  }, [linkDraft]);
+  // Focus the link box when it mounts. It renders inside the bubble menu's
+  // portal, which can commit after an effect keyed on linkDraft would run.
+  const attachLinkInput = useCallback((input: HTMLInputElement | null) => {
+    linkInputRef.current = input;
+    if (input) requestAnimationFrame(() => input.focus());
+  }, []);
 
   const openLink = () => {
     if (!editor) return;
@@ -344,6 +372,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
         // Drawn above every pane (fixed, at the app root) so a narrow page or a
         // side panel can never clip it; it flips/shifts to stay on screen.
         appendTo={() => document.querySelector<HTMLElement>(".dace-app") ?? document.body}
+        pluginKey={BUBBLE_MENU_KEY}
         options={{
           strategy: "fixed",
           placement: "top",
@@ -363,7 +392,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
           <div className="rte-link-row" role="group" aria-label="Edit link">
             <LinkIcon size={13} strokeWidth={1.8} aria-hidden="true" />
             <input
-              ref={linkInputRef}
+              ref={attachLinkInput}
               className="rte-link-input"
               value={linkDraft}
               onChange={(event) => setLinkDraft(event.target.value)}

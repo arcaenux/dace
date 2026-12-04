@@ -171,26 +171,29 @@ These need a real machine and couldn't be verified here.
 - **A record and a PDF open together in Focus Space at 1920×1080**, with the
   side browser open.
 
-### Open issue: a re-render loop seen at startup
+### Fixed later: the re-render loop ("Maximum update depth exceeded")
 
 In the desktop development build, React twice logged "Maximum update depth
-exceeded" right after the app opened: once for about 20 seconds, once for
-about two minutes. Then it stopped on its own, with no input. Both times were
-the first launch after a fresh Rust build. A third launch, a page reload, and
-the browser build at every window size showed nothing. The app stayed usable
-throughout.
+exceeded" right after the app opened, then stopped on its own. It was later
+reproduced in the browser build: open the Knowledge Desk, create a record,
+open its Documents panel (paperclip), switch to the Reader and back. That
+logged hundreds of errors.
 
-What is known so far:
+**Cause.** The writing editor (`src/editor/RichTextEditor.tsx`) re-renders on
+every editor transaction so its toolbar buttons stay up to date. Its selection
+toolbar (Tiptap's `BubbleMenu`) sends a transaction of its own whenever its
+settings change, and those settings were rebuilt on every render. So each
+render made a transaction, and each transaction made a render.
 
-- It is not caused by your data: it also happened with a brand-new, empty data
-  folder.
-- It is not continuous, and not set off by resizing the window.
-- The component involved isn't identified yet. A debug hook to capture the
-  component stack was added, but the loop didn't recur while it was in place.
+**Fix.** The toolbar gets a fixed plugin key, and the editor skips re-rendering
+for transactions that carry it; they change nothing on screen. The editor's own
+options (extensions, attributes) are also built once instead of every render.
+The link box now focuses itself when it appears, rather than relying on the
+extra renders the loop used to cause.
 
-Next step: run `npm run tauri dev`, open DevTools (`Ctrl+Shift+I`) straight
-away, and if the message appears, expand it to read the component stack. That
-shows which component is updating itself.
+**Checked.** The steps above now log no errors; selecting text shows the
+toolbar; the link box takes the cursor and applies a link. Covered by test 11
+in `tests/knowledgeStudio.test.ts`. Not yet re-checked in the desktop window.
 
 ### Not yet tried in the desktop window
 
