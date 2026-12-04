@@ -11,9 +11,35 @@
 
 use serde::Deserialize;
 use tauri::webview::{NewWindowResponse, WebviewBuilder};
-use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl};
+use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl};
 
 const LABEL: &str = "assistant";
+
+/// Event sent to the main window when Ctrl+Shift+A is pressed inside the side
+/// browser, whose key presses never reach Dace's own page.
+pub const SHORTCUT_EVENT: &str = "side-browser://toggle";
+
+/// Reserved address (`.invalid` never resolves) the side browser asks to open
+/// to signal the shortcut. It goes through the pop-up handler, never loads, and
+/// unlike a navigation it can't trigger a site's "Leave site?" prompt.
+const SHORTCUT_HOST: &str = "dace-side-browser.invalid";
+
+/// Runs in the side browser before the site's own scripts. Captures only
+/// Ctrl/Cmd+Shift+A, by physical key so every keyboard layout works.
+const SHORTCUT_SCRIPT: &str = r#"(() => {
+  const open = window.open.bind(window);
+  window.addEventListener("keydown", (event) => {
+    const isA = event.code === "KeyA" || event.key === "a" || event.key === "A";
+    if (!isA || !(event.ctrlKey || event.metaKey) || !event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    open("https://dace-side-browser.invalid/toggle", "_blank");
+  }, true);
+})();"#;
+
+fn is_shortcut_signal(url: &Url) -> bool {
+    url.host_str() == Some(SHORTCUT_HOST)
+}
 
 #[derive(Debug, Clone, Copy, Deserialize)]
 pub struct PanelBounds {
@@ -31,6 +57,7 @@ fn parse_url(raw: &str) -> Result<Url, String> {
     }
 }
 
+#[cfg(not(target_os = "linux"))]
 fn apply_bounds(webview: &tauri::Webview, bounds: PanelBounds) -> Result<(), String> {
     webview
         .set_position(LogicalPosition::new(bounds.x.max(0.0), bounds.y.max(0.0)))
@@ -38,6 +65,65 @@ fn apply_bounds(webview: &tauri::Webview, bounds: PanelBounds) -> Result<(), Str
     webview
         .set_size(LogicalSize::new(bounds.width.max(1.0), bounds.height.max(1.0)))
         .map_err(|e| e.to_string())
+}
+
+#[cfg(target_os = "linux")]
+fn apply_bounds(webview: &tauri::Webview, bounds: PanelBounds) -> Result<(), String> {
+    linux::place(webview, bounds)
+}
+
+/// On Linux, Tauri packs child webviews into the window's vertical GTK box,
+/// one below the other, and ignores their position and size: the side browser
+/// pushed the app into a strip at the top. Here the side browser is moved into
+/// an overlay on top of the app's own webview and placed over its slot.
+#[cfg(target_os = "linux")]
+mod linux {
+    use super::PanelBounds;
+    use gtk::prelude::*;
+
+    pub fn place(webview: &tauri::Webview, bounds: PanelBounds) -> Result<(), String> {
+        webview
+            .with_webview(move |platform| {
+                let side: gtk::Widget = platform.inner().upcast();
+                ensure_overlay(&side);
+                // GTK margins and sizes are logical pixels, like the bounds.
+                side.set_halign(gtk::Align::Start);
+                side.set_valign(gtk::Align::Start);
+                side.set_margin_start(bounds.x.max(0.0).round() as i32);
+                side.set_margin_top(bounds.y.max(0.0).round() as i32);
+                side.set_size_request(
+                    bounds.width.max(1.0).round() as i32,
+                    bounds.height.max(1.0).round() as i32,
+                );
+                side.queue_resize();
+            })
+            .map_err(|e| e.to_string())
+    }
+
+    /// Done once, when the side browser is still a sibling in the window's box.
+    fn ensure_overlay(side: &gtk::Widget) {
+        let Some(parent) = side.parent() else { return };
+        if parent.is::<gtk::Overlay>() {
+            return;
+        }
+        let Ok(vbox) = parent.downcast::<gtk::Box>() else { return };
+        // The app's own webview is the last other child (after any menu bar).
+        let Some(main) = vbox.children().into_iter().rev().find(|child| child != side) else {
+            return;
+        };
+
+        // The Rust handles keep both widgets alive while they change parent.
+        vbox.remove(side);
+        vbox.remove(&main);
+        let overlay = gtk::Overlay::new();
+        overlay.add(&main);
+        overlay.add_overlay(side);
+        // Clicks and scrolling over the side browser go to it, not the app.
+        overlay.set_overlay_pass_through(side, false);
+        vbox.pack_start(&overlay, true, true, 0);
+        overlay.show();
+        main.show();
+    }
 }
 
 /// Show the panel at `bounds`, creating it on first use. Navigates only when
@@ -54,9 +140,17 @@ pub async fn assistant_show(app: AppHandle, url: String, bounds: PanelBounds) ->
     let window = app
         .get_window("main")
         .ok_or_else(|| "Main window not found".to_string())?;
+    let signal_app = app.clone();
     let builder = WebviewBuilder::new(LABEL, WebviewUrl::External(target))
-        // Sign-in pop-ups (Google, Microsoft, Apple) open as their own window.
-        .on_new_window(|_url, _features| NewWindowResponse::Allow);
+        .initialization_script(SHORTCUT_SCRIPT)
+        .on_new_window(move |url, _features| {
+            if is_shortcut_signal(&url) {
+                let _ = signal_app.emit_to("main", SHORTCUT_EVENT, ());
+                return NewWindowResponse::Deny;
+            }
+            // Sign-in pop-ups (Google, Microsoft, Apple) open as their own window.
+            NewWindowResponse::Allow
+        });
     let webview = window
         .add_child(
             builder,
@@ -64,6 +158,9 @@ pub async fn assistant_show(app: AppHandle, url: String, bounds: PanelBounds) ->
             LogicalSize::new(bounds.width.max(1.0), bounds.height.max(1.0)),
         )
         .map_err(|e| format!("Could not open the side panel: {}", e))?;
+    // Linux ignores the position given above; place it over the slot.
+    #[cfg(target_os = "linux")]
+    apply_bounds(&webview, bounds)?;
     let _ = webview.show();
     Ok(())
 }
@@ -88,10 +185,14 @@ pub async fn assistant_set_bounds(app: AppHandle, bounds: PanelBounds) -> Result
 /// Hide (not destroy) so the page, its scroll position and sign-in survive.
 #[tauri::command]
 pub async fn assistant_hide(app: AppHandle) -> Result<(), String> {
-    match app.get_webview(LABEL) {
-        Some(webview) => webview.hide().map_err(|e| e.to_string()),
-        None => Ok(()),
+    let Some(webview) = app.get_webview(LABEL) else { return Ok(()) };
+    webview.hide().map_err(|e| e.to_string())?;
+    // Keyboard focus may still sit in the hidden side browser; give it back so
+    // Dace's shortcuts and typing work straight away.
+    if let Some(main) = app.get_webview("main") {
+        let _ = main.set_focus();
     }
+    Ok(())
 }
 
 #[tauri::command]
@@ -112,7 +213,15 @@ pub async fn assistant_current_url(app: AppHandle) -> Result<Option<String>, Str
 
 #[cfg(test)]
 mod tests {
-    use super::parse_url;
+    use super::{is_shortcut_signal, parse_url, SHORTCUT_HOST, SHORTCUT_SCRIPT};
+
+    #[test]
+    fn shortcut_signal_is_recognised_and_matches_the_script() {
+        assert!(SHORTCUT_SCRIPT.contains(&format!("https://{}/", SHORTCUT_HOST)));
+        assert!(is_shortcut_signal(&parse_url("https://dace-side-browser.invalid/toggle").unwrap()));
+        assert!(!is_shortcut_signal(&parse_url("https://chatgpt.com/").unwrap()));
+        assert!(!is_shortcut_signal(&parse_url("https://dace-side-browser.invalid.example.com/").unwrap()));
+    }
 
     #[test]
     fn only_web_addresses_are_allowed() {

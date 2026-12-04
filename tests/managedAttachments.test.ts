@@ -25,9 +25,12 @@ test("1. getViewerType correctly classifies document MIME types and extensions",
 
   // Generic
   assert.strictEqual(getViewerType("application/zip", "archive.zip"), "generic");
+  assert.strictEqual(getViewerType("application/msword", "thesis.doc"), "generic");
+
+  // Word documents are converted to text (see officeDocuments.test.ts)
   assert.strictEqual(
     getViewerType("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "thesis.docx"),
-    "generic"
+    "word"
   );
 });
 

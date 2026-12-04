@@ -6,6 +6,7 @@ import {
   formatSpeedDuration,
   normalizeSpeedText,
   pdfItemsToText,
+  speedChunkDelayMs,
   speedChunkIntervalMs,
   speedFocusSplit,
   speedWordCount,
@@ -88,8 +89,8 @@ test("5. Speed Reader is wired into the Research Reader, toolbar, and shortcut l
 
   const modal = readSource("../src/reader/SpeedReadModal.tsx");
   assert.ok(
-    modal.includes("speedChunkIntervalMs(wpm, chunkSize)"),
-    "Speed Reader timer must scale WPM by chunk size"
+    modal.includes("speedChunkDelayMs(shown, wpm, chunkSize)"),
+    "Speed Reader timer must scale WPM by chunk size and pause at punctuation"
   );
   assert.ok(
     modal.includes("outsideClickGraceMs: 200"),
@@ -144,4 +145,31 @@ test("7. Speed Reader styling stays restrained and instrument-like", () => {
     !motion.includes(".dace-app .speed-read-modal"),
     "Speed Reader should not use the generic spring entrance"
   );
+});
+
+test("8. Markdown and converted Office markup never flashes past as words", () => {
+  assert.strictEqual(
+    normalizeSpeedText("# Heading\n\n> Quoted **bold** and *italic* text"),
+    "Heading Quoted bold and italic text"
+  );
+  assert.strictEqual(
+    normalizeSpeedText("- [x] done\n- item\n1. first\n\n---\n\nA [link](https://example.com) and ![alt](a.png)"),
+    "done item first A link and alt"
+  );
+  assert.strictEqual(normalizeSpeedText("| Name | Value |\n| --- | :---: |\n| a | b |"), "Name Value a b");
+  assert.strictEqual(normalizeSpeedText("`code` ==marked== ~~gone~~ _em_"), "code marked gone em");
+  // Underscores inside words and ordinary punctuation are kept.
+  assert.strictEqual(normalizeSpeedText("snake_case, e.g. 3 * 4"), "snake_case, e.g. 3 * 4");
+  assert.deepEqual(tokenizeSpeedText("## Title\n\n**Bold** word"), [["Title"], ["Bold"], ["word"]]);
+});
+
+test("9. Chunks linger at sentence and clause ends and on long words", () => {
+  assert.strictEqual(speedChunkDelayMs(["hello"], 300), 200);
+  assert.strictEqual(speedChunkDelayMs(["end."], 300), 400);
+  assert.strictEqual(speedChunkDelayMs(["said.”"], 300), 400);
+  assert.strictEqual(speedChunkDelayMs(["pause,"], 300), 300);
+  assert.strictEqual(speedChunkDelayMs(["extraordinarily"], 300), 280);
+  assert.strictEqual(speedChunkDelayMs(["two", "words"], 300, 2), 400);
+  assert.strictEqual(speedChunkDelayMs([], 300), speedChunkIntervalMs(300, 1));
+  assert.strictEqual(speedChunkDelayMs(["word"], 0), 0);
 });

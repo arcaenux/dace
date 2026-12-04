@@ -105,6 +105,14 @@
   background: rgba(20, 184, 166, 0.12);
   color: #2dd4bf;
   border: 1px solid rgba(20, 184, 166, 0.25);
+}.file-type-pill.type-word {
+  background: rgba(59, 130, 246, 0.12);
+  color: #60a5fa;
+  border: 1px solid rgba(59, 130, 246, 0.25);
+}.file-type-pill.type-slides {
+  background: rgba(249, 115, 22, 0.12);
+  color: #fb923c;
+  border: 1px solid rgba(249, 115, 22, 0.25);
 }.file-type-pill.type-image {
   background: rgba(var(--brand-blue-rgb), 0.12);
   color: #38bdf8;

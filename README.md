@@ -17,7 +17,7 @@ folder you can choose. There is no account, no subscription and no telemetry.
 |------|--------------|
 | **Home** | A clock and date, your most recent note to continue, recent records, and quick ways into each workspace |
 | **Knowledge Desk** | Write and organise notes: a docked library with search and tag filters, a clean writing page, and one side tool at a time (Outline, Connections, Documents, Graph, Info) |
-| **Research Reader** | Read PDFs, Markdown and text files; highlight passages by type; write a note beside the document; see passages, the document outline, linked records and file info |
+| **Research Reader** | Read PDFs, Word (`.docx`) and PowerPoint (`.pptx`) files, Markdown and text files; highlight passages by type; write a note beside the document; see passages, the document outline, linked records and file info |
 | **Knowledge Graph** | An interactive map of your records and the relationships between them |
 | **Side browser** | Keep ChatGPT, Gemini, Perplexity or any other site open beside your notes or paper, to copy text across (`Ctrl+Shift+A`) |
 | **Terminal** | A shell inside the app |
@@ -151,7 +151,7 @@ releases are built by GitHub Actions; see [RELEASING.md](RELEASING.md).
 | Writing editor | [Tiptap 3](https://tiptap.dev) with Markdown storage |
 | Backend | Rust (stable) |
 | Database | SQLite via `rusqlite` (bundled), with full-text search when available |
-| Documents | `pdfjs-dist` for PDFs |
+| Documents | `pdfjs-dist` for PDFs; `zip` and `quick-xml` (Rust) read Word and PowerPoint files as text |
 | Terminal | `portable-pty` and `xterm.js` |
 | Updates | Tauri updater plugin, signed releases from GitHub |
 
@@ -179,7 +179,7 @@ dace/
 ├── src-tauri/               Rust backend
 │   ├── src/
 │   │   ├── knowledge/       Records, tags, relationships, graph
-│   │   ├── attachments/     Content-addressed document storage
+│   │   ├── attachments/     Content-addressed document storage; Word/PowerPoint to text
 │   │   ├── reader/          Highlights, annotations, excerpts
 │   │   ├── backup/          Backup export and safe restore
 │   │   ├── vault.rs         Vault folder and Markdown note files

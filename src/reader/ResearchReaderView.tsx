@@ -1,6 +1,11 @@
 import { ArrowLeft } from "lucide-react";
 import { FC, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { AttachmentSummary, getViewerType } from "../attachments/types.ts";
+import {
+  AttachmentSummary,
+  getViewerType,
+  isOfficeViewer,
+  isTextViewer,
+} from "../attachments/types.ts";
 import * as attApi from "../attachments/attachmentsApi.ts";
 import * as readerApi from "./readerApi.ts";
 import { Highlight, OutlineItem } from "./types.ts";
@@ -208,6 +213,9 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
         const type = getViewerType(attachment.mime_type, attachment.file_name);
         if (type === "markdown" || type === "text") {
           const text = await attApi.readAttachmentText(attachment.id);
+          if (isMounted) setTextContent(text);
+        } else if (isOfficeViewer(type)) {
+          const text = await attApi.readAttachmentDocumentText(attachment.id);
           if (isMounted) setTextContent(text);
         } else if (type === "pdf") {
           const url = await attApi.readAttachmentDataUrl(attachment.id);
@@ -439,7 +447,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
         return;
       }
 
-      if ((viewerType === "markdown" || viewerType === "text") && textContent?.trim()) {
+      if (isTextViewer(viewerType) && textContent?.trim()) {
         setSpeedRead({
           text: textContent,
           label: activeAttachment ? `Full text — ${activeAttachment.file_name}` : "Full text",
@@ -568,12 +576,12 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
             ) : !activeAttachment ? (
               <div className="reader-surface-state">
                 <h2>No documents yet</h2>
-                <p>Import a PDF, Markdown or text file to read, highlight and write beside it.</p>
+                <p>Import a PDF, Word, PowerPoint, Markdown or text file to read, highlight and write beside it.</p>
                 <button type="button" className="reader-primary-btn" onClick={handleImport}>
                   Import document <kbd>Ctrl O</kbd>
                 </button>
               </div>
-            ) : viewerType === "markdown" || viewerType === "text" ? (
+            ) : isTextViewer(viewerType) ? (
               <MarkdownReader
                 key={activeAttachment.id}
                 content={textContent || ""}

@@ -12,7 +12,7 @@ import { useDismissable } from "../core/useDismissable";
 import {
   estimateSpeedMinutes,
   formatSpeedDuration,
-  speedChunkIntervalMs,
+  speedChunkDelayMs,
   speedFocusSplit,
   speedWordCount,
   tokenizeSpeedText,
@@ -53,6 +53,9 @@ export const SpeedReadModal: FC<SpeedReadModalProps> = ({
   );
   const [index, setIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
+  // The number box keeps what is being typed; it is clamped on Enter or blur,
+  // so typing "300" does not jump to 50 after the first digit.
+  const [wpmDraft, setWpmDraft] = useState<string | null>(null);
 
   useDismissable(true, onClose, modalRef, {
     group: "reader-dialog",
@@ -73,22 +76,36 @@ export const SpeedReadModal: FC<SpeedReadModalProps> = ({
     }
   }, [wpm, chunkSize]);
 
+  // New text starts from the top.
   useEffect(() => {
     setIndex(0);
     setIsPlaying(false);
-  }, [text, chunkSize]);
+  }, [text]);
+
+  const changeChunkSize = useCallback(
+    (size: number) => {
+      if (size === chunkSize) return;
+      // Keep the reader's place: same word, new grouping.
+      const wordPosition = index * chunkSize;
+      setChunkSize(size);
+      setIndex(Math.floor(wordPosition / size));
+    },
+    [chunkSize, index]
+  );
 
   useEffect(() => {
     if (index >= chunks.length - 1 && isPlaying) setIsPlaying(false);
   }, [index, chunks.length, isPlaying]);
 
+  // One timer per chunk, so sentence ends and long words can stay up longer.
   useEffect(() => {
     if (!isPlaying || chunks.length < 2) return;
-    const timer = window.setInterval(() => {
+    const shown = chunks[index] ?? [];
+    const timer = window.setTimeout(() => {
       setIndex((current) => Math.min(current + 1, chunks.length - 1));
-    }, speedChunkIntervalMs(wpm, chunkSize));
-    return () => window.clearInterval(timer);
-  }, [isPlaying, wpm, chunkSize, chunks.length]);
+    }, speedChunkDelayMs(shown, wpm, chunkSize));
+    return () => window.clearTimeout(timer);
+  }, [isPlaying, wpm, chunkSize, chunks, index]);
 
   const commitWpm = useCallback((value: number) => {
     const safe = Math.round(value);
@@ -174,7 +191,8 @@ export const SpeedReadModal: FC<SpeedReadModalProps> = ({
   };
 
   const current = chunks[Math.min(index, Math.max(0, chunks.length - 1))] ?? [];
-  const focusIndex = Math.floor(current.length / 2);
+  // One word is anchored on its recognition point; a phrase is read whole.
+  const focus = current.length === 1 ? speedFocusSplit(current[0]) : null;
   const progress = chunks.length > 1 ? (index / (chunks.length - 1)) * 100 : chunks.length ? 100 : 0;
   const remainingWords = Math.max(0, wordCount - index * chunkSize);
   const wordsRead = Math.min(wordCount, index * chunkSize + current.length);
@@ -220,32 +238,17 @@ export const SpeedReadModal: FC<SpeedReadModalProps> = ({
         <section className="speed-read-stage" aria-label="Reading stage">
           {hasText ? (
             <>
-              <div className="speed-read-stage-meta" aria-hidden="true">
-                <span>{wpm} WPM</span>
-                <span>{chunkSize === 1 ? "Single word" : `${chunkSize} words per chunk`}</span>
-              </div>
-              <div className="speed-read-word" key={index} aria-hidden="true">
-                {current.map((word, wordIndex) => {
-                  const isFocus = wordIndex === focusIndex;
-                  const split = isFocus ? speedFocusSplit(word) : null;
-                  return (
-                    <span
-                      key={`${index}-${wordIndex}`}
-                      className={`speed-read-token${isFocus ? " focus" : ""}`}
-                    >
-                      {split ? (
-                        <>
-                          {split.before}
-                          <span className="speed-read-orp">{split.focus}</span>
-                          {split.after}
-                        </>
-                      ) : (
-                        word
-                      )}
-                    </span>
-                  );
-                })}
-              </div>
+              {focus ? (
+                <div className="speed-read-reticle" key={index} aria-hidden="true">
+                  <span className="speed-read-before">{focus.before}</span>
+                  <span className="speed-read-orp">{focus.focus}</span>
+                  <span className="speed-read-after">{focus.after}</span>
+                </div>
+              ) : (
+                <div className="speed-read-phrase" key={index} aria-hidden="true">
+                  {current.join(" ")}
+                </div>
+              )}
               <p className="speed-read-sr-status" aria-live="polite" aria-atomic="true">
                 {statusText}
               </p>
@@ -260,28 +263,16 @@ export const SpeedReadModal: FC<SpeedReadModalProps> = ({
               >
                 <div className="speed-read-progress-fill" style={{ width: `${progress}%` }} />
               </div>
-              <dl className="speed-read-readout">
-                <div>
-                  <dt>Position</dt>
-                  <dd>
-                    {index + 1} / {chunks.length}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Read</dt>
-                  <dd>
-                    {wordsRead.toLocaleString()} / {wordCount.toLocaleString()} words
-                  </dd>
-                </div>
-                <div>
-                  <dt>Remaining</dt>
-                  <dd>
-                    {isFinished
-                      ? "Finished"
-                      : `~${formatSpeedDuration(estimateSpeedMinutes(remainingWords, wpm))}`}
-                  </dd>
-                </div>
-              </dl>
+              <p className="speed-read-readout">
+                <span>
+                  {wordsRead.toLocaleString()} of {wordCount.toLocaleString()} words
+                </span>
+                <span>
+                  {isFinished
+                    ? "Finished"
+                    : `~${formatSpeedDuration(estimateSpeedMinutes(remainingWords, wpm))} left`}
+                </span>
+              </p>
             </>
           ) : (
             <div className="speed-read-empty">
@@ -361,8 +352,18 @@ export const SpeedReadModal: FC<SpeedReadModalProps> = ({
                   type="number"
                   min={MIN_WPM}
                   max={MAX_WPM}
-                  value={wpm}
-                  onChange={(event) => commitWpm(Number(event.target.value))}
+                  value={wpmDraft ?? String(wpm)}
+                  onChange={(event) => setWpmDraft(event.target.value)}
+                  onBlur={() => {
+                    if (wpmDraft !== null && wpmDraft.trim() !== "") commitWpm(Number(wpmDraft));
+                    setWpmDraft(null);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      event.currentTarget.blur();
+                    }
+                  }}
                   aria-label="Words per minute value"
                 />
                 <span className="speed-read-unit">WPM</span>
@@ -378,7 +379,7 @@ export const SpeedReadModal: FC<SpeedReadModalProps> = ({
                   <button
                     key={size}
                     className={chunkSize === size ? "active" : ""}
-                    onClick={() => setChunkSize(size)}
+                    onClick={() => changeChunkSize(size)}
                     aria-pressed={chunkSize === size}
                     title={`${size} word${size === 1 ? "" : "s"} per chunk`}
                   >
@@ -404,14 +405,10 @@ export const SpeedReadModal: FC<SpeedReadModalProps> = ({
               <kbd>↓</kbd> speed
             </span>
             <span>
-              <kbd>Home</kbd>
-              <kbd>End</kbd> navigate
-            </span>
-            <span>
               <kbd>Esc</kbd> close
             </span>
           </div>
-          <span className="speed-read-note">First-pass skim; use normal reading for dense text.</span>
+          <span className="speed-read-note">Best for a first skim</span>
         </footer>
       </div>
     </div>

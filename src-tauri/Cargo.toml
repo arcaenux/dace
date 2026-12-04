@@ -1,6 +1,6 @@
 [package]
 name = "dace"
-version = "0.1.1"
+version = "0.2.0"
 description = "Dace — Research workspace"
 authors = ["arcaenux"]
 edition = "2024"
@@ -31,12 +31,19 @@ sha2 = "0.11.1"
 rfd = "0.18.0"
 portable-pty = "0.9.0"
 base64 = "0.22"
+# Reading Word and PowerPoint files in the Research Reader.
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+quick-xml = "0.42"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-updater = "2"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"
+
+# Positions the side browser on Linux (same version Tauri itself uses).
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18"
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

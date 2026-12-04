@@ -14,6 +14,9 @@
   overflow-x: hidden;
   overflow-y: auto;
   background: var(--bg-app);
+  /* Size and stack Home by its own width, not the window's: the side browser
+     can take half the window, and the clock then overlapped the cards. */
+  container: home / inline-size;
   /* The rail's fill bulges past its reserved width; keep clear of it. */
   padding: clamp(32px, 6vh, 72px) clamp(24px, 5vw, 80px) clamp(32px, 6vh, 72px)
     calc(clamp(24px, 4vw, 64px) + var(--rail-safe-left, 0px) * 2.4);
@@ -45,7 +48,7 @@
   margin-bottom: 18px;
   color: var(--text-primary);
   font-family: var(--font-display);
-  font-size: clamp(24px, 2.4vw, 32px);
+  font-size: clamp(24px, 2.4cqi, 32px);
   font-weight: 400;
   line-height: 1.15;
   letter-spacing: -0.01em;
@@ -58,7 +61,7 @@
   color: var(--text-bright);
   font-family: var(--font-interface);
   /* Light weight keeps a large clock calm and easy to read at a glance. */
-  font-size: clamp(64px, min(10vw, 17vh), 156px);
+  font-size: clamp(64px, min(10cqi, 17vh), 156px);
   font-weight: 300;
   line-height: 0.9;
   letter-spacing: -0.045em;
@@ -346,7 +349,7 @@
    Responsive — stack, clock first
    -------------------------------------------------------------------------- */
 
-@media (max-width: 860px) {
+@container home (max-width: 860px) {
   .dace-app .home-layout {
     grid-template-columns: minmax(0, 1fr);
     align-content: center;

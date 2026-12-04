@@ -25,6 +25,7 @@ import { useFocusSpace } from "../focus/FocusSpaceContext";
 import { closeNativeWindow, isTauriEnvironment } from "../focus/tauriWindow";
 import { useDismissable } from "../core/useDismissable";
 import { SaveParticipantRegistry, attemptClose } from "../core/saveRegistry.ts";
+import { onSideBrowserShortcut } from "../assistant/assistantApi";
 import { WorkspaceRail } from "./WorkspaceRail";
 import { WorkspaceTopBar } from "./WorkspaceTopBar";
 import { WindowControls } from "./WindowControls";
@@ -108,6 +109,20 @@ export const WorkspaceShell: FC = () => {
       // Storage unavailable: the panel just won't reopen on launch.
     }
   }, [isAssistantOpen]);
+
+  // Ctrl+Shift+A inside the side browser arrives as an event from the backend.
+  useEffect(() => {
+    let stop: (() => void) | null = null;
+    let disposed = false;
+    void onSideBrowserShortcut(() => setIsAssistantOpen(false)).then((unlisten) => {
+      if (disposed) unlisten();
+      else stop = unlisten;
+    });
+    return () => {
+      disposed = true;
+      stop?.();
+    };
+  }, []);
   const [isPanelOpen, setIsPanelOpen] = useState<boolean>(false);
   const [isRailCollapsed, setIsRailCollapsed] = useState<boolean>(() => {
     if (typeof window !== "undefined") {

@@ -1,7 +1,37 @@
 /** Pure text helpers for the Research Reader's speed-reading mode. */
 
+/**
+ * Markup that would otherwise flash past as "words": heading hashes, list
+ * bullets, quote markers, table pipes and rules, emphasis marks and link
+ * targets. Markdown notes and converted Word/PowerPoint files are full of it.
+ */
+function stripReadingMarkup(text: string): string {
+  return text
+    .split("\n")
+    .map((line) =>
+      line
+        // Table separator rows and horizontal rules carry no words.
+        .replace(/^\s*\|?(\s*:?-{3,}:?\s*\|)+\s*:?-{0,}:?\s*$/, "")
+        .replace(/^\s*([-*_])(\s*\1){2,}\s*$/, "")
+        // Block markers at the start of a line.
+        .replace(/^\s*#{1,6}\s+/, "")
+        .replace(/^\s*(>\s*)+/, "")
+        .replace(/^\s*([-*+]|\d+[.)])\s+(\[[ xX]\]\s+)?/, "")
+        // Table cell borders.
+        .replace(/\s*\|\s*/g, " ")
+    )
+    .join("\n")
+    // Links and images: keep the visible text.
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    // Emphasis, code and highlight marks.
+    .replace(/(\*\*|__|~~|==|`)/g, "")
+    // Single * or _ around a word (not inside words such as snake_case).
+    .replace(/(^|\s)[*_]+(?=\S)/g, "$1")
+    .replace(/(\S)[*_]+(?=\s|$|[.,;:!?])/g, "$1");
+}
+
 export function normalizeSpeedText(text: string): string {
-  return text.replace(/\s+/g, " ").trim();
+  return stripReadingMarkup(text).replace(/\s+/g, " ").trim();
 }
 
 export function speedWordCount(text: string): number {
@@ -52,6 +82,24 @@ export function speedChunkIntervalMs(wpm: number, chunkSize = 1): number {
   const size = Math.max(1, Math.min(5, Math.floor(chunkSize) || 1));
   if (!Number.isFinite(wpm) || wpm <= 0) return 0;
   return Math.max(1, Math.round((60000 * size) / wpm));
+}
+
+/**
+ * How long to hold one chunk. Pauses at the end of a sentence or clause and
+ * on long words give the reader time to take in the phrase, the way the eye
+ * naturally lingers there; plain words stay on the base WPM interval.
+ */
+export function speedChunkDelayMs(chunk: string[], wpm: number, chunkSize = chunk.length): number {
+  const base = speedChunkIntervalMs(wpm, chunkSize);
+  if (base === 0 || chunk.length === 0) return base;
+  const last = chunk[chunk.length - 1];
+  const longest = Math.max(...chunk.map((word) => Array.from(word).length));
+  let factor = 1;
+  if (/[.!?…]["'”’)\]]*$/.test(last)) factor = 2;
+  else if (/[,;:—–]["'”’)\]]*$/.test(last)) factor = 1.5;
+  if (longest >= 12) factor += 0.4;
+  else if (longest >= 9) factor += 0.2;
+  return Math.round(base * factor);
 }
 
 export function estimateSpeedMinutes(wordCount: number, wpm: number): number {

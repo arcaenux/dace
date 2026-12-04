@@ -43,7 +43,7 @@ pub fn pick_and_import_attachment(
     // 1. Invoke native OS file picker
     let file_handle = rfd::FileDialog::new()
         .set_title("Import Document into Dace")
-        .add_filter("Research Documents & Images", &["pdf", "md", "txt", "png", "jpg", "jpeg", "webp", "gif", "svg"])
+        .add_filter("Research Documents & Images", &["pdf", "md", "txt", "docx", "pptx", "png", "jpg", "jpeg", "webp", "gif", "svg"])
         .add_filter("All Files", &["*"])
         .pick_file();
 
@@ -284,6 +284,31 @@ pub fn read_attachment_text(
 
     // Limit text reading to 2 MB to preserve memory
     storage.read_text(&att.storage_path, 2 * 1024 * 1024)
+}
+
+/// Word (.docx) and PowerPoint (.pptx) files as Markdown-style text, for the
+/// Research Reader and the preview window.
+#[tauri::command]
+pub fn read_attachment_document_text(
+    db: State<'_, Database>,
+    storage: State<'_, AttachmentStorage>,
+    attachment_id: String,
+) -> Result<String, String> {
+    let (file_name, storage_path) = {
+        let conn = db.conn.lock().map_err(|e| format!("Mutex lock error: {}", e))?;
+        let att = AttachmentRepository::get_attachment(&conn, &attachment_id)?
+            .ok_or_else(|| format!("Attachment {} not found", attachment_id))?;
+        (att.file_name, att.storage_path)
+    };
+    let kind = super::office::OfficeKind::from_file_name(&file_name)
+        .ok_or_else(|| format!("{} is not a Word or PowerPoint file.", file_name))?;
+
+    const MAX_OFFICE_BYTES: usize = 100 * 1024 * 1024;
+    let bytes = storage.read_bytes(&storage_path, MAX_OFFICE_BYTES + 1)?;
+    if bytes.len() > MAX_OFFICE_BYTES {
+        return Err("This file is larger than 100 MB, too large to show in Dace.".into());
+    }
+    super::office::office_to_markdown(kind, &bytes)
 }
 
 #[tauri::command]

@@ -62,7 +62,7 @@ export function buildCommandList(ctx: CommandContext): CommandItem[] {
     {
       id: "attachments:import-document",
       name: "Import Document",
-      description: "Import a PDF, Markdown or text file into your library",
+      description: "Import a PDF, Word, PowerPoint, Markdown or text file into your library",
       category: "Workspace",
       shortcut: "Ctrl+O",
       available: true,

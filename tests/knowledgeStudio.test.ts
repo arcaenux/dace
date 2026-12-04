@@ -120,3 +120,16 @@ test("10. Previews drop highlight, italic and hidden excerpt markers", () => {
   assert.equal(stripMarkdownPreview("<!-- dace-excerpt:v2:x -->\n> quote"), "quote");
   assert.equal(stripMarkdownPreview("snake_case_name stays"), "snake_case_name stays");
 });
+
+test("11. The editor does not re-render for the bubble menu's own transactions", () => {
+  const source = fs.readFileSync(path.join("src", "editor", "RichTextEditor.tsx"), "utf8");
+  // The bubble menu refreshes its options with a transaction after each render;
+  // re-rendering for it looped until "Maximum update depth exceeded".
+  assert.match(source, /const BUBBLE_MENU_KEY = new PluginKey\(/);
+  assert.match(source, /pluginKey=\{BUBBLE_MENU_KEY\}/);
+  assert.match(source, /transaction\.getMeta\(BUBBLE_MENU_KEY\) !== undefined\) return;/);
+  // Editor options keep a stable identity so Tiptap does not re-apply them each render.
+  assert.match(source, /const extensions = useMemo\(/);
+  // The link box focuses itself when it mounts.
+  assert.match(source, /ref=\{attachLinkInput\}/);
+});
