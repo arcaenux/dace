@@ -11,6 +11,43 @@ and Dace uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [0.2.0] — 2026-12-04
+
+### Added
+- The Research Reader opens Word (`.docx`) and PowerPoint (`.pptx`) files
+  inside Dace, with no other app needed. The text is shown with headings,
+  lists and tables; slides appear one after another with their titles and
+  speaker notes. Highlights, the outline, Speed Read and notes work as they do
+  for Markdown. Layout, fonts and pictures are not reproduced, and the older
+  `.doc` and `.ppt` formats are not supported (re-save them from Office)
+- `Ctrl+O` and the import dialog list Word and PowerPoint files; their file
+  badges read WORD and SLIDES
+
+### Fixed
+- The writing editor could get stuck re-rendering itself ("Maximum update
+  depth exceeded" in the developer console), most often after opening a
+  record's Documents panel and switching views. It no longer re-renders for
+  the selection toolbar's own bookkeeping
+- The link box in the selection toolbar now always takes the cursor when it
+  opens
+- Linux: opening the side browser (ChatGPT, Gemini, …) pushed the whole app
+  into a strip at the top of the window, with the site filling the rest. The
+  side browser now sits in its panel, as on Windows and macOS
+- Home: with the side browser open, the large clock ran into the "Start your
+  first record" card. Home now sizes and stacks by its own width instead of
+  the window's
+- Speed Read: the focus letter is no longer underlined and bold, and the
+  tokens around it are no longer greyed out. The word sits still on a fixed
+  centre mark, with only the focus letter in the accent colour. With 2–5 word
+  chunks the whole phrase is shown as plain text
+- Speed Read: Markdown and Word/PowerPoint markup (`#`, `**`, list bullets,
+  table pipes, link addresses) no longer flashes past as words
+- Speed Read: pauses briefly at the end of sentences and clauses and on long
+  words; the speed box can be typed into; changing the chunk size keeps your
+  place; the word count and time left sit under the progress bar
+
+---
+
 ## [0.1.1] — 2026-12-01
 
 ### Fixed

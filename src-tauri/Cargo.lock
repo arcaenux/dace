@@ -721,11 +721,13 @@ checksum = "914a755b7c2d4af2bdcff7ce1739e2db9a1b81a9b07123d8015786ae03c0980d"
 
 [[package]]
 name = "dace"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
+ "gtk",
  "portable-pty",
+ "quick-xml 0.42.0",
  "rfd",
  "rusqlite",
  "serde",
@@ -738,6 +740,7 @@ dependencies = [
  "tauri-plugin-updater",
  "uuid",
  "winreg 0.56.0",
+ "zip",
 ]
 
 [[package]]
@@ -5834,6 +5837,7 @@ checksum = "2d8dbe089cf6b0448b78f5fc50139ab5aaa40d08ac07cdc1baf2c13add35fcce"
 dependencies = [
  "constant_time_eq",
  "crc32fast",
+ "flate2",
  "getrandom 0.4.3",
  "indexmap 2.14.2",
  "libc",
