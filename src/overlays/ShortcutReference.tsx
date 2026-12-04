@@ -81,7 +81,7 @@ export const ShortcutReference: FC<ShortcutReferenceProps> = ({
     {
       keyCombo: "Ctrl + O",
       description: "Import document",
-      context: "Import a PDF, Markdown or text file into your library",
+      context: "Import a PDF, Word, PowerPoint, Markdown or text file into your library",
       status: "active",
     },
     {

@@ -29,10 +29,28 @@ export interface ImportAttachmentResult {
   associated_record_id?: string | null;
 }
 
-export type SupportedViewerType = "pdf" | "markdown" | "text" | "image" | "generic";
+export type SupportedViewerType =
+  | "pdf"
+  | "markdown"
+  | "text"
+  | "word"
+  | "slides"
+  | "image"
+  | "generic";
+
+const WORD_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const SLIDES_MIME = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
 export function getViewerType(mimeType: string, fileName: string): SupportedViewerType {
   const lowerName = fileName.toLowerCase();
+  // By name first: Word and PowerPoint files are zip archives, and older
+  // imports may carry a generic zip or binary type.
+  if (lowerName.endsWith(".docx") || (mimeType === WORD_MIME && !lowerName.endsWith(".doc"))) {
+    return "word";
+  }
+  if (lowerName.endsWith(".pptx") || (mimeType === SLIDES_MIME && !lowerName.endsWith(".ppt"))) {
+    return "slides";
+  }
   if (mimeType === "application/pdf" || lowerName.endsWith(".pdf")) {
     return "pdf";
   }
@@ -66,6 +84,22 @@ export function getViewerType(mimeType: string, fileName: string): SupportedView
     return "image";
   }
   return "generic";
+}
+
+/** Shown as text in Dace; Word and PowerPoint files are converted to text first. */
+export function isTextViewer(type: SupportedViewerType): boolean {
+  return type === "markdown" || type === "text" || type === "word" || type === "slides";
+}
+
+export function isOfficeViewer(type: SupportedViewerType): boolean {
+  return type === "word" || type === "slides";
+}
+
+/** Short label for file badges. */
+export function viewerTypeLabel(type: SupportedViewerType): string {
+  if (type === "word") return "WORD";
+  if (type === "slides") return "SLIDES";
+  return type.toUpperCase();
 }
 
 export function formatFileSize(bytes: number): string {

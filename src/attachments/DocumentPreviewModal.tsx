@@ -1,5 +1,11 @@
 import { FC, useState, useEffect, useRef } from "react";
-import { AttachmentSummary, getViewerType, formatFileSize } from "./types";
+import {
+  AttachmentSummary,
+  getViewerType,
+  formatFileSize,
+  isOfficeViewer,
+  viewerTypeLabel,
+} from "./types";
 import * as api from "./attachmentsApi";
 import { useDismissable } from "../core/useDismissable";
 
@@ -64,6 +70,9 @@ export const DocumentPreviewModal: FC<DocumentPreviewModalProps> = ({
         if (viewerType === "markdown" || viewerType === "text") {
           const text = await api.readAttachmentText(attachment.id);
           if (isMounted) setTextContent(text);
+        } else if (isOfficeViewer(viewerType)) {
+          const text = await api.readAttachmentDocumentText(attachment.id);
+          if (isMounted) setTextContent(text);
         } else if (viewerType === "image" || viewerType === "pdf") {
           const url = await api.readAttachmentDataUrl(attachment.id);
           // Frames may only load blob: URLs under the app's CSP, so PDFs are
@@ -114,7 +123,7 @@ export const DocumentPreviewModal: FC<DocumentPreviewModalProps> = ({
         <div className="preview-header">
           <div className="preview-title-block">
             <span className={`preview-badge type-${viewerType}`}>
-              {viewerType.toUpperCase()}
+              {viewerTypeLabel(viewerType)}
             </span>
             <h2 className="preview-filename">{attachment.file_name}</h2>
             <span className="preview-meta-size">{formatFileSize(attachment.file_size)}</span>
@@ -196,7 +205,7 @@ export const DocumentPreviewModal: FC<DocumentPreviewModalProps> = ({
               )}
 
               {/* Markdown Preview */}
-              {viewerType === "markdown" && (
+              {(viewerType === "markdown" || isOfficeViewer(viewerType)) && (
                 <div className="markdown-viewer-wrapper">
                   <div className="markdown-reading-document">
                     <pre className="markdown-rendered-prose">{textContent}</pre>

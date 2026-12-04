@@ -208,6 +208,20 @@ export async function readAttachmentText(attachmentId: string): Promise<string> 
   return "# Sample Markdown Research Note\n\nThis is a fallback document reading surface in Dace.";
 }
 
+/** Word (.docx) and PowerPoint (.pptx) files as Markdown-style text. */
+export async function readAttachmentDocumentText(attachmentId: string): Promise<string> {
+  if (isTauriEnvironment()) {
+    return await invoke<string>("read_attachment_document_text", { attachmentId });
+  }
+
+  return [
+    "# Slide 1: Sample presentation",
+    "- Converted from PowerPoint in the desktop app",
+    "# Slide 2: Next steps",
+    "- Highlight, outline and speed read work as for Markdown",
+  ].join("\n\n");
+}
+
 export async function readAttachmentDataUrl(attachmentId: string): Promise<string> {
   if (isTauriEnvironment()) {
     return await invoke<string>("read_attachment_data_url", { attachmentId });

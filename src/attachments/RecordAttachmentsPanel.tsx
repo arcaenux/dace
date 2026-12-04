@@ -6,7 +6,7 @@ import {
   DragEvent as ReactDragEvent,
 } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { AttachmentSummary, formatFileSize, getViewerType } from "./types";
+import { AttachmentSummary, formatFileSize, getViewerType, viewerTypeLabel } from "./types";
 import * as api from "./attachmentsApi";
 import { DocumentPreviewModal } from "./DocumentPreviewModal";
 import { AttachmentDetailsModal } from "./AttachmentDetailsModal";
@@ -219,7 +219,7 @@ export const RecordAttachmentsPanel: FC<RecordAttachmentsPanelProps> = ({
                 <div key={att.id} className="attachment-card">
                   <div className="attachment-card-top">
                     <span className={`file-type-pill type-${type}`}>
-                      {type.toUpperCase()}
+                      {viewerTypeLabel(type)}
                     </span>
 
                     {!att.file_exists && (

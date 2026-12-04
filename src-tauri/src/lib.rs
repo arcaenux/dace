@@ -217,6 +217,7 @@ pub fn run() {
             attachments::commands::disassociate_attachment_from_record,
             attachments::commands::delete_attachment,
             attachments::commands::read_attachment_text,
+            attachments::commands::read_attachment_document_text,
             attachments::commands::read_attachment_data_url,
             attachments::commands::open_attachment_in_system,
             reader::commands::create_highlight,
