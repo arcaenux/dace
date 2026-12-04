@@ -36,6 +36,9 @@ and Dace uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Home: with the side browser open, the large clock ran into the "Start your
   first record" card. Home now sizes and stacks by its own width instead of
   the window's
+- `Ctrl+Shift+A` now closes the side browser after you've clicked or typed
+  in it; before, the site kept the key and nothing happened. Typing goes
+  back to Dace once the side browser closes
 - Speed Read: the focus letter is no longer underlined and bold, and the
   tokens around it are no longer greyed out. The word sits still on a fixed
   centre mark, with only the focus letter in the accent colour. With 2–5 word

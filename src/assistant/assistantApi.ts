@@ -67,3 +67,12 @@ export async function currentAssistantUrl(): Promise<string | null> {
   if (!isTauriEnvironment()) return null;
   return await invoke<string | null>("assistant_current_url");
 }
+
+/** Ctrl+Shift+A pressed inside the side browser, whose keys never reach Dace. */
+export const SIDE_BROWSER_SHORTCUT_EVENT = "side-browser://toggle";
+
+export async function onSideBrowserShortcut(handler: () => void): Promise<() => void> {
+  if (!isTauriEnvironment()) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen(SIDE_BROWSER_SHORTCUT_EVENT, () => handler());
+}
