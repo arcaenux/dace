@@ -8,6 +8,7 @@ import {
 } from "./types";
 import * as api from "./attachmentsApi";
 import { useDismissable } from "../core/useDismissable";
+import { FormattedText } from "../reader/FormattedText.tsx";
 
 interface DocumentPreviewModalProps {
   attachment: AttachmentSummary;
@@ -208,7 +209,7 @@ export const DocumentPreviewModal: FC<DocumentPreviewModalProps> = ({
               {(viewerType === "markdown" || isOfficeViewer(viewerType)) && (
                 <div className="markdown-viewer-wrapper">
                   <div className="markdown-reading-document">
-                    <pre className="markdown-rendered-prose">{textContent}</pre>
+                    <FormattedText content={textContent || ""} />
                   </div>
                 </div>
               )}
