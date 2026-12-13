@@ -9,6 +9,23 @@ and Dace uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- The Research Reader and the document preview show Markdown, Word and
+  PowerPoint files formatted: real headings, bullet and numbered lists,
+  tables, quotes (speaker notes) and bold, italic, underline and highlight,
+  instead of raw `#`, `|` and `**` characters. Highlights and excerpts work as
+  before. Plain text, JSON and CSV files are still shown exactly as written
+- Right-clicking no longer opens the browser engine's own menu (Back,
+  Refresh, Save as, Print), whose Refresh reloaded the app. Text fields,
+  editors and selected text keep it for Cut, Copy and Paste
+
+### Fixed
+- Knowledge Desk: after opening a record from Home, the Reader or the Graph,
+  choosing another record in the Library opened it for a moment and then
+  jumped back. The record you pick now stays open
+- Library and Home previews showed underlined text as raw `<u>…</u>` tags
+- Speed Read no longer reads out `<u>` tags and hidden excerpt markers
+
 ---
 
 ## [0.2.0] — 2026-12-04

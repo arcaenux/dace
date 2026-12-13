@@ -21,6 +21,9 @@ function stripReadingMarkup(text: string): string {
         .replace(/\s*\|\s*/g, " ")
     )
     .join("\n")
+    // Hidden markers and inline formatting tags such as <u>…</u>.
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<\/?(?:u|ins|s|del|mark|sub|sup|kbd|span|em|strong|b|i|br)(?:\s[^>]*)?\/?>/gi, "")
     // Links and images: keep the visible text.
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
     // Emphasis, code and highlight marks.

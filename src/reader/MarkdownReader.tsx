@@ -10,6 +10,7 @@ import { FloatingSelectionToolbar } from "./FloatingSelectionToolbar.tsx";
 import { ConnectExcerptModal } from "./ConnectExcerptModal.tsx";
 import * as readerApi from "./readerApi.ts";
 import { createAnchorData, findExistingHighlight } from "./readerSelection.ts";
+import { FormattedText } from "./FormattedText.tsx";
 
 interface MarkdownReaderProps {
   content: string;
@@ -26,6 +27,8 @@ interface MarkdownReaderProps {
   zoom: number;
   annotationType?: HighlightType | null;
   onSpeedRead?: (text: string) => void;
+  /** "markdown" draws headings, lists and tables; "plain" shows the text as written. */
+  format?: "markdown" | "plain";
 }
 
 interface SelectionCapture {
@@ -48,6 +51,7 @@ const MarkdownReaderComponent: FC<MarkdownReaderProps> = ({
   zoom,
   annotationType = null,
   onSpeedRead,
+  format = "markdown",
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const articleRef = useRef<HTMLDivElement>(null);
@@ -238,7 +242,11 @@ const MarkdownReaderComponent: FC<MarkdownReaderProps> = ({
           </div>
         )}
 
-        <div style={{ whiteSpace: "pre-wrap" }}>{content}</div>
+        {format === "plain" ? (
+          <div style={{ whiteSpace: "pre-wrap" }}>{content}</div>
+        ) : (
+          <FormattedText content={content} />
+        )}
 
         {selectionRange && (
           <FloatingSelectionToolbar

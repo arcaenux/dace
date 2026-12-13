@@ -85,6 +85,11 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
   const deleteDialogRef = useRef<HTMLDivElement>(null);
   const handledIntentIdsRef = useRef<Set<string>>(new Set());
   const [justCreatedId, setJustCreatedId] = useState<string | null>(null);
+  // `initialRecordId` asks once to open a record (from Home, the Reader or the
+  // Graph). The shell keeps passing it while the desk stays open, so it must
+  // be acted on only when it changes: otherwise every click in the Library
+  // was undone and the desk jumped back to that record.
+  const openedInitialIdRef = useRef<string | null>(null);
 
   // The shell owns app close; this surface only reports its save state.
   useEffect(() => {
@@ -163,14 +168,17 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
       await refreshTags();
 
       if (isMounted) {
-        const targetId = initialRecordId || (list.length > 0 ? list[0].id : null);
+        const deepLink =
+          initialRecordId && openedInitialIdRef.current !== initialRecordId ? initialRecordId : null;
+        if (deepLink) openedInitialIdRef.current = deepLink;
+        const targetId = deepLink || (list.length > 0 ? list[0].id : null);
         if (targetId) {
           const full = await api.getRecord(targetId);
           if (full && isMounted) {
             // A record created or opened while this initial load was in
             // flight (e.g. "New record" from Home) must win; only fill an
-            // empty desk. An explicit deep link still selects its target.
-            setActiveRecord((current) => (current && !initialRecordId ? current : full));
+            // empty desk. A new deep link still selects its target.
+            setActiveRecord((current) => (current && !deepLink ? current : full));
           }
         }
       }
@@ -255,12 +263,17 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
     [activeRecord?.id, onShowNotice]
   );
 
-  // Handle switching to a specific record if initialRecordId prop updates while mounted
+  // Open a record requested from elsewhere, once per request. Clicks in the
+  // Library afterwards must not be pulled back to it.
   useEffect(() => {
-    if (initialRecordId && initialRecordId !== activeRecord?.id) {
-      handleSelectRecord(initialRecordId);
+    if (!initialRecordId) {
+      openedInitialIdRef.current = null;
+      return;
     }
-  }, [initialRecordId, activeRecord?.id, handleSelectRecord]);
+    if (openedInitialIdRef.current === initialRecordId) return;
+    openedInitialIdRef.current = initialRecordId;
+    void handleSelectRecord(initialRecordId);
+  }, [initialRecordId, handleSelectRecord]);
 
   // Navigate to a connected concept, preserving history
   const handleNavigateToRecord = useCallback(

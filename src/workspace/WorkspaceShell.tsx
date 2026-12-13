@@ -20,7 +20,7 @@ import {
   ACTIVITY_NAMES,
 } from "./workspaceNavigation";
 import { buildCommandList } from "../core/commandRegistry";
-import { useKeyboardShortcuts } from "../core/useKeyboardShortcuts";
+import { useKeyboardShortcuts, useNativeContextMenuGuard } from "../core/useKeyboardShortcuts";
 import { useFocusSpace } from "../focus/FocusSpaceContext";
 import { closeNativeWindow, isTauriEnvironment } from "../focus/tauriWindow";
 import { useDismissable } from "../core/useDismissable";
@@ -552,6 +552,7 @@ export const WorkspaceShell: FC = () => {
     toggleColorMode,
   ]);
 
+  useNativeContextMenuGuard();
   useKeyboardShortcuts({
     activeOverlay,
     openOverlay,

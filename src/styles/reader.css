@@ -492,3 +492,58 @@
   padding-top: 8px;
   border-top: 1px dashed var(--border-subtle);
 }
+
+/* Formatted Markdown, Word and PowerPoint text in the Reader and preview */
+.fmt-doc { overflow-wrap: anywhere; }
+.fmt-doc > :first-child { margin-top: 0; }
+.fmt-doc p { margin: 0 0 0.9em; }
+.fmt-doc h1, .fmt-doc h2, .fmt-doc h3, .fmt-doc h4 {
+  font-family: var(--font-display);
+  color: var(--text-bright);
+  line-height: 1.25;
+  margin: 1.6em 0 0.55em;
+}
+.fmt-doc h1 { font-size: 1.75em; }
+.fmt-doc h2 { font-size: 1.4em; }
+.fmt-doc h3 { font-size: 1.18em; }
+.fmt-doc h4 { font-size: 1.05em; }
+.fmt-doc ul, .fmt-doc ol { margin: 0 0 0.9em; padding-left: 1.5em; }
+.fmt-doc li { margin: 0.2em 0; }
+.fmt-doc li > ul, .fmt-doc li > ol { margin: 0.2em 0 0; }
+.fmt-doc li.fmt-nested { list-style: none; }
+.fmt-doc li.fmt-task { list-style: none; margin-left: -1.3em; }
+.fmt-doc li.fmt-task input { margin-right: 0.5em; vertical-align: -0.1em; pointer-events: none; }
+.fmt-doc blockquote {
+  margin: 0 0 0.9em;
+  padding: 0.35em 0 0.35em 1em;
+  border-left: 2px solid var(--border-subtle);
+  color: var(--text-dim);
+}
+.fmt-doc hr { border: none; border-top: 1px solid var(--border-subtle); margin: 1.6em 0; }
+.fmt-doc code {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 0.9em;
+  background: var(--bg-surface-elevated);
+  border-radius: var(--radius-sm);
+  padding: 0.05em 0.3em;
+}
+.fmt-doc pre.fmt-code {
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 0.8em 1em;
+  overflow-x: auto;
+  margin: 0 0 0.9em;
+}
+.fmt-doc pre.fmt-code code { background: none; padding: 0; }
+.fmt-doc mark { background: rgba(var(--status-warning-rgb), 0.25); color: inherit; border-radius: 2px; }
+.fmt-doc .fmt-link { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; }
+.fmt-table-wrap { overflow-x: auto; margin: 0 0 1em; }
+.fmt-table { border-collapse: collapse; width: 100%; font-size: 0.94em; }
+.fmt-table th, .fmt-table td {
+  border: 1px solid var(--border-subtle);
+  padding: 0.4em 0.7em;
+  text-align: left;
+  vertical-align: top;
+}
+.fmt-table th { color: var(--text-bright); background: var(--bg-surface-elevated); font-weight: 600; }

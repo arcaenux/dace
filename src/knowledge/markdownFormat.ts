@@ -158,6 +158,8 @@ export function formatActionForShortcut(key: string, shift: boolean): FormatActi
 export const stripMarkdownPreview = (preview: string): string =>
   preview
     .replace(/<!--[\s\S]*?(-->|$)/g, " ")
+    // Underline and other inline formatting are stored as HTML tags.
+    .replace(/<\/?(?:u|ins|s|del|mark|sub|sup|kbd|span|em|strong|b|i|br)(?:\s[^>]*)?\/?>/gi, "")
     .replace(/(^|\s)(?:#{1,6}|>|[-*+]|\d+\.)\s+(?:\[[ xX]\]\s+)?/g, "$1")
     .replace(/\\([\\`*_{}\[\]()#+\-.!=~|>])/g, "$1")
     .replace(/(\*\*|__|~~|==|`|(?<![\w])[*_](?=\S)|(?<=\S)[*_](?![\w]))/g, "")
