@@ -4,7 +4,7 @@ use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 
 use super::models::{
-    Attachment, AttachmentDetails, AttachmentSummary, ImportAttachmentResult,
+    Attachment, AttachmentDetails, AttachmentSummary, ImportAttachmentResult, LibrarySource,
     UpdateAttachmentMetadataInput, title_from_file_name,
 };
 use super::office::{self, OfficeKind};
@@ -76,7 +76,7 @@ pub fn pick_and_import_attachment(
     let file_handle = rfd::FileDialog::new()
         .set_title("Import Document into Dace")
         .add_filter(
-            "Research Documents & Images",
+            "Documents & Images",
             &[
                 "pdf", "md", "txt", "docx", "pptx", "png", "jpg", "jpeg", "webp", "gif", "svg",
             ],
@@ -101,7 +101,7 @@ pub fn pick_and_import_attachments(
     let Some(paths) = rfd::FileDialog::new()
         .set_title("Import Documents into Dace")
         .add_filter(
-            "Research Documents & Images",
+            "Documents & Images",
             &[
                 "pdf", "md", "txt", "docx", "pptx", "png", "jpg", "jpeg", "webp", "gif", "svg",
             ],
@@ -575,5 +575,114 @@ pub fn open_attachment_in_system(
         .open_path(path_str, None::<&str>)
         .map_err(|e| format!("Failed to open file in system application: {}", e))?;
 
+    Ok(())
+}
+
+#[tauri::command]
+pub fn list_library_sources(
+    db: State<'_, Database>,
+    storage: State<'_, AttachmentStorage>,
+) -> Result<Vec<LibrarySource>, String> {
+    let rows = {
+        let conn = db
+            .conn
+            .lock()
+            .map_err(|e| format!("Mutex lock error: {}", e))?;
+        AttachmentRepository::list_library_sources(&conn)?
+    };
+    // Presence only: hashing every file here would stall large libraries. The
+    // document details window still verifies the full fingerprint.
+    Ok(rows
+        .into_iter()
+        .map(|(mut source, storage_path)| {
+            source.file_exists = storage
+                .resolve_path(&storage_path)
+                .map(|path| path.exists())
+                .unwrap_or(false);
+            source
+        })
+        .collect())
+}
+
+#[derive(serde::Deserialize)]
+pub struct UpdateSourceLibraryStateInput {
+    pub attachment_id: String,
+    pub status: Option<String>,
+    /// Set when merely opening a document, so a finished one stays Done.
+    #[serde(default)]
+    pub keep_done: bool,
+    pub page_count: Option<i64>,
+    pub last_opened_at: Option<String>,
+}
+
+#[tauri::command]
+pub fn update_source_library_state(
+    db: State<'_, Database>,
+    input: UpdateSourceLibraryStateInput,
+) -> Result<(), String> {
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
+    update_source_library_state_in(&conn, &input)
+}
+
+pub(super) fn update_source_library_state_in(
+    conn: &rusqlite::Connection,
+    input: &UpdateSourceLibraryStateInput,
+) -> Result<(), String> {
+    let attachment_id = input.attachment_id.trim();
+    if attachment_id.is_empty() {
+        return Err("Attachment id is required".to_string());
+    }
+    if let Some(status) = input.status.as_deref() {
+        if !matches!(status, "to_read" | "reading" | "done") {
+            return Err("Status must be to_read, reading, or done".to_string());
+        }
+    }
+    if let Some(page_count) = input.page_count {
+        if page_count < 1 {
+            return Err("Page count must be at least 1".to_string());
+        }
+    }
+
+    let exists: bool = conn
+        .query_row(
+            "SELECT 1 FROM attachments WHERE id = ?1",
+            rusqlite::params![attachment_id],
+            |_| Ok(true),
+        )
+        .unwrap_or(false);
+    if !exists {
+        return Err(format!("Attachment {} not found", attachment_id));
+    }
+
+    if let Some(status) = input.status.as_deref() {
+        conn.execute(
+            "UPDATE attachments SET status = ?1, updated_at = ?2
+             WHERE id = ?3 AND NOT (?4 AND status = 'done')",
+            rusqlite::params![
+                status,
+                chrono::Utc::now().to_rfc3339(),
+                attachment_id,
+                input.keep_done
+            ],
+        )
+        .map_err(|e| format!("Failed to update source status: {}", e))?;
+    }
+    if let Some(page_count) = input.page_count {
+        conn.execute(
+            "UPDATE attachments SET page_count = ?1, updated_at = ?2 WHERE id = ?3",
+            rusqlite::params![page_count, chrono::Utc::now().to_rfc3339(), attachment_id],
+        )
+        .map_err(|e| format!("Failed to update page count: {}", e))?;
+    }
+    if let Some(last_opened_at) = input.last_opened_at.as_deref() {
+        conn.execute(
+            "UPDATE attachments SET last_opened_at = ?1, updated_at = ?2 WHERE id = ?3",
+            rusqlite::params![last_opened_at, chrono::Utc::now().to_rfc3339(), attachment_id],
+        )
+        .map_err(|e| format!("Failed to update last opened time: {}", e))?;
+    }
     Ok(())
 }

@@ -311,6 +311,10 @@ fn required_tables(schema_version: i64) -> Vec<&'static str> {
     if schema_version >= 6 {
         tables.push("reading_state");
     }
+    if schema_version >= 8 {
+        tables.push("collections");
+        tables.push("collection_items");
+    }
     tables
 }
 

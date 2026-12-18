@@ -72,6 +72,26 @@ pub struct AttachmentDetails {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LibrarySource {
+    pub id: String,
+    pub file_name: String,
+    pub title: String,
+    pub author: Option<String>,
+    pub mime_type: String,
+    pub file_size: i64,
+    pub sha256_hash: String,
+    pub created_at: String,
+    pub record_count: i64,
+    pub status: String,
+    pub page_count: Option<i64>,
+    pub last_opened_at: Option<String>,
+    pub last_page: Option<i64>,
+    pub progress_percent: Option<f64>,
+    pub highlight_count: i64,
+    pub file_exists: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateAttachmentMetadataInput {
     pub attachment_id: String,
     pub title: String,

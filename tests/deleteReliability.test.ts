@@ -104,7 +104,7 @@ test("5. Physical attachment failure keeps the library row and refreshes the UI"
 
   const reader = readSource("../src/reader/ResearchReaderView.tsx");
   assert.ok(
-    /catch \(err: any\) \{[\s\S]*?await loadDocuments\(\)[\s\S]*?Delete failed/.test(reader),
+    /catch \(err: any\) \{[\s\S]*?await onDocumentsChanged\(\)[\s\S]*?Delete failed/.test(reader),
     "Reader must reload documents after a failed attachment delete"
   );
 });

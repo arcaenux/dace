@@ -64,7 +64,7 @@ test("3. Product copy is concrete instead of generic discovery language", () => 
     }
   }
 
-  assert.ok(read("index.html").includes("<title>Dace — Research workspace</title>"));
-  assert.ok(read("src/workspace/WorkspaceTopBar.tsx").includes("Research workspace"));
+  assert.ok(read("index.html").includes("<title>Dace — A space for learning</title>"));
+  assert.ok(read("src/workspace/WorkspaceTopBar.tsx").includes("A space for learning"));
   assert.ok(read("src/overlays/ShortcutReference.tsx").includes("Keyboard shortcuts"));
 });

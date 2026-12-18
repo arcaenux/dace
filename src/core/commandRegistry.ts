@@ -9,11 +9,12 @@ export interface CommandContext {
   colorMode?: "light" | "dark";
   onToggleColorMode?: () => void;
   onToggleAssistant?: () => void;
+  onToggleDocuments?: () => void;
   isFocusSpace: boolean;
   enterFocusSpace: () => Promise<void>;
   exitFocusSpace: () => Promise<void>;
   toggleFocusSpace: () => Promise<void>;
-  openOverlay: (overlay: "command-palette" | "shortcut-reference" | "contextual-panel") => void;
+  openOverlay: (overlay: "command-palette" | "shortcut-reference" | "contextual-panel" | "quick-open") => void;
   closeOverlay: () => void;
   setNotice: (message: string) => void;
 }
@@ -33,6 +34,40 @@ export function buildCommandList(ctx: CommandContext): CommandItem[] {
       execute: () => {
         ctx.setActiveActivity("workspace");
         ctx.closeOverlay();
+      },
+    },
+    {
+      id: "nav:library",
+      name: "Open Library",
+      description: "Every document with its groups, progress and reading status",
+      category: "Navigation",
+      available: true,
+      execute: () => {
+        ctx.setActiveActivity("library");
+        ctx.closeOverlay();
+      },
+    },
+    {
+      id: "nav:quick-open",
+      name: "Quick Open Document",
+      description: "Find a document by title, author or group and open it",
+      category: "Navigation",
+      shortcut: "Ctrl+P",
+      available: true,
+      execute: () => {
+        ctx.openOverlay("quick-open");
+      },
+    },
+    {
+      id: "documents:toggle-panel",
+      name: "Show or Hide Documents Panel",
+      description: "Your documents and groups beside any workspace",
+      category: "Workspace",
+      shortcut: "Ctrl+Shift+E",
+      available: Boolean(ctx.onToggleDocuments),
+      execute: () => {
+        ctx.closeOverlay();
+        ctx.onToggleDocuments?.();
       },
     },
     {
@@ -116,7 +151,7 @@ export function buildCommandList(ctx: CommandContext): CommandItem[] {
         if (ctx.activeActivity === "knowledge-desk" || ctx.activeActivity === "reader") {
           ctx.requestIntent({ type: "save-active" });
         } else {
-          ctx.setNotice("Switch to Knowledge Desk or the Research Reader to save active documents.");
+          ctx.setNotice("Switch to Knowledge Desk or the Reader to save active documents.");
         }
         ctx.closeOverlay();
       },
@@ -196,7 +231,7 @@ export function buildCommandList(ctx: CommandContext): CommandItem[] {
     },
     {
       id: "nav:reader",
-      name: "Open Research Reader",
+      name: "Open Reader",
       description: "Read documents, highlight passages and write notes beside them",
       category: "Navigation",
       shortcut: "Alt+4",
@@ -208,7 +243,7 @@ export function buildCommandList(ctx: CommandContext): CommandItem[] {
     },
     {
       id: "reader:layout-reading",
-      name: "Reader: Reading Layout",
+      name: "Reader: Read Layout",
       description: "Show only the document",
       category: "Workspace",
       shortcut: "Alt+Shift+1",
@@ -220,7 +255,7 @@ export function buildCommandList(ctx: CommandContext): CommandItem[] {
     },
     {
       id: "reader:layout-research",
-      name: "Reader: Research Layout",
+      name: "Reader: Study Layout",
       description: "Show the document and your note side by side",
       category: "Workspace",
       shortcut: "Alt+Shift+2",
@@ -232,7 +267,7 @@ export function buildCommandList(ctx: CommandContext): CommandItem[] {
     },
     {
       id: "reader:layout-writing",
-      name: "Reader: Writing Layout",
+      name: "Reader: Write Layout",
       description: "Show your note full width, with a link back to the document",
       category: "Workspace",
       shortcut: "Alt+Shift+3",

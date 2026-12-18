@@ -10,7 +10,24 @@ and Dace uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
-- The Research Reader remembers where you were in each document, including
+- **Documents panel.** Press `Ctrl+Shift+E`, or the button in the top bar, to
+  open your documents beside any workspace, including the Reader. Clicking a
+  document opens it where you stopped reading, and the panel stays open
+- **Library.** The same documents at full size, with status, progress, last
+  opened and highlight count
+- **Groups.** Put documents into groups up to three levels deep, such as
+  Novels › African. A document can be in several groups. Select several with
+  `Ctrl`- or `Shift`-click and drag them onto a group, or right-click them.
+  Deleting a group never deletes documents, and can be undone
+- Automatic groups: Continue reading, Recently added, Not in any group, By
+  type, and Done
+- Search in the panel and the Library by title, author, file name or group,
+  ignoring capitals and accents
+- `Ctrl+P` opens any document by name and shows the group it is in
+- Importing while a group is selected, or dropping files onto a group, adds
+  them to that group
+- Groups are part of backups and come back when one is restored
+- The Reader remembers where you were in each document, including
   the page, zoom, fit width, scroll position and layout. Reading positions are
   stored in the library database, included in backups, and flushed when Dace
   closes
@@ -27,7 +44,10 @@ and Dace uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   duplicates, with an **Open** action for the first imported document
 
 ### Changed
-- The Research Reader and the document preview show Markdown, Word and
+- The Reader's document list is replaced by the documents panel
+- Reader layouts are now called **Read**, **Study** and **Write**, and Dace is
+  described as a space for learning. Saved layouts are kept
+- The Reader and the document preview show Markdown, Word and
   PowerPoint files formatted: real headings, bullet and numbered lists,
   tables, quotes (speaker notes) and bold, italic, underline and highlight,
   instead of raw `#`, `|` and `**` characters. Highlights and excerpts work as

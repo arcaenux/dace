@@ -25,6 +25,18 @@ export const ShortcutReference: FC<ShortcutReferenceProps> = ({
 
   const shortcuts: ShortcutDefinition[] = [
     {
+      keyCombo: "Ctrl + P",
+      description: "Quick open document",
+      context: "Find a document by title, author or group and open it at your saved place",
+      status: "active",
+    },
+    {
+      keyCombo: "Ctrl + Shift + E",
+      description: "Documents panel",
+      context: "Show or hide your documents and groups beside any workspace",
+      status: "active",
+    },
+    {
       keyCombo: "Ctrl + K",
       description: "Command Palette",
       context: "Search, filter and execute workspace actions",
@@ -105,7 +117,7 @@ export const ShortcutReference: FC<ShortcutReferenceProps> = ({
     {
       keyCombo: "Alt + Shift + 1 / 2 / 3",
       description: "Reader Layout",
-      context: "Reading, Research, or Writing layout on the active document",
+      context: "Read, Study or Write layout on the active document",
       status: "active",
     },
     {

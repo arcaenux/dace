@@ -1,7 +1,7 @@
 use rusqlite::{Connection, Result, params};
 use uuid::Uuid;
 
-use super::models::{Attachment, AttachmentSummary};
+use super::models::{Attachment, AttachmentSummary, LibrarySource};
 
 pub struct AttachmentRepository;
 
@@ -242,6 +242,64 @@ impl AttachmentRepository {
         Ok(list)
     }
 
+    /// Lists every document with reading progress and highlight counts, paired
+    /// with its storage path so the caller can check that the file is there.
+    pub fn list_library_sources(
+        conn: &Connection,
+    ) -> Result<Vec<(LibrarySource, String)>, String> {
+        let mut stmt = conn
+            .prepare(
+                "SELECT a.id, a.file_name, a.title, a.author, a.mime_type, a.file_size, a.created_at,
+                        a.status, a.page_count, a.last_opened_at,
+                        rs.page, rs.updated_at,
+                        (SELECT COUNT(*) FROM highlights h WHERE h.attachment_id = a.id) as highlight_count,
+                        (SELECT COUNT(*) FROM record_attachments ra WHERE ra.attachment_id = a.id) as record_count,
+                        a.sha256_hash, a.storage_path
+                 FROM attachments a
+                 LEFT JOIN reading_state rs ON rs.attachment_id = a.id
+                 ORDER BY COALESCE(a.last_opened_at, rs.updated_at, a.created_at) DESC",
+            )
+            .map_err(|e| format!("Query error: {}", e))?;
+
+        let rows = stmt
+            .query_map([], |row| {
+                let page_count: Option<i64> = row.get(8)?;
+                let last_page: Option<i64> = row.get(10)?;
+                let progress_percent = match (last_page, page_count) {
+                    (Some(p), Some(total)) if total > 0 => Some(((p as f64 / total as f64) * 100.0).clamp(0.0, 100.0)),
+                    _ => None,
+                };
+                let last_opened_at: Option<String> = row.get::<_, Option<String>>(9)?
+                    .or(row.get::<_, Option<String>>(11)?);
+                let source = LibrarySource {
+                    id: row.get(0)?,
+                    file_name: row.get(1)?,
+                    title: row.get(2)?,
+                    author: row.get(3)?,
+                    mime_type: row.get(4)?,
+                    file_size: row.get(5)?,
+                    created_at: row.get(6)?,
+                    status: row.get::<_, Option<String>>(7)?.unwrap_or_else(|| "to_read".to_string()),
+                    page_count,
+                    last_opened_at,
+                    last_page,
+                    progress_percent,
+                    highlight_count: row.get(12)?,
+                    record_count: row.get(13)?,
+                    sha256_hash: row.get(14)?,
+                    file_exists: true,
+                };
+                Ok((source, row.get(15)?))
+            })
+            .map_err(|e| format!("Query error: {}", e))?;
+
+        let mut list = Vec::new();
+        for r in rows {
+            list.push(r.map_err(|e| format!("Row mapping error: {}", e))?);
+        }
+        Ok(list)
+    }
+
     /// Links an existing attachment to a record
     pub fn associate_attachment(
         conn: &Connection,
@@ -308,12 +366,23 @@ impl AttachmentRepository {
             )
             .map_err(|e| format!("Attachment {} not found: {}", attachment_id, e))?;
 
-        // Delete row (foreign keys cascade to record_attachments)
-        conn.execute(
+        // Delete row (foreign keys cascade to record_attachments). Group
+        // members are polymorphic, so they have no foreign key to cascade.
+        let tx = conn
+            .unchecked_transaction()
+            .map_err(|e| format!("Failed to start delete: {}", e))?;
+        tx.execute(
+            "DELETE FROM collection_items WHERE item_type = 'source' AND item_id = ?1",
+            params![attachment_id],
+        )
+        .map_err(|e| format!("Failed to remove attachment from groups: {}", e))?;
+        tx.execute(
             "DELETE FROM attachments WHERE id = ?1",
             params![attachment_id],
         )
         .map_err(|e| format!("Failed to delete attachment: {}", e))?;
+        tx.commit()
+            .map_err(|e| format!("Failed to commit delete: {}", e))?;
 
         // Check if any other attachments reference the same storage path
         let remaining_count: i64 = conn

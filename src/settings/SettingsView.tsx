@@ -378,7 +378,7 @@ export function SettingsView({ onExportBackup, onRestoreBackup }: SettingsViewPr
               >
                 <option value="workspace">Home</option>
                 <option value="knowledge-desk">Knowledge Desk</option>
-                <option value="reader">Research Reader</option>
+                <option value="reader">Reader</option>
                 <option value="knowledge-graph">Knowledge Graph</option>
               </select>
             </Field>
@@ -565,14 +565,14 @@ export function SettingsView({ onExportBackup, onRestoreBackup }: SettingsViewPr
                   }))
                 }
               >
-                <option value="reading">Reading</option>
-                <option value="research">Research</option>
-                <option value="writing">Writing</option>
+                <option value="reading">Read</option>
+                <option value="research">Study</option>
+                <option value="writing">Write</option>
               </select>
             </Field>
             <Field
               label={`Reader split ratio — ${Math.round(settings.workspace.readerSplitRatio * 100)}%`}
-              description="Persisted proportion for the research split view."
+              description="Persisted proportion for the Study layout."
             >
               <input
                 type="range"

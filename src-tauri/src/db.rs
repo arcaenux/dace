@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use crate::attachments::models::title_from_file_name;
 
 /// Highest schema migration version this build knows how to open.
-pub const SCHEMA_VERSION: i64 = 6;
+pub const SCHEMA_VERSION: i64 = 8;
 
 pub struct Database {
     pub conn: Mutex<Connection>,
@@ -386,6 +386,74 @@ impl Database {
             tx.commit()?;
         }
 
+        // Migration 7: Library metadata — reading status, page count, and last
+        // opened time so sources can be listed with progress.
+        if current_version < 7 && target_version >= 7 {
+            let tx = conn.unchecked_transaction()?;
+            tx.execute_batch(
+                "ALTER TABLE attachments ADD COLUMN status TEXT NOT NULL DEFAULT 'to_read'
+                    CHECK (status IN ('to_read', 'reading', 'done'));
+                 ALTER TABLE attachments ADD COLUMN page_count INTEGER;
+                 ALTER TABLE attachments ADD COLUMN last_opened_at TEXT;",
+            )?;
+
+            // Backfill status/last_opened_at from existing reading state.
+            tx.execute(
+                "UPDATE attachments
+                 SET status = 'reading',
+                     last_opened_at = (
+                        SELECT rs.updated_at FROM reading_state rs
+                        WHERE rs.attachment_id = attachments.id
+                     )
+                 WHERE EXISTS (
+                    SELECT 1 FROM reading_state rs WHERE rs.attachment_id = attachments.id
+                 )",
+                [],
+            )?;
+
+            let now = chrono::Utc::now().to_rfc3339();
+            tx.execute(
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, ?2)",
+                params![7, now],
+            )?;
+            tx.commit()?;
+        }
+
+        // Migration 8: database-backed document groups. Collections form a
+        // tree (up to three levels) and items are polymorphic so notes can be
+        // grouped later without another schema change.
+        if current_version < 8 && target_version >= 8 {
+            let tx = conn.unchecked_transaction()?;
+            tx.execute_batch(
+                "CREATE TABLE IF NOT EXISTS collections (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    parent_id TEXT,
+                    sort_order INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY (parent_id) REFERENCES collections (id) ON DELETE SET NULL
+                 );
+                 CREATE INDEX IF NOT EXISTS idx_collections_parent ON collections(parent_id, sort_order);
+
+                 CREATE TABLE IF NOT EXISTS collection_items (
+                    collection_id TEXT NOT NULL,
+                    item_type TEXT NOT NULL CHECK (item_type IN ('source', 'note')),
+                    item_id TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    PRIMARY KEY (collection_id, item_type, item_id),
+                    FOREIGN KEY (collection_id) REFERENCES collections (id) ON DELETE CASCADE
+                 );
+                 CREATE INDEX IF NOT EXISTS idx_collection_items_item ON collection_items(item_type, item_id);",
+            )?;
+
+            let now = chrono::Utc::now().to_rfc3339();
+            tx.execute(
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, ?2)",
+                params![8, now],
+            )?;
+            tx.commit()?;
+        }
+
         Ok(has_fts5)
     }
 }
@@ -482,11 +550,31 @@ mod tests {
             ).unwrap();
         }
 
-        let db = Database::init(&db_path).expect("migrate to v6");
+        // Walk each historical step explicitly: v5 → v6 → v7 → v8.
+        {
+            let conn = Connection::open(&db_path).expect("open for v6 migration");
+            conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+            Database::run_migrations_up_to(&conn, 6).expect("apply migration v6");
+            assert_eq!(Database::schema_version(&conn).unwrap(), 6);
+        }
+        {
+            let conn = Connection::open(&db_path).expect("open for v7 migration");
+            conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+            Database::run_migrations_up_to(&conn, 7).expect("apply migration v7");
+            assert_eq!(Database::schema_version(&conn).unwrap(), 7);
+        }
+        {
+            let conn = Connection::open(&db_path).expect("open for v8 migration");
+            conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+            Database::run_migrations_up_to(&conn, 8).expect("apply migration v8");
+            assert_eq!(Database::schema_version(&conn).unwrap(), 8);
+        }
+
+        let db = Database::init(&db_path).expect("migrate to latest");
         {
             let conn = db.conn.lock().unwrap();
-            assert_eq!(Database::schema_version(&conn).unwrap(), 6);
-            assert_eq!(SCHEMA_VERSION, 6);
+            assert_eq!(Database::schema_version(&conn).unwrap(), SCHEMA_VERSION);
+            assert_eq!(SCHEMA_VERSION, 8);
 
             // Original rows survive unchanged.
             let record_title: String = conn
@@ -575,6 +663,20 @@ mod tests {
                     "updated_at"
                 ]
             );
+
+            // Migration 7 library columns exist with safe defaults.
+            let status_1: String = conn
+                .query_row("SELECT status FROM attachments WHERE id='att-1'", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(status_1, "to_read");
+            let page_count_1: Option<i64> = conn
+                .query_row("SELECT page_count FROM attachments WHERE id='att-1'", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(page_count_1, None);
+            let last_opened_1: Option<String> = conn
+                .query_row("SELECT last_opened_at FROM attachments WHERE id='att-1'", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(last_opened_1, None);
             conn.execute(
                 "INSERT INTO reading_state (attachment_id, page, zoom, fit_width, scroll_top, layout, updated_at)
                  VALUES ('att-1', 12, 1.5, 0, 320.5, 'research', '2026-12-02T00:00:00Z')",
@@ -592,7 +694,10 @@ mod tests {
         let reopened = Database::init(&db_path).expect("reopen already migrated database");
         {
             let conn = reopened.conn.lock().unwrap();
-            assert_eq!(Database::schema_version(&conn).unwrap(), 6);
+            assert_eq!(Database::schema_version(&conn).unwrap(), SCHEMA_VERSION);
+            // Rerunning the whole migration chain must be a no-op.
+            Database::run_migrations_up_to(&conn, SCHEMA_VERSION)
+                .expect("rerun migrations on an up-to-date database");
             let title: String = conn
                 .query_row("SELECT title FROM attachments WHERE id='att-1'", [], |r| {
                     r.get(0)
@@ -610,7 +715,142 @@ mod tests {
             let migrations: i64 = conn
                 .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
                 .unwrap();
-            assert_eq!(migrations, 6);
+            assert_eq!(migrations, SCHEMA_VERSION);
+        }
+    }
+
+    #[test]
+    fn migration_7_backfills_library_status_from_reading_state() {
+        let temp = TempDirGuard::new("migration7");
+        let db_path = temp.0.join("dace.db");
+        {
+            let conn = Connection::open(&db_path).expect("open database");
+            conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+            Database::run_migrations_up_to(&conn, 6).expect("apply migrations through v6");
+            let now = "2026-12-01T10:00:00Z";
+            conn.execute(
+                "INSERT INTO attachments (id, file_name, title, author, mime_type, file_size, sha256_hash, storage_path, created_at, updated_at)
+                 VALUES ('att-read', 'book.pdf', 'book', NULL, 'application/pdf', 10, 'h1', 'h1/book.pdf', ?1, ?1)",
+                params![now],
+            ).unwrap();
+            conn.execute(
+                "INSERT INTO attachments (id, file_name, title, author, mime_type, file_size, sha256_hash, storage_path, created_at, updated_at)
+                 VALUES ('att-new', 'new.pdf', 'new', NULL, 'application/pdf', 10, 'h2', 'h2/new.pdf', ?1, ?1)",
+                params![now],
+            ).unwrap();
+            conn.execute(
+                "INSERT INTO reading_state (attachment_id, page, zoom, fit_width, scroll_top, layout, updated_at)
+                 VALUES ('att-read', 4, 1.0, 1, 0.0, 'reading', '2026-12-03T09:00:00Z')",
+                [],
+            ).unwrap();
+        }
+
+        let db = Database::init(&db_path).expect("migrate to v7");
+        let conn = db.conn.lock().unwrap();
+        assert_eq!(Database::schema_version(&conn).unwrap(), SCHEMA_VERSION);
+        let (status, last_opened): (String, Option<String>) = conn
+            .query_row(
+                "SELECT status, last_opened_at FROM attachments WHERE id='att-read'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(status, "reading");
+        assert_eq!(last_opened.as_deref(), Some("2026-12-03T09:00:00Z"));
+
+        let (status_new, last_opened_new): (String, Option<String>) = conn
+            .query_row(
+                "SELECT status, last_opened_at FROM attachments WHERE id='att-new'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(status_new, "to_read");
+        assert_eq!(last_opened_new, None);
+    }
+
+    #[test]
+    fn migration_8_adds_collection_tables_without_touching_existing_rows() {
+        let temp = TempDirGuard::new("migration8");
+        let db_path = temp.0.join("dace.db");
+        let now = "2026-12-01T10:00:00Z";
+        {
+            let conn = Connection::open(&db_path).expect("open database");
+            conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+            Database::run_migrations_up_to(&conn, 7).expect("apply migrations through v7");
+            conn.execute(
+                "INSERT INTO attachments (id, file_name, title, author, mime_type, file_size, sha256_hash, storage_path, created_at, updated_at)
+                 VALUES ('att-1', 'novel.pdf', 'novel', NULL, 'application/pdf', 10, 'h1', 'h1/novel.pdf', ?1, ?1)",
+                params![now],
+            ).unwrap();
+        }
+
+        {
+            let conn = Connection::open(&db_path).expect("open for v8 migration");
+            conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+            Database::run_migrations_up_to(&conn, 8).expect("apply migration v8");
+            assert_eq!(Database::schema_version(&conn).unwrap(), 8);
+
+            let collection_columns: Vec<String> = {
+                let mut stmt = conn.prepare("PRAGMA table_info(collections)").unwrap();
+                stmt.query_map([], |row| row.get::<_, String>(1))
+                    .unwrap()
+                    .collect::<Result<Vec<_>, _>>()
+                    .unwrap()
+            };
+            assert_eq!(
+                collection_columns,
+                vec!["id", "name", "parent_id", "sort_order", "created_at"]
+            );
+            let item_columns: Vec<String> = {
+                let mut stmt = conn.prepare("PRAGMA table_info(collection_items)").unwrap();
+                stmt.query_map([], |row| row.get::<_, String>(1))
+                    .unwrap()
+                    .collect::<Result<Vec<_>, _>>()
+                    .unwrap()
+            };
+            assert_eq!(
+                item_columns,
+                vec!["collection_id", "item_type", "item_id", "created_at"]
+            );
+
+            conn.execute(
+                "INSERT INTO collections (id, name, parent_id, sort_order, created_at)
+                 VALUES ('c1', 'Novels', NULL, 0, ?1)",
+                params![now],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO collection_items (collection_id, item_type, item_id, created_at)
+                 VALUES ('c1', 'source', 'att-1', ?1)",
+                params![now],
+            )
+            .unwrap();
+            // Duplicate membership is rejected by the composite primary key.
+            assert!(conn.execute(
+                "INSERT INTO collection_items (collection_id, item_type, item_id, created_at)
+                 VALUES ('c1', 'source', 'att-1', ?1)",
+                params![now],
+            ).is_err());
+        }
+
+        let db = Database::init(&db_path).expect("reopen migrated database");
+        {
+            let conn = db.conn.lock().unwrap();
+            Database::run_migrations_up_to(&conn, 8).expect("rerun v8 migration");
+            assert_eq!(Database::schema_version(&conn).unwrap(), 8);
+            let migrations: i64 = conn
+                .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(migrations, 8);
+            let members: i64 = conn
+                .query_row("SELECT COUNT(*) FROM collection_items", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(members, 1);
+            let title: String = conn
+                .query_row("SELECT title FROM attachments WHERE id='att-1'", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(title, "novel");
         }
     }
 }

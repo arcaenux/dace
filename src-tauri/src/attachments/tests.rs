@@ -346,3 +346,52 @@ fn test_read_raw_attachment_bytes_supports_large_pdf() {
             || missing.to_lowercase().contains("does not exist")
     );
 }
+
+#[test]
+fn library_lists_progress_and_opening_never_undoes_done() {
+    use super::commands::{UpdateSourceLibraryStateInput, update_source_library_state_in};
+
+    let db = Database::init_in_memory().expect("init database");
+    let conn = db.conn.lock().expect("lock database");
+    let now = "2026-12-01T10:00:00Z";
+    conn.execute(
+        "INSERT INTO attachments (id, file_name, title, author, mime_type, file_size, sha256_hash, storage_path, created_at, updated_at)
+         VALUES ('a1', 'novel.pdf', 'Novel', 'Achebe', 'application/pdf', 10, 'h1', 'h1/novel.pdf', ?1, ?1)",
+        rusqlite::params![now],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO reading_state (attachment_id, page, zoom, fit_width, scroll_top, layout, updated_at)
+         VALUES ('a1', 50, 1.0, 1, 0.0, 'reading', ?1)",
+        rusqlite::params![now],
+    )
+    .unwrap();
+    let set = |status: &str, keep_done: bool| {
+        update_source_library_state_in(
+            &conn,
+            &UpdateSourceLibraryStateInput {
+                attachment_id: "a1".into(),
+                status: Some(status.into()),
+                keep_done,
+                page_count: Some(200),
+                last_opened_at: Some(now.into()),
+            },
+        )
+    };
+    let load = || AttachmentRepository::list_library_sources(&conn).unwrap().remove(0);
+
+    set("reading", true).unwrap();
+    let (source, path) = load();
+    assert_eq!(path, "h1/novel.pdf");
+    assert_eq!(source.sha256_hash, "h1");
+    assert_eq!((source.last_page, source.page_count), (Some(50), Some(200)));
+    assert_eq!(source.progress_percent, Some(25.0));
+    assert_eq!(source.status, "reading");
+
+    set("done", false).unwrap();
+    set("reading", true).unwrap();
+    assert_eq!(load().0.status, "done", "opening a finished document keeps it Done");
+    set("reading", false).unwrap();
+    assert_eq!(load().0.status, "reading", "choosing Reading in the Library always applies");
+    assert!(set("archived", false).is_err());
+}

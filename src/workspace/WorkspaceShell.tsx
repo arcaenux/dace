@@ -27,13 +27,17 @@ import { useDismissable } from "../core/useDismissable";
 import { SaveParticipantRegistry, attemptClose } from "../core/saveRegistry.ts";
 import type { NoticeAction, ShowNotice } from "../core/notices.ts";
 import { onSideBrowserShortcut } from "../assistant/assistantApi";
+import type { ImportOutcome } from "../attachments/importFlow.ts";
+import { useDocumentsLibrary } from "../documents/useDocumentsLibrary.ts";
+import { DocumentsPanel } from "../documents/DocumentsPanel.tsx";
+import { collectionPath } from "../documents/documentTree.ts";
 import {
-  describeImportOutcome,
-  importAttachmentPaths,
-} from "../attachments/importFlow.ts";
-import {
-  readingStateSaveParticipant,
-} from "../reader/readingState.ts";
+  describeGroupImport,
+  importIntoCollection,
+  importPathsIntoCollection,
+} from "../documents/documentImport.ts";
+import { groupAtPoint, setDropTarget } from "../documents/dropTarget.ts";
+import { flushReadingState, readingStateSaveParticipant } from "../reader/readingState.ts";
 import { WorkspaceRail } from "./WorkspaceRail";
 import { WorkspaceTopBar } from "./WorkspaceTopBar";
 import { WindowControls } from "./WindowControls";
@@ -45,6 +49,8 @@ import { FocusSpaceView } from "../focus/FocusSpaceView";
 import { KnowledgeDesk } from "../knowledge/KnowledgeDesk";
 import { KnowledgeGraphView } from "../graph/KnowledgeGraphView";
 import { ResearchReaderView } from "../reader/ResearchReaderView";
+import { LibraryView } from "../library/LibraryView.tsx";
+import { QuickOpenDialog } from "../library/QuickOpenDialog.tsx";
 import { ReaderChromeState } from "../reader/readerLayout.ts";
 import { exportBackup, formatBytes } from "../backup/backupApi";
 import { WorkspaceErrorBoundary } from "../core/WorkspaceErrorBoundary";
@@ -87,7 +93,13 @@ export const WorkspaceShell: FC = () => {
     return "workspace";
   });
   const [selectedDeskRecordId, setSelectedDeskRecordId] = useState<string | null>(null);
-  const [readerTarget, setReaderTarget] = useState<{ attachmentId: string; pageNumber: number } | null>(null);
+  const [readerTarget, setReaderTarget] = useState<{
+    attachmentId: string;
+    pageNumber?: number | null;
+    requestId: number;
+  } | null>(null);
+  const readerRequestRef = useRef(0);
+  const [activeDocumentId, setActiveDocumentId] = useState<string | null>(null);
   const [readerChrome, setReaderChrome] = useState<ReaderChromeState>({
     navigation: "full",
     header: "full",
@@ -110,6 +122,27 @@ export const WorkspaceShell: FC = () => {
     }
   });
   const toggleAssistant = useCallback(() => setIsAssistantOpen((current) => !current), []);
+
+  // One documents panel, available from every activity. Focus Space starts
+  // without it and has its own switch, so a calm page stays calm.
+  const [isDocumentsPanelOpen, setIsDocumentsPanelOpen] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem("dace.documents.panel.open") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [isFocusDocumentsOpen, setIsFocusDocumentsOpen] = useState(false);
+  const [focusDocumentSearch, setFocusDocumentSearch] = useState(0);
+  const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("dace.documents.panel.open", isDocumentsPanelOpen ? "1" : "0");
+    } catch {
+      // Storage unavailable: the panel just won't reopen on launch.
+    }
+  }, [isDocumentsPanelOpen]);
+
   useEffect(() => {
     try {
       window.localStorage.setItem("dace.assistant.open", isAssistantOpen ? "1" : "0");
@@ -153,7 +186,7 @@ export const WorkspaceShell: FC = () => {
   const commandsTriggerRef = useRef<HTMLButtonElement>(null);
   const shortcutsTriggerRef = useRef<HTMLButtonElement>(null);
   const railOverlayRef = useRef<HTMLElement | null>(null);
-  const isPathImportingRef = useRef(false);
+  const isImportingRef = useRef(false);
 
   useDismissable(closeError !== null, () => setCloseError(null), closeErrorDialogRef, {
     group: "desk-dialog",
@@ -169,6 +202,28 @@ export const WorkspaceShell: FC = () => {
   const { isFocusSpace, enterFocusSpace, exitFocusSpace, toggleFocusSpace, fullscreenError } =
     useFocusSpace();
   const isRailSuppressed = isFocusSpace || readerChrome.navigation === "hidden";
+
+  // The Library is this panel at full size, so the two never show together.
+  const isPanelWanted = isFocusSpace ? isFocusDocumentsOpen : isDocumentsPanelOpen;
+  const isPanelShown = isPanelWanted && activeActivity !== "library";
+  const closeDocumentsPanel = useCallback(() => {
+    setIsFocusDocumentsOpen(false);
+    if (!isFocusSpace) setIsDocumentsPanelOpen(false);
+  }, [isFocusSpace]);
+  const toggleDocumentsPanel = useCallback(() => {
+    if (isPanelShown) {
+      closeDocumentsPanel();
+      return;
+    }
+    if (activeActivity !== "library") {
+      if (isFocusSpace) setIsFocusDocumentsOpen(true);
+      else setIsDocumentsPanelOpen(true);
+    }
+    setFocusDocumentSearch((current) => current + 1);
+  }, [isPanelShown, closeDocumentsPanel, activeActivity, isFocusSpace]);
+  useEffect(() => {
+    if (!isFocusSpace) setIsFocusDocumentsOpen(false);
+  }, [isFocusSpace]);
 
   useEffect(() => {
     if (!isRailSuppressed) setIsRailOverlayOpen(false);
@@ -202,6 +257,7 @@ export const WorkspaceShell: FC = () => {
   const selectActivity = useCallback((activity: WorkspaceActivityId) => {
     setIsPanelOpen(false);
     setIsRailOverlayOpen(false);
+    setFocusDocumentSearch(0);
     if (activity !== "reader") setReaderTarget(null);
     if (activity !== "knowledge-desk") setSelectedDeskRecordId(null);
     setIntentQueue((current) => pruneIntentsForActivity(current, activity));
@@ -218,10 +274,53 @@ export const WorkspaceShell: FC = () => {
     return () => window.removeEventListener("hashchange", onHashChange);
   }, [selectActivity]);
 
+  const showNotice = useCallback<ShowNotice>((msg, durationMs = 3200, action) => {
+    if (noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current);
+      noticeTimerRef.current = null;
+    }
+    setNotice({ message: msg, action });
+    if (durationMs > 0) {
+      noticeTimerRef.current = window.setTimeout(() => {
+        setNotice((current) => (current?.message === msg ? null : current));
+        noticeTimerRef.current = null;
+      }, durationMs);
+    }
+  }, []);
+
+  const handleDocumentsError = useCallback(
+    (message: string) => showNotice(message, 6000),
+    [showNotice]
+  );
+  const {
+    sources: documents,
+    collections,
+    loading: documentsLoading,
+    reload: reloadDocuments,
+  } = useDocumentsLibrary(handleDocumentsError);
+
+  // Positions saved while reading show up as soon as these views do.
+  useEffect(() => {
+    if (activeActivity !== "library" && activeActivity !== "workspace") return;
+    void flushReadingState().then(reloadDocuments);
+  }, [activeActivity, reloadDocuments]);
+
+  // A group only receives imports while the reader can see that it is selected.
+  const importGroupId =
+    (isPanelShown || activeActivity === "library") &&
+    collections.some((collection) => collection.id === selectedCollectionId)
+      ? selectedCollectionId
+      : null;
+
   const requestIntent = useCallback(
     (request: WorkspaceIntentRequest) => {
       intentSequenceRef.current += 1;
-      const activity = intentTargetActivity(request, activeActivity);
+      // Importing from the Library, or into a selected group, happens right
+      // there; it must not pull the user into Knowledge Desk or the Reader.
+      const activity =
+        request.type === "import-attachment" && (importGroupId || activeActivity === "library")
+          ? null
+          : intentTargetActivity(request, activeActivity);
       const intent = createWorkspaceIntent(
         request,
         `dace-intent-${intentSequenceRef.current}`,
@@ -230,7 +329,7 @@ export const WorkspaceShell: FC = () => {
       if (activity) selectActivity(activity);
       setIntentQueue((current) => enqueueWorkspaceIntent(current, intent));
     },
-    [activeActivity, selectActivity]
+    [activeActivity, importGroupId, selectActivity]
   );
 
   const consumeIntent = useCallback((intentId: string) => {
@@ -282,20 +381,6 @@ export const WorkspaceShell: FC = () => {
     }));
   }, [activeActivity, settings.general.lastActiveActivity, settings.general.startupBehavior, updateSettings]);
 
-  const showNotice = useCallback<ShowNotice>((msg, durationMs = 3200, action) => {
-    if (noticeTimerRef.current !== null) {
-      window.clearTimeout(noticeTimerRef.current);
-      noticeTimerRef.current = null;
-    }
-    setNotice({ message: msg, action });
-    if (durationMs > 0) {
-      noticeTimerRef.current = window.setTimeout(() => {
-        setNotice((current) => (current?.message === msg ? null : current));
-        noticeTimerRef.current = null;
-      }, durationMs);
-    }
-  }, []);
-
   const dismissNoticeWithAction = useCallback(() => {
     if (noticeTimerRef.current !== null) {
       window.clearTimeout(noticeTimerRef.current);
@@ -321,16 +406,58 @@ export const WorkspaceShell: FC = () => {
     return saveRegistryRef.current.register(readingStateSaveParticipant);
   }, []);
 
-  const openImportedInReader = useCallback(
-    (attachmentId: string) => {
-      setReaderTarget({ attachmentId, pageNumber: 1 });
+  /** Opens a document in the Reader: at `pageNumber`, or where reading stopped. */
+  const openInReader = useCallback(
+    (attachmentId: string, pageNumber?: number | null) => {
+      readerRequestRef.current += 1;
+      setReaderTarget({ attachmentId, pageNumber, requestId: readerRequestRef.current });
       selectActivity("reader");
     },
     [selectActivity]
   );
+  const openDocument = useCallback(
+    (attachmentId: string) => openInReader(attachmentId),
+    [openInReader]
+  );
 
-  // Native Tauri window drag/drop gives filesystem paths; import them through
-  // the managed-storage command and open the first into Reader from the notice.
+  const importToLibrary = useCallback(
+    async (groupId: string | null, load: () => Promise<ImportOutcome>) => {
+      if (isImportingRef.current) {
+        showNotice("An import is already in progress.", 2500);
+        return;
+      }
+      isImportingRef.current = true;
+      try {
+        const outcome = await load();
+        const groupName = groupId ? collectionPath(groupId, collections).join(" › ") : undefined;
+        const message = describeGroupImport(outcome, groupName);
+        const first = outcome.results[0]?.attachment;
+        if (message) {
+          showNotice(
+            message,
+            7000,
+            first && { label: "Open", onClick: () => openDocument(first.id) }
+          );
+        }
+      } catch (error: any) {
+        console.error("[WorkspaceShell] Import failed:", error);
+        showNotice(`Import failed: ${error?.message || error}`);
+      } finally {
+        isImportingRef.current = false;
+        await reloadDocuments();
+      }
+    },
+    [collections, openDocument, reloadDocuments, showNotice]
+  );
+
+  // Native Tauri window drag/drop gives filesystem paths. Files dropped on a
+  // group in the panel go into that group. The listener is registered once and
+  // reads the latest state, so a drop can never land between registrations.
+  const dropFilesRef = useRef((_paths: string[], _groupId: string | null) => {});
+  dropFilesRef.current = (paths, groupId) => {
+    const target = groupId ?? importGroupId;
+    void importToLibrary(target, () => importPathsIntoCollection(paths, target));
+  };
   useEffect(() => {
     if (!isTauriEnvironment()) return;
     let disposed = false;
@@ -339,42 +466,27 @@ export const WorkspaceShell: FC = () => {
     void (async () => {
       try {
         const stopListening = await getCurrentWindow().onDragDropEvent((event) => {
-          if (event.payload.type !== "drop" || disposed) return;
-          const paths = event.payload.paths.filter(
-            (entry) => typeof entry === "string" && entry.trim().length > 0
-          );
-          if (paths.length === 0) return;
-          if (isPathImportingRef.current) {
-            showNotice("An import is already in progress.", 2500);
+          if (disposed) return;
+          const payload = event.payload;
+          if (payload.type === "leave") {
+            setDropTarget(null);
             return;
           }
-          isPathImportingRef.current = true;
-          void (async () => {
-            try {
-              const outcome = await importAttachmentPaths(paths);
-              const message = describeImportOutcome(outcome);
-              if (!message) return;
-              const first = outcome.results[0]?.attachment;
-              showNotice(
-                message,
-                7000,
-                first
-                  ? { label: "Open", onClick: () => openImportedInReader(first.id) }
-                  : undefined
-              );
-            } catch (error: any) {
-              console.error("[WorkspaceShell] Dropped file import failed:", error);
-              showNotice(`Import failed: ${error?.message || error}`);
-            } finally {
-              isPathImportingRef.current = false;
-            }
-          })();
+          // Positions are in physical pixels; the page works in CSS pixels.
+          const groupId = groupAtPoint(
+            payload.position.x / window.devicePixelRatio,
+            payload.position.y / window.devicePixelRatio
+          );
+          if (payload.type !== "drop") {
+            setDropTarget(groupId);
+            return;
+          }
+          setDropTarget(null);
+          const paths = payload.paths.filter((entry) => entry.trim().length > 0);
+          if (paths.length > 0) dropFilesRef.current(paths, groupId);
         });
-        if (disposed) {
-          stopListening();
-        } else {
-          unlisten = stopListening;
-        }
+        if (disposed) stopListening();
+        else unlisten = stopListening;
       } catch (error) {
         console.error("[WorkspaceShell] Failed to register drag-drop handler:", error);
       }
@@ -385,7 +497,7 @@ export const WorkspaceShell: FC = () => {
       unlisten?.();
       unlisten = null;
     };
-  }, [openImportedInReader, showNotice]);
+  }, []);
 
   // One quiet update check per launch; failures (offline, no release yet,
   // unsigned dev build) stay silent — Settings › About reports details.
@@ -546,6 +658,16 @@ export const WorkspaceShell: FC = () => {
     if (shellIntent.type === "restore-backup") void handleRestoreBackup();
   }, [intentQueue, consumeIntent, handleExportBackup, handleRestoreBackup]);
 
+  // Ctrl+O and the Import command, when no workspace claimed the import.
+  useEffect(() => {
+    const importIntent = intentQueue.find(
+      (intent) => intent.type === "import-attachment" && intent.targetActivity === null
+    );
+    if (!importIntent || consumedIntentIdsRef.current.has(importIntent.id)) return;
+    consumeIntent(importIntent.id);
+    void importToLibrary(importGroupId, () => importIntoCollection(importGroupId));
+  }, [intentQueue, importGroupId, consumeIntent, importToLibrary]);
+
   const confirmRestore = useCallback(async () => {
     if (!restorePreview || isRestoreRunning) return;
     setIsRestoreRunning(true);
@@ -638,6 +760,7 @@ export const WorkspaceShell: FC = () => {
       colorMode: settings.appearance.colorMode,
       onToggleColorMode: toggleColorMode,
       onToggleAssistant: toggleAssistant,
+      onToggleDocuments: toggleDocumentsPanel,
       isFocusSpace,
       enterFocusSpace,
       exitFocusSpace,
@@ -658,6 +781,7 @@ export const WorkspaceShell: FC = () => {
     toggleRail,
     settings.appearance.colorMode,
     toggleColorMode,
+    toggleDocumentsPanel,
   ]);
 
   useNativeContextMenuGuard();
@@ -675,10 +799,24 @@ export const WorkspaceShell: FC = () => {
     onToggleNav: toggleRail,
     onToggleColorMode: toggleColorMode,
     onToggleAssistant: toggleAssistant,
+    onToggleDocuments: toggleDocumentsPanel,
   });
 
   const deskIntent = intentQueue.find(isTargetedKnowledgeDeskIntent) ?? null;
   const readerIntent = intentQueue.find(isTargetedResearchReaderIntent) ?? null;
+
+  const explorerProps = {
+    sources: documents,
+    collections,
+    loading: documentsLoading,
+    activeSourceId: activeActivity === "reader" ? activeDocumentId : null,
+    selectedCollectionId: importGroupId,
+    onSelectCollection: setSelectedCollectionId,
+    onOpenSource: openDocument,
+    onShowNotice: showNotice,
+    onReload: reloadDocuments,
+    focusSearchRequest: focusDocumentSearch,
+  };
 
   const isRailVisible = !isFocusSpace && readerChrome.navigation !== "hidden" && !isRailCollapsed;
 
@@ -701,6 +839,8 @@ export const WorkspaceShell: FC = () => {
         shortcutsTriggerRef={shortcutsTriggerRef}
         isAssistantOpen={isAssistantOpen}
         onToggleAssistant={toggleAssistant}
+        isDocumentsPanelOpen={isPanelShown}
+        onToggleDocuments={toggleDocumentsPanel}
       />
 
       <WindowControls isFocusSpace={isFocusSpace} />
@@ -721,6 +861,14 @@ export const WorkspaceShell: FC = () => {
           overlayRef={railOverlayRef}
         />
 
+        {isPanelShown && (
+          <DocumentsPanel
+            {...explorerProps}
+            onClose={closeDocumentsPanel}
+            onOpenLibrary={() => selectActivity("library")}
+          />
+        )}
+
         <main className={`workspace-stage ${isFocusSpace ? "focus-active" : ""}`}>
         <FocusSpaceView
           onOpenCommands={() => openOverlay("command-palette")}
@@ -738,6 +886,9 @@ export const WorkspaceShell: FC = () => {
                   onNewRecord={() => requestIntent({ type: "new-record" })}
                   onOpenReader={() => selectActivity("reader")}
                   onOpenGraph={() => selectActivity("knowledge-graph")}
+                  onOpenLibrary={() => selectActivity("library")}
+                  sources={documents}
+                  onOpenSource={openDocument}
                   onOpenRecord={(recordId) => {
                     setSelectedDeskRecordId(recordId);
                     selectActivity("knowledge-desk");
@@ -745,6 +896,12 @@ export const WorkspaceShell: FC = () => {
                   onExportBackup={handleExportBackup}
                   onRestoreBackup={handleRestoreBackup}
                 />
+                </WorkspaceErrorBoundary>
+              )}
+
+              {activeActivity === "library" && (
+                <WorkspaceErrorBoundary workspace="Library">
+                  <LibraryView {...explorerProps} />
                 </WorkspaceErrorBoundary>
               )}
 
@@ -756,10 +913,7 @@ export const WorkspaceShell: FC = () => {
                   intent={deskIntent}
                   onConsumeIntent={consumeIntent}
                   saveRegistry={saveRegistryRef.current}
-                  onOpenInReader={(attId, pageNum) => {
-                    setReaderTarget({ attachmentId: attId, pageNumber: pageNum });
-                    selectActivity("reader");
-                  }}
+                  onOpenInReader={openInReader}
                   onOpenGraphView={() => selectActivity("knowledge-graph")}
                   onRecordDeleted={(recordId) =>
                     setSelectedDeskRecordId((current) => (current === recordId ? null : current))
@@ -769,10 +923,18 @@ export const WorkspaceShell: FC = () => {
               )}
 
               {activeActivity === "reader" && (
-                <WorkspaceErrorBoundary workspace="Research Reader">
+                <WorkspaceErrorBoundary workspace="Reader">
                 <ResearchReaderView
                   initialAttachmentId={readerTarget?.attachmentId}
                   initialPage={readerTarget?.pageNumber}
+                  openRequestId={readerTarget?.requestId ?? 0}
+                  documents={documents}
+                  documentsLoading={documentsLoading}
+                  collections={collections}
+                  isDocumentsPanelOpen={isPanelShown}
+                  onToggleDocuments={toggleDocumentsPanel}
+                  onDocumentsChanged={reloadDocuments}
+                  onActiveDocumentChange={setActiveDocumentId}
                   intent={readerIntent}
                   onConsumeIntent={consumeIntent}
                   saveRegistry={saveRegistryRef.current}
@@ -868,6 +1030,14 @@ export const WorkspaceShell: FC = () => {
         isOpen={activeOverlay === "shortcut-reference"}
         onClose={closeOverlay}
         triggerRef={shortcutsTriggerRef}
+      />
+
+      <QuickOpenDialog
+        isOpen={activeOverlay === "quick-open"}
+        sources={documents}
+        collections={collections}
+        onClose={closeOverlay}
+        onOpenSource={openDocument}
       />
 
       {restorePreview && (

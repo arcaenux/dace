@@ -260,7 +260,7 @@ export function useReaderNote(
       if (trackerRef.current.hasPending) {
         void saveNow().then((result) => {
           if (result === "error") {
-            onSaveErrorRef.current?.("Research note could not be saved before leaving the document");
+            onSaveErrorRef.current?.("Note could not be saved before leaving the document");
           }
         });
       }
@@ -406,7 +406,7 @@ export function useReaderNote(
     }
 
     if (trackerRef.current.hasPending || inFlightRef.current) {
-      const message = "Research note did not finish saving; try again";
+      const message = "Note did not finish saving; try again";
       onSaveErrorRef.current?.(message);
       return "error";
     }
@@ -454,15 +454,15 @@ export function useReaderNote(
       if (deletedIds.length === 0) {
         onSaveErrorRef.current?.(
           lastError
-            ? `Could not delete research note: ${errorMessage(lastError)}`
-            : "Could not delete research note"
+            ? `Could not delete note: ${errorMessage(lastError)}`
+            : "Could not delete note"
         );
         return false;
       }
 
       if (deletedIds.length < ids.size) {
         onSaveErrorRef.current?.(
-          `Deleted ${deletedIds.length} of ${ids.size} research notes; some records remain.`
+          `Deleted ${deletedIds.length} of ${ids.size} notes; some records remain.`
         );
       }
 
@@ -474,7 +474,7 @@ export function useReaderNote(
       }
       return true;
     } catch (err) {
-      onSaveErrorRef.current?.(`Could not delete research note: ${errorMessage(err)}`);
+      onSaveErrorRef.current?.(`Could not delete note: ${errorMessage(err)}`);
       return false;
     } finally {
       deletingRef.current = false;

@@ -1,10 +1,12 @@
 import { FC, useEffect, useMemo, useState } from "react";
-import { ArrowRight, BookOpen, FileText, Focus, Network, Plus } from "lucide-react";
+import { ArrowRight, BookOpen, FileText, Focus, Library, Network, Plus } from "lucide-react";
 import * as knowledgeApi from "../knowledge/knowledgeApi";
 import { KnowledgeRecordSummary } from "../knowledge/types";
 import { stripMarkdownPreview } from "../knowledge/markdownFormat.ts";
+import { attachmentDisplayTitle, type LibrarySource } from "../attachments/types.ts";
 
 interface WorkspaceIntroProps {
+  sources: LibrarySource[];
   onOpenCommands: () => void;
   onOpenShortcuts: () => void;
   onEnterFocus: () => void;
@@ -15,6 +17,8 @@ interface WorkspaceIntroProps {
   onOpenRecord: (id: string) => void;
   onExportBackup: () => void;
   onRestoreBackup: () => void;
+  onOpenLibrary: () => void;
+  onOpenSource: (attachmentId: string) => void;
 }
 
 const formatRelativeTime = (timestamp?: string): string => {
@@ -57,6 +61,9 @@ export const WorkspaceIntro: FC<WorkspaceIntroProps> = ({
   onOpenReader,
   onOpenGraph,
   onOpenRecord,
+  onOpenLibrary,
+  onOpenSource,
+  sources,
 }) => {
   const [recent, setRecent] = useState<KnowledgeRecordSummary[]>([]);
   const [hasLoaded, setHasLoaded] = useState(false);
@@ -77,6 +84,15 @@ export const WorkspaceIntro: FC<WorkspaceIntroProps> = ({
       mounted = false;
     };
   }, []);
+
+  const recentSources = useMemo(
+    () =>
+      sources
+        .filter((source) => source.status === "reading" && source.last_opened_at)
+        .sort((a, b) => (b.last_opened_at ?? "").localeCompare(a.last_opened_at ?? ""))
+        .slice(0, 3),
+    [sources]
+  );
 
   const now = useMinuteClock();
   const hours = now.getHours();
@@ -100,6 +116,7 @@ export const WorkspaceIntro: FC<WorkspaceIntroProps> = ({
 
   const [latest, ...others] = recent;
   const spaces = [
+    { id: "library", title: "Library", icon: Library, action: onOpenLibrary },
     { id: "desk", title: "Desk", icon: BookOpen, action: onOpenKnowledgeDesk },
     { id: "reader", title: "Reader", icon: FileText, action: onOpenReader },
     { id: "graph", title: "Graph", icon: Network, action: onOpenGraph },
@@ -107,7 +124,7 @@ export const WorkspaceIntro: FC<WorkspaceIntroProps> = ({
 
   return (
     <div className="home-workspace home-clean">
-      <span className="sr-only">DACE — RESEARCH WORKSPACE</span>
+      <span className="sr-only">DACE — A SPACE FOR LEARNING</span>
 
       <div className="home-layout">
         {/* Left: the time, big and bold, with the date beneath it. */}
@@ -139,6 +156,31 @@ export const WorkspaceIntro: FC<WorkspaceIntroProps> = ({
 
         {/* Right: one clean zone — continue, recent, spaces. */}
         <section className="home-zone" aria-label="Pick up where you left off">
+          {recentSources.length > 0 && (
+            <div className="home-block">
+              <div className="home-block-head">
+                <span className="home-eyebrow">Continue reading</span>
+                <button type="button" className="home-link" onClick={onOpenLibrary}>
+                  Library
+                </button>
+              </div>
+              <ul className="home-recent">
+                {recentSources.map((source) => (
+                  <li key={source.id}>
+                    <button type="button" onClick={() => onOpenSource(source.id)}>
+                      <span className="home-recent-title">{attachmentDisplayTitle(source)}</span>
+                      <time className="home-record-time" dateTime={source.last_opened_at || source.created_at}>
+                        {source.last_page && source.page_count
+                          ? `p. ${source.last_page} / ${source.page_count}`
+                          : formatRelativeTime(source.last_opened_at || source.created_at)}
+                      </time>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {latest ? (
             <button type="button" className="home-continue" onClick={() => onOpenRecord(latest.id)}>
               <span className="home-eyebrow">Continue writing</span>

@@ -18,7 +18,8 @@ export function isBrowserEngineKey(
   const key = e.key.toLowerCase();
   if (key === "r") return !(e.shiftKey && activeActivity === "reader");
   if (e.shiftKey) return false;
-  return key === "p" || key === "f" || key === "g" || key === "h" || key === "j";
+  // Ctrl+P is claimed by the app for quick open (print stays blocked there).
+  return key === "f" || key === "g" || key === "h" || key === "j";
 }
 
 /**
@@ -34,7 +35,7 @@ export function isAppShortcutInTerminal(
   if (e.altKey && !mod && /^Digit[1-6]$/.test(e.code ?? "")) return true;
   if (mod && e.shiftKey && !e.altKey) {
     const key = e.key.toLowerCase();
-    return key === "p" || key === "a" || key === "l" || key === "f";
+    return key === "p" || key === "a" || key === "l" || key === "f" || key === "e";
   }
   return false;
 }
