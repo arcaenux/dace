@@ -1,11 +1,12 @@
-use tauri::State;
-use crate::db::Database;
-use crate::knowledge::models::KnowledgeRecord;
 use super::models::{
     Annotation, CreateHighlightInput, CreateRecordFromExcerptInput, ExcerptCitation, Highlight,
-    HighlightRecordLink, LinkHighlightToRecordInput, UpdateAnnotationInput,
+    HighlightRecordLink, LinkHighlightToRecordInput, ReadingState, SaveReadingStateInput,
+    UpdateAnnotationInput,
 };
 use super::repository::ReaderRepository;
+use crate::db::Database;
+use crate::knowledge::models::KnowledgeRecord;
+use tauri::State;
 
 #[tauri::command]
 pub fn create_highlight(
@@ -46,10 +47,7 @@ pub fn update_highlight_type(
 }
 
 #[tauri::command]
-pub fn delete_highlight(
-    db: State<'_, Database>,
-    highlight_id: String,
-) -> Result<(), String> {
+pub fn delete_highlight(db: State<'_, Database>, highlight_id: String) -> Result<(), String> {
     let conn = db
         .conn
         .lock()
@@ -70,10 +68,7 @@ pub fn save_annotation(
 }
 
 #[tauri::command]
-pub fn delete_annotation(
-    db: State<'_, Database>,
-    highlight_id: String,
-) -> Result<(), String> {
+pub fn delete_annotation(db: State<'_, Database>, highlight_id: String) -> Result<(), String> {
     let conn = db
         .conn
         .lock()
@@ -152,4 +147,28 @@ pub fn create_record_from_excerpt(
         input.commentary,
         has_fts5,
     )
+}
+
+#[tauri::command]
+pub fn get_reading_state(
+    db: State<'_, Database>,
+    attachment_id: String,
+) -> Result<Option<ReadingState>, String> {
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Database lock poisoned: {}", e))?;
+    ReaderRepository::get_reading_state(&conn, &attachment_id)
+}
+
+#[tauri::command]
+pub fn save_reading_state(
+    db: State<'_, Database>,
+    input: SaveReadingStateInput,
+) -> Result<ReadingState, String> {
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Database lock poisoned: {}", e))?;
+    ReaderRepository::save_reading_state(&conn, input)
 }

@@ -3,7 +3,7 @@ mod tests {
     use crate::db::Database;
     use crate::knowledge::models::CreateRecordPayload;
     use crate::knowledge::repository::KnowledgeRepository;
-    use crate::reader::models::CreateHighlightInput;
+    use crate::reader::models::{CreateHighlightInput, SaveReadingStateInput};
     use crate::reader::repository::ReaderRepository;
     use rusqlite::params;
     use uuid::Uuid;
@@ -42,7 +42,8 @@ mod tests {
             annotation_content: Some("Critical reference for Bell inequality discussions.".to_string()),
         };
 
-        let hl = ReaderRepository::create_highlight(&mut conn, input).expect("Highlight creation failed");
+        let hl = ReaderRepository::create_highlight(&mut conn, input)
+            .expect("Highlight creation failed");
         assert_eq!(hl.page_number, 4);
         assert_eq!(hl.highlight_type, "insight");
         assert!(!hl.is_stale);
@@ -53,26 +54,43 @@ mod tests {
         );
 
         // 2. Query highlights
-        let list = ReaderRepository::get_attachment_highlights(&conn, &att_id).expect("Fetch highlights failed");
+        let list = ReaderRepository::get_attachment_highlights(&conn, &att_id)
+            .expect("Fetch highlights failed");
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].id, hl.id);
-        assert_eq!(list[0].selected_text, "Wavefunction collapse is non-local and instantaneous.");
+        assert_eq!(
+            list[0].selected_text,
+            "Wavefunction collapse is non-local and instantaneous."
+        );
 
         // 3. Update highlight type
-        ReaderRepository::update_highlight_type(&conn, &hl.id, "important", Some("#f59e0b".to_string()))
-            .expect("Update highlight type failed");
+        ReaderRepository::update_highlight_type(
+            &conn,
+            &hl.id,
+            "important",
+            Some("#f59e0b".to_string()),
+        )
+        .expect("Update highlight type failed");
 
         let updated_list = ReaderRepository::get_attachment_highlights(&conn, &att_id).unwrap();
         assert_eq!(updated_list[0].highlight_type, "important");
 
         // 4. Update annotation
-        let ann2 = ReaderRepository::save_annotation(&conn, &hl.id, "Updated reflection: review Aspect experiments.")
-            .expect("Update annotation failed");
-        assert_eq!(ann2.content, "Updated reflection: review Aspect experiments.");
+        let ann2 = ReaderRepository::save_annotation(
+            &conn,
+            &hl.id,
+            "Updated reflection: review Aspect experiments.",
+        )
+        .expect("Update annotation failed");
+        assert_eq!(
+            ann2.content,
+            "Updated reflection: review Aspect experiments."
+        );
 
         // 5. Delete annotation
         ReaderRepository::delete_annotation(&conn, &hl.id).expect("Delete annotation failed");
-        let list_after_ann_del = ReaderRepository::get_attachment_highlights(&conn, &att_id).unwrap();
+        let list_after_ann_del =
+            ReaderRepository::get_attachment_highlights(&conn, &att_id).unwrap();
         assert!(list_after_ann_del[0].annotation.is_none());
 
         // 6. Delete highlight
@@ -113,7 +131,10 @@ mod tests {
             let highlights = ReaderRepository::get_attachment_highlights(&conn, &att_id).unwrap();
             assert_eq!(highlights.len(), 1);
             assert_eq!(highlights[0].page_number, 6);
-            assert_eq!(highlights[0].selected_text, "Measured values remain stable across runs.");
+            assert_eq!(
+                highlights[0].selected_text,
+                "Measured values remain stable across runs."
+            );
             assert_eq!(
                 highlights[0].annotation.as_ref().unwrap().content,
                 "Final reflection after review."
@@ -147,12 +168,16 @@ mod tests {
         conn.execute(
             "UPDATE attachments SET sha256_hash = 'modified_sha_222' WHERE id = ?1",
             params![att_id],
-        ).unwrap();
+        )
+        .unwrap();
 
         // Query highlights again: should detect stale anchor!
         let list = ReaderRepository::get_attachment_highlights(&conn, &att_id).unwrap();
         assert_eq!(list.len(), 1);
-        assert!(list[0].is_stale, "Expected highlight to be flagged as stale anchor when attachment SHA changes");
+        assert!(
+            list[0].is_stale,
+            "Expected highlight to be flagged as stale anchor when attachment SHA changes"
+        );
     }
 
     #[test]
@@ -181,7 +206,8 @@ mod tests {
             "Newton's First Law of Motion",
             Some("Foundational postulate for classical dynamics.".to_string()),
             db.has_fts5,
-        ).expect("Create record from excerpt failed");
+        )
+        .expect("Create record from excerpt failed");
 
         assert_eq!(rec.title, "Newton's First Law of Motion");
         assert!(rec.content.contains("Every body perseveres"));
@@ -216,14 +242,16 @@ mod tests {
                 tags: Some(vec!["physics".to_string()]),
             },
             db.has_fts5,
-        ).unwrap();
+        )
+        .unwrap();
 
         ReaderRepository::link_highlight_to_record(
             &mut conn,
             &hl.id,
             &rec2.id,
             Some("Secondary cross-reference".to_string()),
-        ).expect("Linking to second record failed");
+        )
+        .expect("Linking to second record failed");
 
         let links2 = ReaderRepository::get_highlight_records(&conn, &hl.id).unwrap();
         assert_eq!(links2.len(), 2);
@@ -234,16 +262,149 @@ mod tests {
         assert_eq!(links3.len(), 1);
 
         // 4. Test cascade: Deleting record removes row from highlight_records, but preserves highlight!
-        conn.execute("DELETE FROM records WHERE id = ?1", params![rec.id]).unwrap();
+        conn.execute("DELETE FROM records WHERE id = ?1", params![rec.id])
+            .unwrap();
         let links_after_rec_del = ReaderRepository::get_highlight_records(&conn, &hl.id).unwrap();
         assert_eq!(links_after_rec_del.len(), 0);
 
         let hl_check = ReaderRepository::get_attachment_highlights(&conn, &att_id).unwrap();
-        assert_eq!(hl_check.len(), 1, "Highlight should be preserved when record is deleted");
+        assert_eq!(
+            hl_check.len(),
+            1,
+            "Highlight should be preserved when record is deleted"
+        );
 
         // 5. Test cascade: Deleting attachment removes highlight and annotations
-        conn.execute("DELETE FROM attachments WHERE id = ?1", params![att_id]).unwrap();
+        conn.execute("DELETE FROM attachments WHERE id = ?1", params![att_id])
+            .unwrap();
         let hl_after_att_del = ReaderRepository::get_attachment_highlights(&conn, &att_id).unwrap();
-        assert_eq!(hl_after_att_del.len(), 0, "Highlight should cascade delete when attachment is deleted");
+        assert_eq!(
+            hl_after_att_del.len(),
+            0,
+            "Highlight should cascade delete when attachment is deleted"
+        );
+    }
+
+    #[test]
+    fn test_reading_state_persists_and_validates_input() {
+        let dir = std::env::temp_dir().join(format!("dace-reading-state-{}", Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let db_path = dir.join("library.db");
+        let att_id = {
+            let db = Database::init(&db_path).unwrap();
+            let att_id = insert_test_attachment(&db, "persistent.pdf", "sha_state_1");
+            let conn = db.conn.lock().unwrap();
+            assert_eq!(
+                ReaderRepository::get_reading_state(&conn, &att_id).unwrap(),
+                None
+            );
+
+            let saved = ReaderRepository::save_reading_state(
+                &conn,
+                SaveReadingStateInput {
+                    attachment_id: att_id.clone(),
+                    page: 42,
+                    zoom: 1.75,
+                    fit_width: false,
+                    scroll_top: 812.5,
+                    layout: "research".to_string(),
+                },
+            )
+            .expect("save reading state");
+            assert_eq!(saved.page, 42);
+            assert_eq!(saved.zoom, 1.75);
+            assert!(!saved.fit_width);
+            assert_eq!(saved.scroll_top, 812.5);
+            assert_eq!(saved.layout, "research");
+
+            // Invalid values must be rejected rather than persisted.
+            for bad in [
+                SaveReadingStateInput {
+                    attachment_id: att_id.clone(),
+                    page: 0,
+                    zoom: 1.0,
+                    fit_width: true,
+                    scroll_top: 0.0,
+                    layout: "reading".into(),
+                },
+                SaveReadingStateInput {
+                    attachment_id: att_id.clone(),
+                    page: 1,
+                    zoom: f64::NAN,
+                    fit_width: true,
+                    scroll_top: 0.0,
+                    layout: "reading".into(),
+                },
+                SaveReadingStateInput {
+                    attachment_id: att_id.clone(),
+                    page: 1,
+                    zoom: 0.05,
+                    fit_width: true,
+                    scroll_top: 0.0,
+                    layout: "writing".into(),
+                },
+                SaveReadingStateInput {
+                    attachment_id: att_id.clone(),
+                    page: 1,
+                    zoom: 1.0,
+                    fit_width: true,
+                    scroll_top: -1.0,
+                    layout: "writing".into(),
+                },
+                SaveReadingStateInput {
+                    attachment_id: att_id.clone(),
+                    page: 1,
+                    zoom: 1.0,
+                    fit_width: true,
+                    scroll_top: 0.0,
+                    layout: "split".into(),
+                },
+            ] {
+                assert!(ReaderRepository::save_reading_state(&conn, bad).is_err());
+            }
+            assert!(
+                ReaderRepository::save_reading_state(
+                    &conn,
+                    SaveReadingStateInput {
+                        attachment_id: "missing-attachment".into(),
+                        page: 1,
+                        zoom: 1.0,
+                        fit_width: true,
+                        scroll_top: 0.0,
+                        layout: "reading".into(),
+                    },
+                )
+                .is_err()
+            );
+            att_id
+        };
+
+        {
+            let db = Database::init(&db_path).unwrap();
+            let conn = db.conn.lock().unwrap();
+            let loaded = ReaderRepository::get_reading_state(&conn, &att_id)
+                .unwrap()
+                .expect("reading state should survive reopen");
+            assert_eq!(loaded.page, 42);
+            assert_eq!(loaded.zoom, 1.75);
+            assert!(!loaded.fit_width);
+            assert_eq!(loaded.scroll_top, 812.5);
+            assert_eq!(loaded.layout, "research");
+
+            conn.execute("DELETE FROM attachments WHERE id = ?1", params![att_id])
+                .unwrap();
+            let remaining: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM reading_state WHERE attachment_id = ?1",
+                    params![att_id],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(
+                remaining, 0,
+                "reading state should cascade delete with attachment"
+            );
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

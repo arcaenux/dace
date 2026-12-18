@@ -28,14 +28,18 @@ fn greet(name: &str) -> String {
 async fn toggle_fullscreen(window: tauri::Window) -> Result<bool, String> {
     let is_fs = window.is_fullscreen().map_err(|e| e.to_string())?;
     let next_state = !is_fs;
-    window.set_fullscreen(next_state).map_err(|e| e.to_string())?;
+    window
+        .set_fullscreen(next_state)
+        .map_err(|e| e.to_string())?;
     Ok(next_state)
 }
 
 #[allow(dead_code)]
 #[tauri::command]
 async fn set_fullscreen(window: tauri::Window, fullscreen: bool) -> Result<bool, String> {
-    window.set_fullscreen(fullscreen).map_err(|e| e.to_string())?;
+    window
+        .set_fullscreen(fullscreen)
+        .map_err(|e| e.to_string())?;
     Ok(fullscreen)
 }
 
@@ -103,7 +107,10 @@ pub fn run() {
                     if let Err(record_err) =
                         backup::restore::record_startup_restore_error(&app_data_dir, &e)
                     {
-                        eprintln!("[Dace] Could not record restore startup error: {}", record_err);
+                        eprintln!(
+                            "[Dace] Could not record restore startup error: {}",
+                            record_err
+                        );
                     }
                 }
             }
@@ -143,8 +150,12 @@ pub fn run() {
             // Initialize Content-Addressed Attachment Storage & run startup reconciliation
             // Documents live in the chosen vault folder, or the app folder by default.
             let attachments_dir = vault::attachments_root(&app_data_dir);
-            let storage = AttachmentStorage::new(&attachments_dir)
-                .map_err(|e| format!("Failed to initialize attachment storage {:?}: {}", attachments_dir, e))?;
+            let storage = AttachmentStorage::new(&attachments_dir).map_err(|e| {
+                format!(
+                    "Failed to initialize attachment storage {:?}: {}",
+                    attachments_dir, e
+                )
+            })?;
             storage.run_reconciliation();
 
             // Confirm the restored environment with the live handles before the
@@ -208,17 +219,20 @@ pub fn run() {
             knowledge::commands::get_record_relationships,
             knowledge::commands::get_knowledge_graph,
             attachments::commands::pick_and_import_attachment,
+            attachments::commands::pick_and_import_attachments,
             attachments::commands::import_attachment_from_path,
             attachments::commands::import_attachment_from_bytes,
             attachments::commands::get_record_attachments,
             attachments::commands::list_all_attachments,
             attachments::commands::get_attachment_details,
+            attachments::commands::update_attachment_metadata,
             attachments::commands::associate_attachment_with_record,
             attachments::commands::disassociate_attachment_from_record,
             attachments::commands::delete_attachment,
             attachments::commands::read_attachment_text,
             attachments::commands::read_attachment_document_text,
             attachments::commands::read_attachment_data_url,
+            attachments::commands::read_attachment_bytes,
             attachments::commands::open_attachment_in_system,
             reader::commands::create_highlight,
             reader::commands::get_attachment_highlights,
@@ -230,7 +244,9 @@ pub fn run() {
             reader::commands::unlink_highlight_from_record,
             reader::commands::get_record_excerpts,
             reader::commands::get_highlight_records,
-            reader::commands::create_record_from_excerpt
+            reader::commands::create_record_from_excerpt,
+            reader::commands::get_reading_state,
+            reader::commands::save_reading_state
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

@@ -1,9 +1,37 @@
 use serde::{Deserialize, Serialize};
+use std::path::Path;
+
+/// Derive a readable display title from a file name when a document carries no
+/// embedded metadata: drop the extension, turn separators into spaces and
+/// collapse runs of whitespace.
+pub fn title_from_file_name(file_name: &str) -> String {
+    let trimmed = file_name.trim();
+    if trimmed.is_empty() {
+        return "Untitled document".to_string();
+    }
+    let stem = Path::new(trimmed)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or(trimmed);
+    let spaced: String = stem
+        .chars()
+        .map(|c| if c == '_' || c == '-' { ' ' } else { c })
+        .collect();
+    let collapsed = spaced.split_whitespace().collect::<Vec<_>>().join(" ");
+    if collapsed.is_empty() {
+        trimmed.to_string()
+    } else {
+        collapsed
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Attachment {
     pub id: String,
     pub file_name: String,
+    pub title: String,
+    pub author: Option<String>,
     pub mime_type: String,
     pub file_size: i64,
     pub sha256_hash: String,
@@ -16,6 +44,8 @@ pub struct Attachment {
 pub struct AttachmentSummary {
     pub id: String,
     pub file_name: String,
+    pub title: String,
+    pub author: Option<String>,
     pub mime_type: String,
     pub file_size: i64,
     pub sha256_hash: String,
@@ -28,6 +58,8 @@ pub struct AttachmentSummary {
 pub struct AttachmentDetails {
     pub id: String,
     pub file_name: String,
+    pub title: String,
+    pub author: Option<String>,
     pub mime_type: String,
     pub file_size: i64,
     pub sha256_hash: String,
@@ -37,6 +69,13 @@ pub struct AttachmentDetails {
     pub file_exists: bool,
     pub integrity_ok: bool,
     pub associated_records: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpdateAttachmentMetadataInput {
+    pub attachment_id: String,
+    pub title: String,
+    pub author: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

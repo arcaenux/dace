@@ -9,8 +9,8 @@
 use std::collections::HashMap;
 use std::io::{Cursor, Read};
 
-use quick_xml::events::{BytesStart, Event};
 use quick_xml::Reader;
+use quick_xml::events::{BytesStart, Event};
 use zip::ZipArchive;
 
 /// Largest single XML part we are willing to inflate (guards against zip bombs).
@@ -45,6 +45,108 @@ pub fn office_to_markdown(kind: OfficeKind, bytes: &[u8]) -> Result<String, Stri
     Ok(truncate_chars(text, MAX_OUTPUT_CHARS))
 }
 
+/// Document metadata stored in OOXML `docProps/core.xml`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OfficeMetadata {
+    pub title: Option<String>,
+    pub author: Option<String>,
+}
+
+fn clean_metadata(value: &str) -> Option<String> {
+    let collapsed = value.split_whitespace().collect::<Vec<_>>().join(" ");
+    let limited: String = collapsed.chars().take(300).collect();
+    let trimmed = limited.trim();
+    (!trimmed.is_empty()).then(|| trimmed.to_string())
+}
+
+/// Best-effort title/creator extraction for Word and PowerPoint files. A
+/// malformed or missing core-properties part simply yields no metadata.
+pub fn extract_metadata(file_name: &str, bytes: &[u8]) -> OfficeMetadata {
+    let Some(kind) = OfficeKind::from_file_name(file_name) else {
+        return OfficeMetadata::default();
+    };
+    let what = match kind {
+        OfficeKind::Word => "Word",
+        OfficeKind::PowerPoint => "PowerPoint",
+    };
+    let Ok(mut archive) = open_archive(bytes, what) else {
+        return OfficeMetadata::default();
+    };
+    let Ok(Some(xml)) = read_part(&mut archive, "docProps/core.xml") else {
+        return OfficeMetadata::default();
+    };
+
+    let mut reader = Reader::from_reader(xml.as_slice());
+    let mut buf = Vec::new();
+    let mut active: Option<(bool /* title */, usize)> = None;
+    let mut title_buf = String::new();
+    let mut author_buf = String::new();
+
+    while let Ok(event) = reader.read_event_into(&mut buf) {
+        match event {
+            Event::Eof => break,
+            Event::Start(ref e) => {
+                let name = local_name(e);
+                if let Some((_, depth)) = active.as_mut() {
+                    *depth += 1;
+                } else if name == "title" {
+                    title_buf.clear();
+                    active = Some((true, 1));
+                } else if name == "creator" {
+                    author_buf.clear();
+                    active = Some((false, 1));
+                }
+            }
+            Event::Empty(ref e) => {
+                // An empty title/creator element clears whatever was collected.
+                let name = local_name(e);
+                if active.is_none() {
+                    if name == "title" {
+                        title_buf.clear();
+                    } else if name == "creator" {
+                        author_buf.clear();
+                    }
+                }
+            }
+            Event::Text(ref e) => {
+                if let Some((is_title, _)) = active {
+                    let target = if is_title {
+                        &mut title_buf
+                    } else {
+                        &mut author_buf
+                    };
+                    target.push_str(e);
+                }
+            }
+            Event::GeneralRef(ref e) => {
+                if let Some((is_title, _)) = active {
+                    let target = if is_title {
+                        &mut title_buf
+                    } else {
+                        &mut author_buf
+                    };
+                    target.push_str(&resolve_ref(e));
+                }
+            }
+            Event::End(_) => {
+                if let Some((_, depth)) = active.as_mut() {
+                    *depth = depth.saturating_sub(1);
+                    if *depth == 0 {
+                        active = None;
+                    }
+                }
+            }
+            _ => {}
+        }
+        buf.clear();
+    }
+
+    OfficeMetadata {
+        title: clean_metadata(&title_buf),
+        author: clean_metadata(&author_buf),
+    }
+}
+
 fn truncate_chars(mut text: String, max: usize) -> String {
     if text.len() <= max {
         return text;
@@ -68,7 +170,10 @@ fn open_archive<'a>(bytes: &'a [u8], what: &str) -> Result<ZipArchive<Cursor<&'a
     })
 }
 
-fn read_part(archive: &mut ZipArchive<Cursor<&[u8]>>, name: &str) -> Result<Option<Vec<u8>>, String> {
+fn read_part(
+    archive: &mut ZipArchive<Cursor<&[u8]>>,
+    name: &str,
+) -> Result<Option<Vec<u8>>, String> {
     let file = match archive.by_name(name) {
         Ok(file) => file,
         Err(zip::result::ZipError::FileNotFound) => return Ok(None),
@@ -109,7 +214,9 @@ fn resolve_ref(raw: &str) -> String {
             } else {
                 None
             };
-            code.and_then(char::from_u32).map(String::from).unwrap_or_default()
+            code.and_then(char::from_u32)
+                .map(String::from)
+                .unwrap_or_default()
         }
     }
 }
@@ -125,7 +232,11 @@ struct Blocks {
 impl Blocks {
     fn push(&mut self, line: &str, tight: bool) {
         if !self.out.is_empty() {
-            self.out.push_str(if tight && self.last_tight { "\n" } else { "\n\n" });
+            self.out.push_str(if tight && self.last_tight {
+                "\n"
+            } else {
+                "\n\n"
+            });
         }
         self.out.push_str(line);
         self.last_tight = tight;
@@ -168,7 +279,11 @@ fn heading_level_from_style(style: &str) -> Option<usize> {
     if !looks_like_heading {
         return None;
     }
-    let digits: String = lower.chars().rev().take_while(|c| c.is_ascii_digit()).collect();
+    let digits: String = lower
+        .chars()
+        .rev()
+        .take_while(|c| c.is_ascii_digit())
+        .collect();
     let level: usize = digits.chars().rev().collect::<String>().parse().ok()?;
     (1..=9).contains(&level).then_some(level.min(4))
 }
@@ -180,7 +295,11 @@ fn list_level_from_style(style: &str) -> Option<usize> {
     let rest = lower
         .strip_prefix("listbullet")
         .or_else(|| lower.strip_prefix("listnumber"))?;
-    let level: usize = if rest.is_empty() { 1 } else { rest.parse().ok()? };
+    let level: usize = if rest.is_empty() {
+        1
+    } else {
+        rest.parse().ok()?
+    };
     Some(level.saturating_sub(1))
 }
 
@@ -232,7 +351,11 @@ pub fn docx_to_markdown(bytes: &[u8]) -> Result<String, String> {
                     "outlineLvl" => {
                         if let (Some(p), Some(level)) = (paras.last_mut(), attr(e, "val")) {
                             if p.heading.is_none() {
-                                p.heading = level.parse::<usize>().ok().filter(|l| *l < 9).map(|l| (l + 1).min(4));
+                                p.heading = level
+                                    .parse::<usize>()
+                                    .ok()
+                                    .filter(|l| *l < 9)
+                                    .map(|l| (l + 1).min(4));
                             }
                         }
                     }
@@ -297,7 +420,10 @@ pub fn docx_to_markdown(bytes: &[u8]) -> Result<String, String> {
                         if let Some(level) = p.heading {
                             blocks.push(&format!("{} {}", "#".repeat(level), text.trim()), false);
                         } else if let Some(level) = p.list_level {
-                            blocks.push(&format!("{}- {}", "  ".repeat(level.min(6)), text.trim()), true);
+                            blocks.push(
+                                &format!("{}- {}", "  ".repeat(level.min(6)), text.trim()),
+                                true,
+                            );
                         } else {
                             blocks.push(&text, false);
                         }
@@ -370,7 +496,9 @@ fn read_relationships(
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Eof) => break,
-            Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e)) if e.local_name().as_ref() == "Relationship" => {
+            Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e))
+                if e.local_name().as_ref() == "Relationship" =>
+            {
                 if let (Some(id), Some(target)) = (attr(e, "Id"), attr(e, "Target")) {
                     let kind = attr(e, "Type").unwrap_or_default();
                     rels.push((id, resolve_target(base_dir, &target), kind));
@@ -386,10 +514,11 @@ fn read_relationships(
 
 /// Slide part paths in presentation order.
 fn slide_order(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Vec<String>, String> {
-    let rels: HashMap<String, String> = read_relationships(archive, "ppt/_rels/presentation.xml.rels", "ppt")?
-        .into_iter()
-        .map(|(id, target, _)| (id, target))
-        .collect();
+    let rels: HashMap<String, String> =
+        read_relationships(archive, "ppt/_rels/presentation.xml.rels", "ppt")?
+            .into_iter()
+            .map(|(id, target, _)| (id, target))
+            .collect();
 
     let mut ordered = Vec::new();
     if let Some(xml) = read_part(archive, "ppt/presentation.xml")? {
@@ -398,7 +527,9 @@ fn slide_order(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Vec<String>, S
         loop {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Eof) => break,
-                Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e)) if e.local_name().as_ref() == "sldId" => {
+                Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e))
+                    if e.local_name().as_ref() == "sldId" =>
+                {
                     if let Some(path) = attr_rid(e).and_then(|rid| rels.get(&rid)) {
                         ordered.push(path.clone());
                     }
@@ -416,7 +547,9 @@ fn slide_order(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Vec<String>, S
             .file_names()
             .filter_map(|name| {
                 let name = name.ok()?;
-                let number = name.strip_prefix("ppt/slides/slide")?.strip_suffix(".xml")?;
+                let number = name
+                    .strip_prefix("ppt/slides/slide")?
+                    .strip_suffix(".xml")?;
                 Some((number.parse().ok()?, name.to_string()))
             })
             .collect();
@@ -518,7 +651,9 @@ fn read_slide(xml: &[u8], notes: bool) -> Result<SlideText, String> {
                     }
                 }
                 "p" => {
-                    let Some((text, level)) = paragraph.take() else { continue };
+                    let Some((text, level)) = paragraph.take() else {
+                        continue;
+                    };
                     let text = text.trim().to_string();
                     if text.is_empty() {
                         continue;
@@ -546,7 +681,11 @@ fn read_slide(xml: &[u8], notes: bool) -> Result<SlideText, String> {
                         Some("title" | "ctrTitle") => slide.title.push(text),
                         Some("subTitle") => slide.lines.push(text),
                         // Body placeholders are bulleted by default.
-                        Some(_) => slide.lines.push(format!("{}- {}", "  ".repeat(level.min(6)), text)),
+                        Some(_) => {
+                            slide
+                                .lines
+                                .push(format!("{}- {}", "  ".repeat(level.min(6)), text))
+                        }
                         None => slide.lines.push(text),
                     }
                 }
@@ -579,7 +718,9 @@ pub fn pptx_to_markdown(bytes: &[u8]) -> Result<String, String> {
 
     let mut out = String::new();
     for (index, path) in slides.iter().enumerate() {
-        let Some(xml) = read_part(&mut archive, path)? else { continue };
+        let Some(xml) = read_part(&mut archive, path)? else {
+            continue;
+        };
         let slide = read_slide(&xml, false)?;
 
         let title = slide.title.join(" — ");
@@ -636,7 +777,8 @@ mod tests {
         let mut cursor = Cursor::new(Vec::new());
         {
             let mut writer = zip::ZipWriter::new(&mut cursor);
-            let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+            let options =
+                SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
             for (name, body) in parts {
                 writer.start_file(*name, options).unwrap();
                 writer.write_all(body.as_bytes()).unwrap();
@@ -742,9 +884,34 @@ mod tests {
 
     #[test]
     fn relationship_targets_resolve_relative_paths() {
-        assert_eq!(resolve_target("ppt/slides", "../notesSlides/n1.xml"), "ppt/notesSlides/n1.xml");
-        assert_eq!(resolve_target("ppt", "slides/slide1.xml"), "ppt/slides/slide1.xml");
-        assert_eq!(resolve_target("ppt", "/ppt/slides/slide1.xml"), "ppt/slides/slide1.xml");
+        assert_eq!(
+            resolve_target("ppt/slides", "../notesSlides/n1.xml"),
+            "ppt/notesSlides/n1.xml"
+        );
+        assert_eq!(
+            resolve_target("ppt", "slides/slide1.xml"),
+            "ppt/slides/slide1.xml"
+        );
+        assert_eq!(
+            resolve_target("ppt", "/ppt/slides/slide1.xml"),
+            "ppt/slides/slide1.xml"
+        );
+    }
+
+    #[test]
+    fn extract_title_and_creator_from_core_properties() {
+        let core = r#"<?xml version="1.0" encoding="UTF-8"?>
+            <cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/">
+              <dc:title>  Attention &amp; Memory  </dc:title>
+              <dc:creator>Ada Lovelace</dc:creator>
+            </cp:coreProperties>"#;
+        let bytes = build_zip(&[("docProps/core.xml", core)]);
+        let meta = extract_metadata("paper.docx", &bytes);
+        assert_eq!(meta.title.as_deref(), Some("Attention & Memory"));
+        assert_eq!(meta.author.as_deref(), Some("Ada Lovelace"));
+
+        let empty = extract_metadata("notes.txt", b"not a zip");
+        assert_eq!(empty.title, None);
+        assert_eq!(empty.author, None);
     }
 }
-

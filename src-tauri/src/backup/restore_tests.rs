@@ -3,23 +3,24 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use rusqlite::{params, Connection};
+use rusqlite::{Connection, params};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
+use crate::attachments::models::title_from_file_name;
 use crate::attachments::storage::AttachmentStorage;
 use crate::db::Database;
 
 use super::archive::{
-    write_backup, ArchiveFile, AttachmentEntry, BackupManifest, BackupTotals, DatabaseEntry,
-    validate_backup, BACKUP_FORMAT_VERSION, BACKUP_MAGIC, LEGACY_BACKUP_FORMAT, LEGACY_BACKUP_MAGIC,
+    ArchiveFile, AttachmentEntry, BACKUP_FORMAT_VERSION, BACKUP_MAGIC, BackupManifest,
+    BackupTotals, DatabaseEntry, LEGACY_BACKUP_FORMAT, LEGACY_BACKUP_MAGIC, validate_backup,
+    write_backup,
 };
 use super::restore::{
-    apply_pending_restore, apply_pending_restore_with_hook, confirm_startup_restore,
-    inspect_archive, inspect_archive_with_progress, prepare_restore, prepare_restore_checked,
-    record_startup_restore_error, snapshot_archive,
-    take_restore_result, RestoreOutcome, RESTORE_FAILED_MARKER_FILE, RESTORE_MARKER_FILE,
-    RESTORE_RECOVERY_DIR, RESTORE_RESULT_FILE, RESTORE_STAGING_DIR,
+    RESTORE_FAILED_MARKER_FILE, RESTORE_MARKER_FILE, RESTORE_RECOVERY_DIR, RESTORE_RESULT_FILE,
+    RESTORE_STAGING_DIR, RestoreOutcome, apply_pending_restore, apply_pending_restore_with_hook,
+    confirm_startup_restore, inspect_archive, inspect_archive_with_progress, prepare_restore,
+    prepare_restore_checked, record_startup_restore_error, snapshot_archive, take_restore_result,
 };
 use super::service::create_backup_with_progress;
 
@@ -84,10 +85,11 @@ fn insert_managed_attachment(
     fs::create_dir_all(full.parent().expect("attachment parent")).expect("create shard");
     fs::write(&full, data).expect("write attachment");
     let now = chrono::Utc::now().to_rfc3339();
+    let title = title_from_file_name(file_name);
     conn.execute(
-        "INSERT INTO attachments (id, file_name, mime_type, file_size, sha256_hash, storage_path, created_at, updated_at)
-         VALUES (?1, ?2, 'text/plain', ?3, ?4, ?5, ?6, ?7)",
-        params![id, file_name, data.len() as i64, hash, relative, now, now],
+        "INSERT INTO attachments (id, file_name, title, author, mime_type, file_size, sha256_hash, storage_path, created_at, updated_at)
+         VALUES (?1, ?2, ?3, 'Ada Lovelace', 'text/plain', ?4, ?5, ?6, ?7, ?8)",
+        params![id, file_name, title, data.len() as i64, hash, relative, now, now],
     )
     .expect("insert attachment");
     SeedInfo {
@@ -103,7 +105,12 @@ fn seed_rich_environment(db: &Database, attachments_dir: &Path) -> SeedInfo {
     let now = chrono::Utc::now().to_rfc3339();
 
     insert_record(&conn, "rec-1", "Quantum Notes", "Entanglement summary");
-    insert_record(&conn, "rec-2", "Field Report", "Observations from the archive");
+    insert_record(
+        &conn,
+        "rec-2",
+        "Field Report",
+        "Observations from the archive",
+    );
 
     conn.execute(
         "INSERT INTO tags (id, name, created_at) VALUES ('tag-1', 'Research', ?1)",
@@ -136,6 +143,18 @@ fn seed_rich_environment(db: &Database, attachments_dir: &Path) -> SeedInfo {
         params![now],
     )
     .expect("link attachment");
+
+    conn.execute(
+        "INSERT INTO app_settings (key, value, updated_at) VALUES ('theme', 'dark', ?1)",
+        params![now],
+    )
+    .expect("insert app setting");
+    conn.execute(
+        "INSERT INTO reading_state (attachment_id, page, zoom, fit_width, scroll_top, layout, updated_at)
+         VALUES ('att-1', 7, 1.25, 1, 240.0, 'research', ?1)",
+        params![now],
+    )
+    .expect("insert reading state");
 
     conn.execute(
         "INSERT INTO highlights (id, attachment_id, doc_sha256, page_number, selected_text, anchor_data, highlight_type, color, created_at, updated_at)
@@ -179,7 +198,12 @@ fn create_current_environment(app: &Path) -> (PathBuf, SeedInfo) {
     let _storage = AttachmentStorage::new(&attachments_dir).expect("init current storage");
     let seed = {
         let conn = db.conn.lock().expect("lock current db");
-        insert_record(&conn, "current-record", "Current Only", "Must survive rollback");
+        insert_record(
+            &conn,
+            "current-record",
+            "Current Only",
+            "Must survive rollback",
+        );
         insert_managed_attachment(
             &conn,
             &attachments_dir,
@@ -257,8 +281,10 @@ fn record_count(app: &Path) -> i64 {
 
 fn table_count(app: &Path, table: &str) -> i64 {
     let conn = Connection::open(app.join("dace.db")).expect("open db");
-    conn.query_row(&format!("SELECT COUNT(*) FROM {}", table), [], |row| row.get(0))
-        .expect("count table")
+    conn.query_row(&format!("SELECT COUNT(*) FROM {}", table), [], |row| {
+        row.get(0)
+    })
+    .expect("count table")
 }
 
 fn first_recovery_dir(app: &Path) -> PathBuf {
@@ -275,14 +301,18 @@ fn assert_no_staging_entries(app: &Path) {
     let staging = app.join(RESTORE_STAGING_DIR);
     if staging.exists() {
         assert!(
-            fs::read_dir(&staging).expect("read staging").next().is_none(),
+            fs::read_dir(&staging)
+                .expect("read staging")
+                .next()
+                .is_none(),
             "staging must be empty"
         );
     }
 }
 
 #[test]
-fn test_restore_round_trip_preserves_all_records_relationships_attachments_highlights_and_annotations() {
+fn test_restore_round_trip_preserves_all_records_relationships_attachments_highlights_and_annotations()
+ {
     let source = TempDirGuard::new("restore-rich-source");
     let (archive, seed) = create_rich_archive(source.path());
 
@@ -300,12 +330,23 @@ fn test_restore_round_trip_preserves_all_records_relationships_attachments_highl
     assert_eq!(preview.annotation_count, 1);
     assert_eq!(preview.schema_version, crate::db::SCHEMA_VERSION);
     assert!(preview.archive_size > 0);
-    assert!(!app.path().join(RESTORE_MARKER_FILE).exists(), "inspection must not write live state");
+    assert!(
+        !app.path().join(RESTORE_MARKER_FILE).exists(),
+        "inspection must not write live state"
+    );
 
-    let start = prepare_restore(app.path(), &archive, Some(&current_db), None).expect("prepare restore");
+    let start =
+        prepare_restore(app.path(), &archive, Some(&current_db), None).expect("prepare restore");
     assert!(start.restart_required);
-    assert!(app.path().join(RESTORE_MARKER_FILE).exists(), "pending marker must be written");
-    assert_eq!(record_count(app.path()), 1, "preparation must not modify live data");
+    assert!(
+        app.path().join(RESTORE_MARKER_FILE).exists(),
+        "pending marker must be written"
+    );
+    assert_eq!(
+        record_count(app.path()),
+        1,
+        "preparation must not modify live data"
+    );
 
     let outcome = apply_pending_restore(app.path())
         .expect("apply pending restore")
@@ -388,20 +429,58 @@ fn test_restore_round_trip_preserves_all_records_relationships_attachments_highl
             )
             .expect("highlight record");
         assert_eq!(excerpt_links, 1);
+
+        let setting: String = conn
+            .query_row(
+                "SELECT value FROM app_settings WHERE key='theme'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("app setting restored");
+        assert_eq!(setting, "dark");
+        let reading: (i64, f64, bool, f64, String) = conn
+            .query_row(
+                "SELECT page, zoom, fit_width, scroll_top, layout FROM reading_state WHERE attachment_id='att-1'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
+            )
+            .expect("reading state restored");
+        assert_eq!(reading, (7, 1.25, true, 240.0, "research".to_string()));
+        let (attachment_title, attachment_author): (String, Option<String>) = conn
+            .query_row(
+                "SELECT title, author FROM attachments WHERE id='att-1'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .expect("attachment metadata");
+        assert_eq!(attachment_title, "document");
+        assert_eq!(attachment_author.as_deref(), Some("Ada Lovelace"));
     }
     drop(db);
 
     let restored_file = app.path().join("attachments").join(&seed.relative_path);
-    assert_eq!(fs::read(&restored_file).expect("read restored attachment"), seed.data);
-    assert_eq!(sha256_hex_bytes(&fs::read(&restored_file).unwrap()), seed.hash);
+    assert_eq!(
+        fs::read(&restored_file).expect("read restored attachment"),
+        seed.data
+    );
+    assert_eq!(
+        sha256_hex_bytes(&fs::read(&restored_file).unwrap()),
+        seed.hash
+    );
     assert!(
-        !app.path().join("attachments").join(&current_seed.relative_path).exists(),
+        !app.path()
+            .join("attachments")
+            .join(&current_seed.relative_path)
+            .exists(),
         "previous attachments must not remain in the restored environment"
     );
 
     let recovery = first_recovery_dir(app.path());
     let snapshot = recovery.join("database-snapshot").join("dace.db");
-    assert!(snapshot.exists(), "recovery database snapshot must be preserved");
+    assert!(
+        snapshot.exists(),
+        "recovery database snapshot must be preserved"
+    );
     assert!(recovery.join("active-before-swap").exists());
     assert!(recovery.join("metadata.json").exists());
     let snap = Connection::open(snapshot).expect("open snapshot");
@@ -412,7 +491,10 @@ fn test_restore_round_trip_preserves_all_records_relationships_attachments_highl
             |row| row.get(0),
         )
         .expect("snapshot current record");
-    assert_eq!(snap_current, 1, "recovery snapshot must contain the previous database");
+    assert_eq!(
+        snap_current, 1,
+        "recovery snapshot must contain the previous database"
+    );
     assert!(
         recovery
             .join("attachments")
@@ -427,7 +509,10 @@ fn test_restore_round_trip_preserves_all_records_relationships_attachments_highl
     assert!(result.success);
     assert_eq!(result.record_count, Some(2));
     assert_eq!(result.attachment_count, Some(1));
-    assert!(take_restore_result(app.path()).unwrap().is_none(), "result is consumed once");
+    assert!(
+        take_restore_result(app.path()).unwrap().is_none(),
+        "result is consumed once"
+    );
 }
 
 #[test]
@@ -538,7 +623,11 @@ fn test_legacy_ndarchive_backups_still_validate() {
     )
     .expect("write archive");
     let mut bytes = fs::read(&archive).expect("read archive");
-    assert_eq!(&bytes[..14], BACKUP_MAGIC, "new backups use the Dace header");
+    assert_eq!(
+        &bytes[..14],
+        BACKUP_MAGIC,
+        "new backups use the Dace header"
+    );
     bytes[..14].copy_from_slice(LEGACY_BACKUP_MAGIC);
     fs::write(&archive, &bytes).expect("rewrite header");
 
@@ -568,7 +657,9 @@ fn test_inspect_rejects_corrupted_database() {
     let err = inspect_archive(&archive).expect_err("corrupt database must be rejected");
     let lower = err.to_lowercase();
     assert!(
-        lower.contains("integrity") || lower.contains("not a database") || lower.contains("malformed"),
+        lower.contains("integrity")
+            || lower.contains("not a database")
+            || lower.contains("malformed"),
         "unexpected error: {}",
         err
     );
@@ -581,7 +672,11 @@ fn test_inspect_rejects_missing_attachment_entry() {
     let missing_bytes = b"attachment that is not in the archive".to_vec();
     let manifest = make_manifest(
         &fake_db,
-        vec![attachment_entry("aa/missing.txt", &missing_bytes, "att-missing")],
+        vec![attachment_entry(
+            "aa/missing.txt",
+            &missing_bytes,
+            "att-missing",
+        )],
     );
     let db_payload = write_payload(temp.path(), "payload/db", &fake_db);
     let archive = temp.path().join("missing-att.dacebackup");
@@ -598,7 +693,11 @@ fn test_inspect_rejects_missing_attachment_entry() {
     .expect("write archive");
 
     let err = inspect_archive(&archive).expect_err("missing attachment must be rejected");
-    assert!(err.to_lowercase().contains("missing"), "unexpected error: {}", err);
+    assert!(
+        err.to_lowercase().contains("missing"),
+        "unexpected error: {}",
+        err
+    );
 }
 
 #[test]
@@ -623,7 +722,11 @@ fn test_inspect_rejects_checksum_mismatch() {
     .expect("write archive");
 
     let err = inspect_archive(&archive).expect_err("checksum mismatch must be rejected");
-    assert!(err.to_lowercase().contains("checksum"), "unexpected error: {}", err);
+    assert!(
+        err.to_lowercase().contains("checksum"),
+        "unexpected error: {}",
+        err
+    );
 }
 
 #[test]
@@ -660,7 +763,11 @@ fn test_inspect_rejects_duplicate_manifest_paths() {
     let archive = temp.path().join("duplicate.dacebackup");
     write_backup(&archive, &manifest, &[]).expect("write manifest-only archive");
     let err = inspect_archive(&archive).expect_err("duplicate entries must be rejected");
-    assert!(err.to_lowercase().contains("duplicate"), "unexpected error: {}", err);
+    assert!(
+        err.to_lowercase().contains("duplicate"),
+        "unexpected error: {}",
+        err
+    );
 }
 
 #[test]
@@ -676,7 +783,10 @@ fn test_failed_preparation_leaves_live_data_untouched() {
         .expect_err("invalid archive must fail preparation");
     assert!(!err.is_empty());
 
-    assert!(!app.path().join(RESTORE_MARKER_FILE).exists(), "no marker on failed preparation");
+    assert!(
+        !app.path().join(RESTORE_MARKER_FILE).exists(),
+        "no marker on failed preparation"
+    );
     assert_eq!(record_count(app.path()), 1, "live data must be untouched");
     assert!(
         app.path()
@@ -688,7 +798,10 @@ fn test_failed_preparation_leaves_live_data_untouched() {
     let staging = app.path().join(RESTORE_STAGING_DIR);
     if staging.exists() {
         assert!(
-            fs::read_dir(&staging).expect("read staging").next().is_none(),
+            fs::read_dir(&staging)
+                .expect("read staging")
+                .next()
+                .is_none(),
             "failed preparation must not leave staging data"
         );
     }
@@ -705,7 +818,11 @@ fn test_prepare_blocks_second_restore_while_one_is_pending() {
     prepare_restore(app.path(), &archive, Some(&current_db), None).expect("first prepare");
     let err = prepare_restore(app.path(), &archive, Some(&current_db), None)
         .expect_err("second prepare must be blocked");
-    assert!(err.to_lowercase().contains("already pending"), "unexpected error: {}", err);
+    assert!(
+        err.to_lowercase().contains("already pending"),
+        "unexpected error: {}",
+        err
+    );
     let _ = fs::remove_file(app.path().join(RESTORE_MARKER_FILE));
     let _ = fs::remove_dir_all(app.path().join(RESTORE_STAGING_DIR));
     let _ = fs::remove_dir_all(app.path().join(RESTORE_RECOVERY_DIR));
@@ -737,8 +854,15 @@ fn test_failure_during_replacement_rolls_back_and_preserves_recovery_snapshot() 
         outcome.message
     );
 
-    assert!(!app.path().join(RESTORE_MARKER_FILE).exists(), "marker cleared after rollback");
-    assert_eq!(record_count(app.path()), 1, "previous database must be restored");
+    assert!(
+        !app.path().join(RESTORE_MARKER_FILE).exists(),
+        "marker cleared after rollback"
+    );
+    assert_eq!(
+        record_count(app.path()),
+        1,
+        "previous database must be restored"
+    );
     let conn = Connection::open(app.path().join("dace.db")).expect("open rolled-back db");
     let restored_recovered: i64 = conn
         .query_row(
@@ -814,8 +938,11 @@ fn test_interrupted_replacement_is_rolled_back_on_next_startup() {
             fs::rename(&active, before_swap.join(name)).expect("move active db aside");
         }
     }
-    fs::rename(staging.join("database").join("dace.db"), app.path().join("dace.db"))
-        .expect("install staged database");
+    fs::rename(
+        staging.join("database").join("dace.db"),
+        app.path().join("dace.db"),
+    )
+    .expect("install staged database");
 
     let outcome = apply_pending_restore(app.path()).unwrap().expect("outcome");
     assert!(!outcome.success);
@@ -825,7 +952,11 @@ fn test_interrupted_replacement_is_rolled_back_on_next_startup() {
         outcome.message
     );
 
-    assert_eq!(record_count(app.path()), 1, "interrupted restore must be rolled back");
+    assert_eq!(
+        record_count(app.path()),
+        1,
+        "interrupted restore must be rolled back"
+    );
     let conn = Connection::open(app.path().join("dace.db")).expect("open db");
     let current: i64 = conn
         .query_row(
@@ -880,10 +1011,16 @@ fn test_interrupted_rollback_removes_failed_restore_wal_and_shm() {
 
     // Simulate WAL/SHM artifacts created by the interrupted replacement. They
     // have no saved counterparts in active-before-swap and must not survive.
-    fs::write(app.path().join("dace.db-wal"), b"stale wal from failed restore")
-        .expect("write stale wal");
-    fs::write(app.path().join("dace.db-shm"), b"stale shm from failed restore")
-        .expect("write stale shm");
+    fs::write(
+        app.path().join("dace.db-wal"),
+        b"stale wal from failed restore",
+    )
+    .expect("write stale wal");
+    fs::write(
+        app.path().join("dace.db-shm"),
+        b"stale shm from failed restore",
+    )
+    .expect("write stale shm");
 
     let outcome = apply_pending_restore(app.path()).unwrap().expect("outcome");
     assert!(!outcome.success);
@@ -900,7 +1037,11 @@ fn test_interrupted_rollback_removes_failed_restore_wal_and_shm() {
         !app.path().join("dace.db-shm").exists(),
         "stale SHM from the failed restore must be removed"
     );
-    assert_eq!(record_count(app.path()), 1, "previous data must be restored");
+    assert_eq!(
+        record_count(app.path()),
+        1,
+        "previous data must be restored"
+    );
     assert!(
         app.path()
             .join("attachments")
@@ -925,7 +1066,10 @@ fn test_successful_restore_result_is_reported_once_and_staging_is_cleaned() {
     let staging = app.path().join(RESTORE_STAGING_DIR);
     if staging.exists() {
         assert!(
-            fs::read_dir(&staging).expect("read staging").next().is_none(),
+            fs::read_dir(&staging)
+                .expect("read staging")
+                .next()
+                .is_none(),
             "successful restore must clean staging"
         );
     }
@@ -962,7 +1106,10 @@ fn test_startup_confirmation_downgrades_stale_success_result() {
     let confirmed = take_restore_result(app.path())
         .unwrap()
         .expect("result must remain available");
-    assert!(!confirmed.success, "stale success must not be reported to the UI");
+    assert!(
+        !confirmed.success,
+        "stale success must not be reported to the UI"
+    );
     assert!(
         confirmed.message.to_lowercase().contains("verification"),
         "unexpected message: {}",
@@ -1028,7 +1175,9 @@ fn test_critical_startup_marker_is_consumed_and_reported() {
         .expect("failure outcome");
     assert!(!outcome.success);
     assert!(
-        outcome.message.contains("could not be completed automatically"),
+        outcome
+            .message
+            .contains("could not be completed automatically"),
         "unexpected outcome: {}",
         outcome.message
     );
@@ -1043,8 +1192,12 @@ fn test_critical_startup_marker_is_consumed_and_reported() {
         .expect("result must remain for the UI");
     assert_eq!(taken.message, outcome.message);
 
-    let second = apply_pending_restore(app.path()).expect("second startup after marker consumption");
-    assert!(second.is_none(), "a consumed failure marker must never be processed again");
+    let second =
+        apply_pending_restore(app.path()).expect("second startup after marker consumption");
+    assert!(
+        second.is_none(),
+        "a consumed failure marker must never be processed again"
+    );
     assert!(take_restore_result(app.path()).unwrap().is_none());
 }
 
@@ -1117,7 +1270,11 @@ fn test_prepare_failure_during_extraction_cleans_staging() {
     let fake_db = b"placeholder".to_vec();
     let manifest = make_manifest(
         &fake_db,
-        vec![attachment_entry("aa/missing.txt", b"missing", "att-missing")],
+        vec![attachment_entry(
+            "aa/missing.txt",
+            b"missing",
+            "att-missing",
+        )],
     );
     let db_payload = write_payload(temp.path(), "payload/db", &fake_db);
     let archive = temp.path().join("missing.dacebackup");
@@ -1137,7 +1294,11 @@ fn test_prepare_failure_during_extraction_cleans_staging() {
     let (current_db, current_seed) = create_current_environment(app.path());
     let err = prepare_restore(app.path(), &archive, Some(&current_db), None)
         .expect_err("incomplete archive must fail during extraction");
-    assert!(err.to_lowercase().contains("missing"), "unexpected error: {}", err);
+    assert!(
+        err.to_lowercase().contains("missing"),
+        "unexpected error: {}",
+        err
+    );
 
     assert!(!app.path().join(RESTORE_MARKER_FILE).exists());
     assert!(!app.path().join(RESTORE_RESULT_FILE).exists());
@@ -1177,7 +1338,10 @@ fn test_startup_confirmation_detects_tampered_restored_attachment() {
     let confirmed = take_restore_result(app.path())
         .unwrap()
         .expect("result must remain for the UI");
-    assert!(!confirmed.success, "tampered attachment must not be reported as verified");
+    assert!(
+        !confirmed.success,
+        "tampered attachment must not be reported as verified"
+    );
     assert!(
         confirmed.message.contains("startup checksum verification"),
         "unexpected message: {}",
@@ -1243,4 +1407,213 @@ fn test_archive_snapshot_stays_stable_when_original_changes() {
     assert_eq!(stable_preview.archive_sha256, preview.archive_sha256);
     assert_eq!(stable_preview.record_count, preview.record_count);
     assert_eq!(stable_preview.attachment_count, preview.attachment_count);
+}
+
+#[test]
+fn test_v5_backup_restores_then_migrates_and_keeps_data() {
+    let temp = TempDirGuard::new("restore-v5-source");
+    let v5_db_path = temp.path().join("v5.db");
+    let now = "2026-12-01T10:00:00Z";
+    let att_data = b"v5-era attachment payload".to_vec();
+    let att_hash = sha256_hex_bytes(&att_data);
+    let att_rel = format!("{}/{}.txt", &att_hash[..2], att_hash);
+    {
+        let conn = Connection::open(&v5_db_path).expect("open v5 db");
+        conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = DELETE;")
+            .unwrap();
+        Database::run_migrations_up_to(&conn, 5).expect("build v5 schema");
+        insert_record(&conn, "v5-rec", "V5 Record", "Survives migration");
+        conn.execute(
+            "INSERT INTO tags (id, name, created_at) VALUES ('v5-tag', 'Archive', ?1)",
+            params![now],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO record_tags (record_id, tag_id) VALUES ('v5-rec', 'v5-tag')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO attachments (id, file_name, mime_type, file_size, sha256_hash, storage_path, created_at, updated_at)
+             VALUES ('v5-att', 'v5_notes.txt', 'text/plain', ?1, ?2, ?3, ?4, ?4)",
+            params![att_data.len() as i64, att_hash, att_rel, now],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO record_attachments (record_id, attachment_id, created_at) VALUES ('v5-rec', 'v5-att', ?1)",
+            params![now],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO app_settings (key, value, updated_at) VALUES ('theme', 'dark', ?1)",
+            params![now],
+        )
+        .unwrap();
+    }
+
+    let db_bytes = fs::read(&v5_db_path).expect("read v5 db bytes");
+    let att_file = write_payload(temp.path(), &format!("v5-files/{}", att_rel), &att_data);
+    let attachment = AttachmentEntry {
+        archive_path: format!("attachments/{}", att_rel),
+        relative_path: att_rel.clone(),
+        file_name: "v5_notes.txt".to_string(),
+        mime_type: "text/plain".to_string(),
+        db_file_size: att_data.len() as i64,
+        sha256: att_hash.clone(),
+        size: att_data.len() as u64,
+        attachment_id: "v5-att".to_string(),
+    };
+    let mut manifest = make_manifest(&db_bytes, vec![attachment]);
+    manifest.schema_version = 5;
+    let db_payload = write_payload(temp.path(), "v5-payload/db", &db_bytes);
+    let archive = temp.path().join("v5-backup.dacebackup");
+    write_backup(
+        &archive,
+        &manifest,
+        &[
+            archive_file(
+                "database/dace.db",
+                db_payload,
+                manifest.database.sha256.clone(),
+                db_bytes.len() as u64,
+            ),
+            archive_file(
+                &format!("attachments/{}", att_rel),
+                att_file,
+                att_hash.clone(),
+                att_data.len() as u64,
+            ),
+        ],
+    )
+    .expect("write v5 backup");
+    let preview = inspect_archive(&archive).expect("inspect v5 backup");
+    assert_eq!(preview.schema_version, 5);
+    assert!(
+        preview.warnings.iter().any(|w| w.contains("upgrade")),
+        "{:?}",
+        preview.warnings
+    );
+
+    let app = TempDirGuard::new("restore-v5-app");
+    prepare_restore(app.path(), &archive, None, None).expect("prepare v5 restore");
+    let outcome = apply_pending_restore(app.path())
+        .unwrap()
+        .expect("apply v5 restore");
+    assert!(outcome.success, "{}", outcome.message);
+
+    {
+        let conn = Connection::open(app.path().join("dace.db")).expect("open restored v5 db");
+        assert_eq!(Database::schema_version(&conn).unwrap(), 5);
+    }
+
+    let db = Database::init(app.path().join("dace.db")).expect("migrate restored v5 db");
+    {
+        let conn = db.conn.lock().unwrap();
+        assert_eq!(
+            Database::schema_version(&conn).unwrap(),
+            crate::db::SCHEMA_VERSION
+        );
+        let record_title: String = conn
+            .query_row("SELECT title FROM records WHERE id='v5-rec'", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(record_title, "V5 Record");
+        let tag_links: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM record_tags WHERE record_id='v5-rec' AND tag_id='v5-tag'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(tag_links, 1);
+        let attachment_title: String = conn
+            .query_row("SELECT title FROM attachments WHERE id='v5-att'", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(attachment_title, "v5 notes");
+        let setting: String = conn
+            .query_row(
+                "SELECT value FROM app_settings WHERE key='theme'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(setting, "dark");
+        conn.execute(
+            "INSERT INTO reading_state (attachment_id, page, zoom, fit_width, scroll_top, layout, updated_at)
+             VALUES ('v5-att', 3, 1.0, 1, 10.0, 'reading', ?1)",
+            params![now],
+        )
+        .unwrap();
+    }
+    assert_eq!(
+        fs::read(app.path().join("attachments").join(&att_rel)).unwrap(),
+        att_data
+    );
+
+    let storage =
+        AttachmentStorage::new(app.path().join("attachments")).expect("open restored storage");
+    confirm_startup_restore(app.path(), &db, &storage).expect("confirm migrated restore");
+    let confirmed = take_restore_result(app.path())
+        .unwrap()
+        .expect("restore result");
+    assert!(confirmed.success, "{}", confirmed.message);
+}
+
+#[test]
+fn test_legacy_ndarchive_backup_restores() {
+    let temp = TempDirGuard::new("restore-legacy-valid");
+    let source_db_path = temp.path().join("source.db");
+    {
+        let db = Database::init(&source_db_path).expect("init source db");
+        let conn = db.conn.lock().unwrap();
+        insert_record(
+            &conn,
+            "legacy-rec",
+            "Legacy Record",
+            "Restored from old header",
+        );
+        conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")
+            .unwrap();
+    }
+    let db_bytes = fs::read(&source_db_path).expect("read source db");
+    let mut manifest = make_manifest(&db_bytes, Vec::new());
+    manifest.schema_version = crate::db::SCHEMA_VERSION;
+    manifest.format = LEGACY_BACKUP_FORMAT.to_string();
+    let payload = write_payload(temp.path(), "legacy-payload/db", &db_bytes);
+    let archive = temp.path().join("old-library.ndarchive");
+    write_backup(
+        &archive,
+        &manifest,
+        &[archive_file(
+            "database/dace.db",
+            payload,
+            manifest.database.sha256.clone(),
+            db_bytes.len() as u64,
+        )],
+    )
+    .expect("write legacy archive");
+    let mut bytes = fs::read(&archive).expect("read archive");
+    bytes[..14].copy_from_slice(LEGACY_BACKUP_MAGIC);
+    fs::write(&archive, &bytes).expect("write legacy magic");
+
+    let preview = inspect_archive(&archive).expect("inspect legacy archive");
+    assert_eq!(preview.validation_status, "valid");
+    let app = TempDirGuard::new("restore-legacy-app");
+    prepare_restore(app.path(), &archive, None, None).expect("prepare legacy restore");
+    let outcome = apply_pending_restore(app.path())
+        .unwrap()
+        .expect("apply legacy restore");
+    assert!(outcome.success, "{}", outcome.message);
+
+    let db = Database::init(app.path().join("dace.db")).expect("open restored legacy db");
+    let conn = db.conn.lock().unwrap();
+    let title: String = conn
+        .query_row("SELECT title FROM records WHERE id='legacy-rec'", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(title, "Legacy Record");
 }
