@@ -42,8 +42,8 @@ export const WorkspaceTopBar: FC<WorkspaceTopBarProps> = ({
   if (isFocusSpace || hidden) return null;
 
   return (
-    <div className="workspace-topbar" role="banner">
-      <div className="topbar-left" data-tauri-drag-region>
+    <div className="workspace-topbar" role="banner" data-tauri-drag-region="true">
+      <div className="topbar-left" data-tauri-drag-region="deep">
         <div className="topbar-brand">
           <div className="topbar-brand-line">
             <img src={logoSrc} alt="" className="topbar-brand-logo" width={24} height={24} aria-hidden="true" />

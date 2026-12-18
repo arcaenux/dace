@@ -25,7 +25,15 @@ import { useFocusSpace } from "../focus/FocusSpaceContext";
 import { closeNativeWindow, isTauriEnvironment } from "../focus/tauriWindow";
 import { useDismissable } from "../core/useDismissable";
 import { SaveParticipantRegistry, attemptClose } from "../core/saveRegistry.ts";
+import type { NoticeAction, ShowNotice } from "../core/notices.ts";
 import { onSideBrowserShortcut } from "../assistant/assistantApi";
+import {
+  describeImportOutcome,
+  importAttachmentPaths,
+} from "../attachments/importFlow.ts";
+import {
+  readingStateSaveParticipant,
+} from "../reader/readingState.ts";
 import { WorkspaceRail } from "./WorkspaceRail";
 import { WorkspaceTopBar } from "./WorkspaceTopBar";
 import { WindowControls } from "./WindowControls";
@@ -92,7 +100,7 @@ export const WorkspaceShell: FC = () => {
   const [closeError, setCloseError] = useState<string | null>(null);
   const closeErrorDialogRef = useRef<HTMLDivElement>(null);
   const [activeOverlay, setActiveOverlay] = useState<OverlayType>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ message: string; action?: NoticeAction } | null>(null);
   // Side browser (ChatGPT, Gemini…) docked beside whatever is open.
   const [isAssistantOpen, setIsAssistantOpen] = useState<boolean>(() => {
     try {
@@ -144,11 +152,19 @@ export const WorkspaceShell: FC = () => {
   const panelTriggerRef = useRef<HTMLButtonElement>(null);
   const commandsTriggerRef = useRef<HTMLButtonElement>(null);
   const shortcutsTriggerRef = useRef<HTMLButtonElement>(null);
+  const railOverlayRef = useRef<HTMLElement | null>(null);
+  const isPathImportingRef = useRef(false);
 
   useDismissable(closeError !== null, () => setCloseError(null), closeErrorDialogRef, {
     group: "desk-dialog",
     autoFocus: true,
   });
+  useDismissable(
+    isRailOverlayOpen,
+    () => setIsRailOverlayOpen(false),
+    railOverlayRef,
+    { group: "workspace-overlay" }
+  );
 
   const { isFocusSpace, enterFocusSpace, exitFocusSpace, toggleFocusSpace, fullscreenError } =
     useFocusSpace();
@@ -185,6 +201,7 @@ export const WorkspaceShell: FC = () => {
   // when leaving their owning workspace.
   const selectActivity = useCallback((activity: WorkspaceActivityId) => {
     setIsPanelOpen(false);
+    setIsRailOverlayOpen(false);
     if (activity !== "reader") setReaderTarget(null);
     if (activity !== "knowledge-desk") setSelectedDeskRecordId(null);
     setIntentQueue((current) => pruneIntentsForActivity(current, activity));
@@ -265,19 +282,110 @@ export const WorkspaceShell: FC = () => {
     }));
   }, [activeActivity, settings.general.lastActiveActivity, settings.general.startupBehavior, updateSettings]);
 
-  const showNotice = useCallback((msg: string, durationMs = 3200) => {
+  const showNotice = useCallback<ShowNotice>((msg, durationMs = 3200, action) => {
     if (noticeTimerRef.current !== null) {
       window.clearTimeout(noticeTimerRef.current);
       noticeTimerRef.current = null;
     }
-    setNotice(msg);
+    setNotice({ message: msg, action });
     if (durationMs > 0) {
       noticeTimerRef.current = window.setTimeout(() => {
-        setNotice((current) => (current === msg ? null : current));
+        setNotice((current) => (current?.message === msg ? null : current));
         noticeTimerRef.current = null;
       }, durationMs);
     }
   }, []);
+
+  const dismissNoticeWithAction = useCallback(() => {
+    if (noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current);
+      noticeTimerRef.current = null;
+    }
+    const action = notice?.action;
+    setNotice(null);
+    action?.onClick();
+  }, [notice]);
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current);
+        noticeTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  // Reading positions are persisted independently of the Reader view's
+  // lifetime, so a close request must flush them even after leaving Reader.
+  useEffect(() => {
+    return saveRegistryRef.current.register(readingStateSaveParticipant);
+  }, []);
+
+  const openImportedInReader = useCallback(
+    (attachmentId: string) => {
+      setReaderTarget({ attachmentId, pageNumber: 1 });
+      selectActivity("reader");
+    },
+    [selectActivity]
+  );
+
+  // Native Tauri window drag/drop gives filesystem paths; import them through
+  // the managed-storage command and open the first into Reader from the notice.
+  useEffect(() => {
+    if (!isTauriEnvironment()) return;
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
+
+    void (async () => {
+      try {
+        const stopListening = await getCurrentWindow().onDragDropEvent((event) => {
+          if (event.payload.type !== "drop" || disposed) return;
+          const paths = event.payload.paths.filter(
+            (entry) => typeof entry === "string" && entry.trim().length > 0
+          );
+          if (paths.length === 0) return;
+          if (isPathImportingRef.current) {
+            showNotice("An import is already in progress.", 2500);
+            return;
+          }
+          isPathImportingRef.current = true;
+          void (async () => {
+            try {
+              const outcome = await importAttachmentPaths(paths);
+              const message = describeImportOutcome(outcome);
+              if (!message) return;
+              const first = outcome.results[0]?.attachment;
+              showNotice(
+                message,
+                7000,
+                first
+                  ? { label: "Open", onClick: () => openImportedInReader(first.id) }
+                  : undefined
+              );
+            } catch (error: any) {
+              console.error("[WorkspaceShell] Dropped file import failed:", error);
+              showNotice(`Import failed: ${error?.message || error}`);
+            } finally {
+              isPathImportingRef.current = false;
+            }
+          })();
+        });
+        if (disposed) {
+          stopListening();
+        } else {
+          unlisten = stopListening;
+        }
+      } catch (error) {
+        console.error("[WorkspaceShell] Failed to register drag-drop handler:", error);
+      }
+    })();
+
+    return () => {
+      disposed = true;
+      unlisten?.();
+      unlisten = null;
+    };
+  }, [openImportedInReader, showNotice]);
 
   // One quiet update check per launch; failures (offline, no release yet,
   // unsigned dev build) stay silent — Settings › About reports details.
@@ -609,6 +717,7 @@ export const WorkspaceShell: FC = () => {
           isCollapsed={isRailOverlayOpen ? false : isRailCollapsed}
           onToggleCollapse={toggleRail}
           isOverlayOpen={isRailOverlayOpen}
+          overlayRef={railOverlayRef}
         />
 
         <main className={`workspace-stage ${isFocusSpace ? "focus-active" : ""}`}>
@@ -805,8 +914,22 @@ export const WorkspaceShell: FC = () => {
       )}
 
       {(notice || fullscreenError) && (
-        <div className="quiet-notice" role="status">
-          {fullscreenError ? `Note: ${fullscreenError}` : notice}
+        <div
+          className={`quiet-notice ${notice?.action && !fullscreenError ? "has-action" : ""}`}
+          role="status"
+        >
+          <span className="quiet-notice-message">
+            {fullscreenError ? `Note: ${fullscreenError}` : notice?.message}
+          </span>
+          {notice?.action && !fullscreenError && (
+            <button
+              type="button"
+              className="quiet-notice-action"
+              onClick={dismissNoticeWithAction}
+            >
+              {notice.action.label}
+            </button>
+          )}
         </div>
       )}
     </div>
