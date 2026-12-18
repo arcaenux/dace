@@ -88,4 +88,4 @@
 - Branch: `feat/stage-4c-fonts`.
 - `a27a580 feat(settings): add four-role font picker`
 - `docs: record Stage 4c fonts` (this report).
-- Push the completed branch after this report commit; do not merge it into main.
+- Pushed to `origin/feat/stage-4c-fonts`; not merged into main.
