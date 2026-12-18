@@ -79,19 +79,37 @@ export const AssistantPanel: FC<AssistantPanelProps> = ({ open, suspended, onClo
       void hideAssistant();
       return;
     }
+    let cancelled = false;
     const frame = requestAnimationFrame(() => {
       const next = bounds();
-      if (!next) return;
+      if (!next || cancelled) return;
       showAssistant(url, next)
         .then(() => {
+          if (cancelled) {
+            void hideAssistant();
+            return;
+          }
           createdRef.current = true;
         })
-        .catch((err) => onShowNotice(String(err?.message ?? err)));
+        .catch((err) => {
+          if (!cancelled) onShowNotice(String(err?.message ?? err));
+        });
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
     // url changes are navigated separately so reopening keeps the conversation.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, available, bounds, onShowNotice]);
+
+  // Always hide the native child webview if the panel unmounts (e.g. closing or disabling in Extras).
+  useLayoutEffect(() => {
+    if (!available) return;
+    return () => {
+      void hideAssistant();
+    };
+  }, [available]);
 
   // Keep the native view glued to the slot as the window or panel resizes.
   useEffect(() => {

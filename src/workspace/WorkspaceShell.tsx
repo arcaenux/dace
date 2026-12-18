@@ -26,7 +26,7 @@ import { closeNativeWindow, isTauriEnvironment } from "../focus/tauriWindow";
 import { useDismissable } from "../core/useDismissable";
 import { SaveParticipantRegistry, attemptClose } from "../core/saveRegistry.ts";
 import type { NoticeAction, ShowNotice } from "../core/notices.ts";
-import { onSideBrowserShortcut } from "../assistant/assistantApi";
+import { hideAssistant, onSideBrowserShortcut } from "../assistant/assistantApi";
 import type { ImportOutcome } from "../attachments/importFlow.ts";
 import { useDocumentsLibrary } from "../documents/useDocumentsLibrary.ts";
 import { DocumentsPanel } from "../documents/DocumentsPanel.tsx";
@@ -285,7 +285,10 @@ export const WorkspaceShell: FC = () => {
 
   useEffect(() => {
     if (settingsLoading) return;
-    if (!settings.extras.sideBrowser) setIsAssistantOpen(false);
+    if (!settings.extras.sideBrowser) {
+      setIsAssistantOpen(false);
+      void hideAssistant();
+    }
     if (!settings.extras.terminal && activeActivity === "terminal") selectActivity("settings");
   }, [settingsLoading, settings.extras.sideBrowser, settings.extras.terminal, activeActivity, selectActivity]);
 
