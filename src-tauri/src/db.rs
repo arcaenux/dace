@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use crate::attachments::models::title_from_file_name;
 
 /// Highest schema migration version this build knows how to open.
-pub const SCHEMA_VERSION: i64 = 8;
+pub const SCHEMA_VERSION: i64 = 9;
 
 pub struct Database {
     pub conn: Mutex<Connection>,
@@ -454,6 +454,28 @@ impl Database {
             tx.commit()?;
         }
 
+        // Migration 9: tags shared by managed documents and notes.
+        if current_version < 9 && target_version >= 9 {
+            let tx = conn.unchecked_transaction()?;
+            tx.execute_batch(
+                "CREATE TABLE IF NOT EXISTS attachment_tags (
+                    attachment_id TEXT NOT NULL,
+                    tag_id TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    PRIMARY KEY (attachment_id, tag_id),
+                    FOREIGN KEY (attachment_id) REFERENCES attachments (id) ON DELETE CASCADE,
+                    FOREIGN KEY (tag_id) REFERENCES tags (id) ON DELETE CASCADE
+                 );
+                 CREATE INDEX IF NOT EXISTS idx_attachment_tags_tag_id ON attachment_tags(tag_id);",
+            )?;
+            let now = chrono::Utc::now().to_rfc3339();
+            tx.execute(
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, ?2)",
+                params![9, now],
+            )?;
+            tx.commit()?;
+        }
+
         Ok(has_fts5)
     }
 }
@@ -574,7 +596,7 @@ mod tests {
         {
             let conn = db.conn.lock().unwrap();
             assert_eq!(Database::schema_version(&conn).unwrap(), SCHEMA_VERSION);
-            assert_eq!(SCHEMA_VERSION, 8);
+            assert_eq!(SCHEMA_VERSION, 9);
 
             // Original rows survive unchanged.
             let record_title: String = conn
@@ -666,15 +688,25 @@ mod tests {
 
             // Migration 7 library columns exist with safe defaults.
             let status_1: String = conn
-                .query_row("SELECT status FROM attachments WHERE id='att-1'", [], |r| r.get(0))
+                .query_row("SELECT status FROM attachments WHERE id='att-1'", [], |r| {
+                    r.get(0)
+                })
                 .unwrap();
             assert_eq!(status_1, "to_read");
             let page_count_1: Option<i64> = conn
-                .query_row("SELECT page_count FROM attachments WHERE id='att-1'", [], |r| r.get(0))
+                .query_row(
+                    "SELECT page_count FROM attachments WHERE id='att-1'",
+                    [],
+                    |r| r.get(0),
+                )
                 .unwrap();
             assert_eq!(page_count_1, None);
             let last_opened_1: Option<String> = conn
-                .query_row("SELECT last_opened_at FROM attachments WHERE id='att-1'", [], |r| r.get(0))
+                .query_row(
+                    "SELECT last_opened_at FROM attachments WHERE id='att-1'",
+                    [],
+                    |r| r.get(0),
+                )
                 .unwrap();
             assert_eq!(last_opened_1, None);
             conn.execute(
@@ -827,30 +859,267 @@ mod tests {
             )
             .unwrap();
             // Duplicate membership is rejected by the composite primary key.
-            assert!(conn.execute(
-                "INSERT INTO collection_items (collection_id, item_type, item_id, created_at)
+            assert!(
+                conn.execute(
+                    "INSERT INTO collection_items (collection_id, item_type, item_id, created_at)
                  VALUES ('c1', 'source', 'att-1', ?1)",
-                params![now],
-            ).is_err());
+                    params![now],
+                )
+                .is_err()
+            );
         }
 
         let db = Database::init(&db_path).expect("reopen migrated database");
         {
             let conn = db.conn.lock().unwrap();
             Database::run_migrations_up_to(&conn, 8).expect("rerun v8 migration");
-            assert_eq!(Database::schema_version(&conn).unwrap(), 8);
+            assert_eq!(Database::schema_version(&conn).unwrap(), 9);
             let migrations: i64 = conn
                 .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
                 .unwrap();
-            assert_eq!(migrations, 8);
+            assert_eq!(migrations, 9);
             let members: i64 = conn
                 .query_row("SELECT COUNT(*) FROM collection_items", [], |r| r.get(0))
                 .unwrap();
             assert_eq!(members, 1);
             let title: String = conn
-                .query_row("SELECT title FROM attachments WHERE id='att-1'", [], |r| r.get(0))
+                .query_row("SELECT title FROM attachments WHERE id='att-1'", [], |r| {
+                    r.get(0)
+                })
                 .unwrap();
             assert_eq!(title, "novel");
+        }
+    }
+
+    #[test]
+    fn migration_9_adds_attachment_tags_after_stepwise_v5_upgrade_and_is_idempotent() {
+        let temp = TempDirGuard::new("migration9");
+        let path = temp.0.join("dace.db");
+        let now = "2026-12-01T10:00:00Z";
+        {
+            let conn = Connection::open(&path).expect("open v5 database");
+            conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+            Database::run_migrations_up_to(&conn, 5).expect("create v5 schema");
+            conn.execute(
+                "INSERT INTO records VALUES ('note-1','Research note','Body',?1,?1)",
+                params![now],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO records VALUES ('note-2','Second note','More body',?1,?1)",
+                params![now],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO tags VALUES ('tag-exam','exam',?1)",
+                params![now],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO tags VALUES ('tag-reader','reader-note:hl-1',?1)",
+                params![now],
+            )
+            .unwrap();
+            conn.execute("INSERT INTO record_tags VALUES ('note-1','tag-exam')", [])
+                .unwrap();
+            conn.execute("INSERT INTO record_tags VALUES ('note-1','tag-reader')", [])
+                .unwrap();
+            conn.execute("INSERT INTO record_relationships (id,source_id,target_id,relation_type,description,created_at) VALUES ('link-1','note-1','note-2','related','kept',?1)", params![now]).unwrap();
+            conn.execute("INSERT INTO attachments (id,file_name,mime_type,file_size,sha256_hash,storage_path,created_at,updated_at) VALUES ('doc-1','exam.pdf','application/pdf',5,'hash','ha/hash.pdf',?1,?1)", params![now]).unwrap();
+            conn.execute(
+                "INSERT INTO record_attachments VALUES ('note-1','doc-1',?1)",
+                params![now],
+            )
+            .unwrap();
+            conn.execute("INSERT INTO highlights (id,attachment_id,doc_sha256,page_number,selected_text,anchor_data,highlight_type,color,created_at,updated_at) VALUES ('hl-1','doc-1','hash',1,'quoted','{}','important',NULL,?1,?1)", params![now]).unwrap();
+            conn.execute(
+                "INSERT INTO annotations VALUES ('comment-1','hl-1','Comment',?1,?1)",
+                params![now],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO highlight_records VALUES ('hl-1','note-1','commentary',?1)",
+                params![now],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO app_settings VALUES ('theme','dark',?1)",
+                params![now],
+            )
+            .unwrap();
+        }
+        for version in 6..=8 {
+            let conn = Connection::open(&path).expect("open intermediate database");
+            conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+            Database::run_migrations_up_to(&conn, version).expect("apply historical migration");
+            assert_eq!(Database::schema_version(&conn).unwrap(), version);
+            if version == 8 {
+                conn.execute(
+                    "INSERT INTO collections VALUES ('group-1','Course',NULL,0,?1)",
+                    params![now],
+                )
+                .unwrap();
+                conn.execute(
+                    "INSERT INTO collection_items VALUES ('group-1','source','doc-1',?1)",
+                    params![now],
+                )
+                .unwrap();
+                conn.execute(
+                    "INSERT INTO collection_items VALUES ('group-1','note','note-1',?1)",
+                    params![now],
+                )
+                .unwrap();
+            }
+        }
+        {
+            let conn = Connection::open(&path).expect("open for v9");
+            conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+            Database::run_migrations_up_to(&conn, 9).expect("apply migration 9");
+            assert_eq!(Database::schema_version(&conn).unwrap(), 9);
+            let columns: Vec<String> = {
+                let mut stmt = conn.prepare("PRAGMA table_info(attachment_tags)").unwrap();
+                stmt.query_map([], |r| r.get(1))
+                    .unwrap()
+                    .collect::<Result<_, _>>()
+                    .unwrap()
+            };
+            assert_eq!(columns, vec!["attachment_id", "tag_id", "created_at"]);
+            conn.execute(
+                "INSERT INTO attachment_tags VALUES ('doc-1','tag-exam',?1)",
+                params![now],
+            )
+            .unwrap();
+            assert!(
+                conn.execute(
+                    "INSERT INTO attachment_tags VALUES ('doc-1','tag-exam',?1)",
+                    params![now]
+                )
+                .is_err()
+            );
+            assert_eq!(
+                conn.query_row("SELECT title FROM records WHERE id='note-1'", [], |r| {
+                    r.get::<_, String>(0)
+                })
+                .unwrap(),
+                "Research note"
+            );
+            assert_eq!(
+                conn.query_row("SELECT content FROM records WHERE id='note-1'", [], |r| {
+                    r.get::<_, String>(0)
+                })
+                .unwrap(),
+                "Body"
+            );
+            assert_eq!(
+                conn.query_row("SELECT COUNT(*) FROM records", [], |r| r.get::<_, i64>(0))
+                    .unwrap(),
+                2
+            );
+            assert_eq!(
+                conn.query_row("SELECT COUNT(*) FROM tags", [], |r| r.get::<_, i64>(0))
+                    .unwrap(),
+                2
+            );
+            assert_eq!(
+                conn.query_row("SELECT COUNT(*) FROM record_tags", [], |r| r
+                    .get::<_, i64>(0))
+                    .unwrap(),
+                2
+            );
+            assert_eq!(
+                conn.query_row(
+                    "SELECT description FROM record_relationships WHERE id='link-1'",
+                    [],
+                    |r| r.get::<_, String>(0)
+                )
+                .unwrap(),
+                "kept"
+            );
+            assert_eq!(
+                conn.query_row("SELECT COUNT(*) FROM record_relationships", [], |r| r
+                    .get::<_, i64>(0))
+                    .unwrap(),
+                1
+            );
+            assert_eq!(
+                conn.query_row(
+                    "SELECT file_name FROM attachments WHERE id='doc-1'",
+                    [],
+                    |r| r.get::<_, String>(0)
+                )
+                .unwrap(),
+                "exam.pdf"
+            );
+            assert_eq!(
+                conn.query_row("SELECT COUNT(*) FROM record_attachments", [], |r| r
+                    .get::<_, i64>(0))
+                    .unwrap(),
+                1
+            );
+            assert_eq!(
+                conn.query_row(
+                    "SELECT selected_text FROM highlights WHERE id='hl-1'",
+                    [],
+                    |r| r.get::<_, String>(0)
+                )
+                .unwrap(),
+                "quoted"
+            );
+            assert_eq!(
+                conn.query_row("SELECT COUNT(*) FROM highlights", [], |r| r
+                    .get::<_, i64>(0))
+                    .unwrap(),
+                1
+            );
+            assert_eq!(
+                conn.query_row(
+                    "SELECT content FROM annotations WHERE id='comment-1'",
+                    [],
+                    |r| r.get::<_, String>(0)
+                )
+                .unwrap(),
+                "Comment"
+            );
+            assert_eq!(
+                conn.query_row(
+                    "SELECT commentary FROM highlight_records WHERE highlight_id='hl-1'",
+                    [],
+                    |r| r.get::<_, String>(0)
+                )
+                .unwrap(),
+                "commentary"
+            );
+            assert_eq!(
+                conn.query_row(
+                    "SELECT value FROM app_settings WHERE key='theme'",
+                    [],
+                    |r| r.get::<_, String>(0)
+                )
+                .unwrap(),
+                "dark"
+            );
+            assert_eq!(
+                conn.query_row("SELECT COUNT(*) FROM collection_items", [], |r| r
+                    .get::<_, i64>(0))
+                    .unwrap(),
+                2
+            );
+            assert_eq!(conn.query_row("SELECT COUNT(*) FROM collection_items WHERE item_type='note' AND item_id='note-1'", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+            Database::run_migrations_up_to(&conn, 9).expect("rerun migration 9");
+            assert_eq!(
+                conn.query_row("SELECT COUNT(*) FROM attachment_tags", [], |r| r
+                    .get::<_, i64>(0))
+                    .unwrap(),
+                1
+            );
+            conn.execute("DELETE FROM attachments WHERE id='doc-1'", [])
+                .unwrap();
+            assert_eq!(
+                conn.query_row("SELECT COUNT(*) FROM attachment_tags", [], |r| r
+                    .get::<_, i64>(0))
+                    .unwrap(),
+                0
+            );
         }
     }
 }

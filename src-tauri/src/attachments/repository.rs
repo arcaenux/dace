@@ -244,9 +244,7 @@ impl AttachmentRepository {
 
     /// Lists every document with reading progress and highlight counts, paired
     /// with its storage path so the caller can check that the file is there.
-    pub fn list_library_sources(
-        conn: &Connection,
-    ) -> Result<Vec<(LibrarySource, String)>, String> {
+    pub fn list_library_sources(conn: &Connection) -> Result<Vec<(LibrarySource, String)>, String> {
         let mut stmt = conn
             .prepare(
                 "SELECT a.id, a.file_name, a.title, a.author, a.mime_type, a.file_size, a.created_at,
@@ -266,20 +264,26 @@ impl AttachmentRepository {
                 let page_count: Option<i64> = row.get(8)?;
                 let last_page: Option<i64> = row.get(10)?;
                 let progress_percent = match (last_page, page_count) {
-                    (Some(p), Some(total)) if total > 0 => Some(((p as f64 / total as f64) * 100.0).clamp(0.0, 100.0)),
+                    (Some(p), Some(total)) if total > 0 => {
+                        Some(((p as f64 / total as f64) * 100.0).clamp(0.0, 100.0))
+                    }
                     _ => None,
                 };
-                let last_opened_at: Option<String> = row.get::<_, Option<String>>(9)?
-                    .or(row.get::<_, Option<String>>(11)?);
+                let last_opened_at: Option<String> =
+                    row.get::<_, Option<String>>(9)?
+                        .or(row.get::<_, Option<String>>(11)?);
                 let source = LibrarySource {
                     id: row.get(0)?,
                     file_name: row.get(1)?,
                     title: row.get(2)?,
                     author: row.get(3)?,
+                    tags: Vec::new(),
                     mime_type: row.get(4)?,
                     file_size: row.get(5)?,
                     created_at: row.get(6)?,
-                    status: row.get::<_, Option<String>>(7)?.unwrap_or_else(|| "to_read".to_string()),
+                    status: row
+                        .get::<_, Option<String>>(7)?
+                        .unwrap_or_else(|| "to_read".to_string()),
                     page_count,
                     last_opened_at,
                     last_page,
@@ -295,7 +299,19 @@ impl AttachmentRepository {
 
         let mut list = Vec::new();
         for r in rows {
-            list.push(r.map_err(|e| format!("Row mapping error: {}", e))?);
+            let (mut source, path) = r.map_err(|e| format!("Row mapping error: {}", e))?;
+            let mut tags_stmt = conn
+                .prepare(
+                    "SELECT t.name FROM attachment_tags at JOIN tags t ON t.id = at.tag_id
+                 WHERE at.attachment_id = ?1 ORDER BY t.name COLLATE NOCASE",
+                )
+                .map_err(|e| format!("Query document tags error: {}", e))?;
+            source.tags = tags_stmt
+                .query_map(params![source.id], |row| row.get(0))
+                .map_err(|e| format!("Read document tags error: {}", e))?
+                .collect::<Result<Vec<String>, _>>()
+                .map_err(|e| format!("Collect document tags error: {}", e))?;
+            list.push((source, path));
         }
         Ok(list)
     }

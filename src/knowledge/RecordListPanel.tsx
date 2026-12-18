@@ -1,4 +1,4 @@
-import { FC, useState, useEffect, useRef, KeyboardEvent } from "react";
+import { FC, useState, useEffect, useRef, KeyboardEvent, ReactNode } from "react";
 import { PanelLeftClose, Plus, Search, Trash2, X } from "lucide-react";
 import { KnowledgeRecordSummary, TagItem } from "./types";
 import { stripMarkdownPreview } from "./markdownFormat.ts";
@@ -20,6 +20,7 @@ interface RecordListPanelProps {
   searchFocusToken?: number;
   /** Ask to delete a record (the desk shows its confirmation dialog). */
   onDeleteRecord?: (id: string) => void;
+  groupTree?: ReactNode;
 }
 
 const formatRowDate = (isoString: string): string => {
@@ -46,6 +47,7 @@ export const RecordListPanel: FC<RecordListPanelProps> = ({
   isLoading,
   searchFocusToken = 0,
   onDeleteRecord,
+  groupTree,
 }) => {
   const [searchQuery, setSearchQuery] = useState("");
   // Internal reader-note link tags are bookkeeping, not filters people use.
@@ -126,6 +128,8 @@ export const RecordListPanel: FC<RecordListPanelProps> = ({
               </button>
             </div>
           </div>
+
+          {groupTree}
 
           <label className="kd-search">
             <Search size={13} strokeWidth={1.7} aria-hidden="true" />

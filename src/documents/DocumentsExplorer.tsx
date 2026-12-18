@@ -23,6 +23,7 @@ import {
   FolderPlus,
   Pencil,
   Search,
+  Tag,
   Trash2,
   Upload,
   X,
@@ -38,7 +39,8 @@ import {
   restoreCollection,
 } from "../attachments/collectionsApi.ts";
 import type { CollectionWithSources } from "../attachments/collectionTypes.ts";
-import { deleteAttachment, updateSourceLibraryState } from "../attachments/attachmentsApi.ts";
+import type { KnowledgeRecordSummary } from "../knowledge/types.ts";
+import { addAttachmentTag, deleteAttachment, removeAttachmentTag, updateSourceLibraryState } from "../attachments/attachmentsApi.ts";
 import { summarizeImportResults, type ImportOutcome } from "../attachments/importFlow.ts";
 import {
   attachmentDisplayTitle,
@@ -88,6 +90,10 @@ export interface DocumentsExplorerProps {
   onReload: () => Promise<void>;
   /** Increases each time the search box should take the cursor. */
   focusSearchRequest: number;
+  notes?: KnowledgeRecordSummary[];
+  onOpenNote?: (id: string) => void;
+  treeOnly?: boolean;
+  groupsOnly?: boolean;
 }
 
 type SourceRow = DocumentRow & { type: "source" };
@@ -95,12 +101,14 @@ type GroupRow = DocumentRow & { type: "group" };
 
 type MenuState =
   | { type: "documents"; x: number; y: number; ids: string[]; collectionId: string | null }
+  | { type: "notes"; x: number; y: number; ids: string[]; collectionId: string | null }
   | { type: "group"; x: number; y: number; collectionId: string };
 
 type DialogState =
   | { type: "new-group"; parentId: string | null; ids: string[] }
   | { type: "rename-group"; collectionId: string }
-  | { type: "delete-documents"; ids: string[] };
+  | { type: "delete-documents"; ids: string[] }
+  | { type: "add-tag"; ids: string[] };
 
 const SORT_KEY = "dace.documents.sort";
 const SORT_OPTIONS: Array<[DocumentSortKey, string]> = [
@@ -134,13 +142,19 @@ export const DocumentsExplorer: FC<DocumentsExplorerProps> = ({
   onShowNotice,
   onReload,
   focusSearchRequest,
+  notes = [],
+  onOpenNote,
+  treeOnly = false,
+  groupsOnly = false,
 }) => {
   const isFull = variant === "full";
   const [query, setQuery] = useState("");
+  const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const deferredQuery = useDeferredValue(query);
   const searching = normalizeSearchText(deferredQuery) !== "";
   const [sortBy, setSortBy] = useState<DocumentSortKey>(readSort);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
+  const [selectedNoteIds, setSelectedNoteIds] = useState<ReadonlySet<string>>(new Set());
   const [anchorKey, setAnchorKey] = useState<string | null>(null);
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -178,13 +192,18 @@ export const DocumentsExplorer: FC<DocumentsExplorerProps> = ({
     else saveOpen(node.id, open);
   };
 
+  const tagNames = useMemo(() => [...new Set(sources.flatMap((source) => source.tags ?? []))].sort((a, b) => a.localeCompare(b)), [sources]);
+  const filteredSources = useMemo(
+    () => selectedTag ? sources.filter((source) => source.tags?.includes(selectedTag)) : sources,
+    [sources, selectedTag]
+  );
   const tree = useMemo(
-    () => buildDocumentTree(sources, collections, deferredQuery),
-    [sources, collections, deferredQuery]
+    () => buildDocumentTree(filteredSources, collections, deferredQuery, new Date(), notes),
+    [filteredSources, collections, deferredQuery, notes]
   );
   const rows = useMemo(
-    () => flattenTree(tree, sources, isOpen, sortBy),
-    [tree, sources, isOpen, sortBy]
+    () => flattenTree(groupsOnly ? tree.filter((node) => node.kind === "collection") : tree, filteredSources, isOpen, sortBy, notes),
+    [tree, groupsOnly, filteredSources, isOpen, sortBy, notes]
   );
 
   const groupLabel = (id: string) => collectionPath(id, collections).join(" › ") || "group";
@@ -251,6 +270,18 @@ export const DocumentsExplorer: FC<DocumentsExplorerProps> = ({
       for (const id of ids) await updateSourceLibraryState({ attachment_id: id, status });
     });
 
+  const addTag = (ids: string[], name: string) =>
+    run("Could not add tag", async () => {
+      for (const id of ids) await addAttachmentTag(id, name);
+      onShowNotice(`Tag added to ${countLabel(ids.length)}`);
+    });
+
+  const removeTag = (ids: string[], name: string) =>
+    run("Could not remove tag", async () => {
+      for (const id of ids) await removeAttachmentTag(id, name);
+      onShowNotice(`Tag removed from ${countLabel(ids.length)}`);
+    });
+
   const deleteDocuments = (ids: string[]) =>
     run("Could not delete", async () => {
       setIsDeleting(true);
@@ -285,8 +316,14 @@ export const DocumentsExplorer: FC<DocumentsExplorerProps> = ({
     });
 
   const handleDrop = (item: DragItem, collectionId: string, place: DropPlace) => {
-    if (item.kind === "documents") {
-      void addToGroup(collectionId, item.ids);
+    if (item.kind === "documents" || item.kind === "notes") {
+      if (item.kind === "notes") {
+        void run("Could not add notes to group", async () => {
+          await addCollectionItems({ collection_id: collectionId, attachment_ids: [], note_ids: item.ids });
+          setSelectedNoteIds(new Set());
+          onShowNotice(`${item.ids.length} notes added to ${groupLabel(collectionId)}`);
+        });
+      } else void addToGroup(collectionId, item.ids);
       return;
     }
     const destination = groupDropDestination(collections, item.id, collectionId, place);
@@ -323,6 +360,31 @@ export const DocumentsExplorer: FC<DocumentsExplorerProps> = ({
     onOpenSource(row.source.id);
   };
 
+  const handleNoteClick = (event: ReactMouseEvent, row: Extract<DocumentRow, { type: "note" }>) => {
+    const toggle = event.ctrlKey || event.metaKey;
+    if (event.shiftKey && anchorKey) {
+      const from = rows.findIndex((item) => item.key === anchorKey);
+      const to = rows.findIndex((item) => item.key === row.key);
+      const ids = rows.slice(Math.min(from, to), Math.max(from, to) + 1)
+        .flatMap((item) => item.type === "note" ? [item.note.id] : []);
+      if (ids.length) setSelectedNoteIds(new Set(ids));
+      return;
+    }
+    setAnchorKey(row.key);
+    if (toggle) setSelectedNoteIds((current) => {
+      const next = new Set(current);
+      if (!next.delete(row.note.id)) next.add(row.note.id);
+      return next;
+    });
+    else { setSelectedNoteIds(new Set()); onOpenNote?.(row.note.id); }
+  };
+
+  const openNoteMenu = (event: ReactMouseEvent, row: Extract<DocumentRow, { type: "note" }>) => {
+    event.preventDefault();
+    const ids = selectedNoteIds.has(row.note.id) ? [...selectedNoteIds] : [row.note.id];
+    setMenu({ type: "notes", ids, collectionId: row.collectionId, x: event.clientX, y: event.clientY });
+  };
+
   /** Dragging or right-clicking inside the selection acts on all of it. */
   const idsFor = (id: string) => (selectedIds.has(id) ? [...selectedIds] : [id]);
 
@@ -333,7 +395,10 @@ export const DocumentsExplorer: FC<DocumentsExplorerProps> = ({
       const ids = idsFor(row.source.id);
       if (!selectedIds.has(row.source.id)) selectDocument(row, false, false);
       setMenu({ type: "documents", ...at, ids, collectionId: row.collectionId });
-    } else if (row.node.collectionId) {
+    } else if (row.type === "note") {
+      const ids = selectedNoteIds.has(row.note.id) ? [...selectedNoteIds] : [row.note.id];
+      setMenu({ type: "notes", ...at, ids, collectionId: row.collectionId });
+    } else if (row.type === "group" && row.node.collectionId) {
       setMenu({ type: "group", ...at, collectionId: row.node.collectionId });
     }
   };
@@ -379,14 +444,17 @@ export const DocumentsExplorer: FC<DocumentsExplorerProps> = ({
       }
     } else if (event.key === "Enter") {
       if (row.type === "source") onOpenSource(row.source.id);
-      else setOpen(row.node, !row.open);
+      else if (row.type === "note") onOpenNote?.(row.note.id);
+      else if (row.type === "group") setOpen(row.node, !row.open);
     } else if (event.key === " ") {
       if (row.type === "source") selectDocument(row, true, false);
-      else handleGroupClick(row.node, row.open);
+      else if (row.type === "note") setSelectedNoteIds((current) => new Set([...current, row.note.id]));
+      else if (row.type === "group") handleGroupClick(row.node, row.open);
     } else if (event.key === "F2" && row.type === "group" && row.node.collectionId) {
       setDialog({ type: "rename-group", collectionId: row.node.collectionId });
-    } else if (event.key === "Escape" && selectedIds.size > 0) {
+    } else if (event.key === "Escape" && (selectedIds.size > 0 || selectedNoteIds.size > 0)) {
       setSelectedIds(new Set());
+      setSelectedNoteIds(new Set());
     } else {
       return;
     }
@@ -401,10 +469,13 @@ export const DocumentsExplorer: FC<DocumentsExplorerProps> = ({
     }
     if (event.key !== "ArrowDown" && event.key !== "Enter") return;
     const first = rows.find((row): row is SourceRow => row.type === "source");
-    if (!first) return;
+    const firstItem = first ?? rows.find((row): row is Extract<DocumentRow, { type: "note" }> => row.type === "note");
+    if (!firstItem) return;
     event.preventDefault();
-    if (event.key === "Enter" && searching) onOpenSource(first.source.id);
-    else focusRowElement(first.key);
+    if (event.key === "Enter" && searching) {
+      if (firstItem.type === "source") onOpenSource(firstItem.source.id);
+      else onOpenNote?.(firstItem.note.id);
+    } else focusRowElement(firstItem.key);
   };
 
   // The desktop app reports dropped files to the shell with real paths; this
@@ -433,7 +504,7 @@ export const DocumentsExplorer: FC<DocumentsExplorerProps> = ({
     const isSelected = id !== null && id === selectedCollectionId;
     const isTarget = id !== null && dropTarget === id;
     const place = drag?.item.kind === "group" ? drag.place : "into";
-    const isEmpty = node.children.length === 0 && node.sourceIds.length === 0;
+    const isEmpty = node.children.length === 0 && node.sourceIds.length === 0 && node.noteIds.length === 0;
     return (
       <div
         key={row.key}
@@ -508,6 +579,9 @@ export const DocumentsExplorer: FC<DocumentsExplorerProps> = ({
         <span className="docs-name" style={indent(row.depth + 1)}>
           {title}
           {detail && <span className="docs-detail">{detail}</span>}
+          {source.tags?.length ? <span className="docs-tags" aria-label={`Tags: ${source.tags.join(", ")}`}>
+            {source.tags.map((tag) => <span className="docs-tag" key={tag}>{tag}</span>)}
+          </span> : null}
         </span>
         <span className="docs-type">{documentTypeLabel(source)}</span>
         {isFull && (
@@ -533,6 +607,24 @@ export const DocumentsExplorer: FC<DocumentsExplorerProps> = ({
             <span className="docs-cell is-number">{source.highlight_count}</span>
           </>
         )}
+      </div>
+    );
+  };
+
+  const renderNoteRow = (row: Extract<DocumentRow, { type: "note" }>) => {
+    const selected = selectedNoteIds.has(row.note.id);
+    return (
+      <div key={row.key} className={`docs-row docs-note ${selected ? "is-selected" : ""}`}
+        role="treeitem" aria-level={row.depth + 1} aria-selected={selected}
+        tabIndex={row.key === tabStop ? 0 : -1} data-docs-row={row.key}
+        data-docs-group={row.collectionId ?? undefined}
+        onFocus={() => setFocusedKey(row.key)} onClick={(event) => handleNoteClick(event, row)}
+        onContextMenu={(event) => openNoteMenu(event, row)}
+        onPointerDown={(event) => {
+          const ids = selectedNoteIds.has(row.note.id) ? [...selectedNoteIds] : [row.note.id];
+          startDrag(event, { kind: "notes", ids }, `${ids.length} notes`);
+        }}>
+        <span className="docs-name" style={indent(row.depth + 1)}>{row.note.title.trim() || "Untitled note"}</span>
       </div>
     );
   };
@@ -568,6 +660,18 @@ export const DocumentsExplorer: FC<DocumentsExplorerProps> = ({
         >
           {allDone ? "Mark as reading" : "Mark as done"}
         </MenuItem>
+        <div className="docs-menu-divider" role="separator" />
+        <MenuItem
+          icon={<Tag size={13} />}
+          onSelect={choose(() => setDialog({ type: "add-tag", ids }))}
+        >
+          Add tag…
+        </MenuItem>
+        {[...new Set(ids.flatMap((id) => sources.find((source) => source.id === id)?.tags ?? []))].map((tag) => (
+          <MenuItem key={`remove-${tag}`} icon={<X size={13} />} onSelect={choose(() => void removeTag(ids, tag))}>
+            Remove “{tag}”
+          </MenuItem>
+        ))}
         <div className="docs-menu-divider" role="separator" />
         <div className="docs-menu-title">Add to group</div>
         <div className="docs-menu-groups">
@@ -607,6 +711,21 @@ export const DocumentsExplorer: FC<DocumentsExplorerProps> = ({
       </DocumentMenu>
     );
   };
+
+  const renderNotesMenu = (state: MenuState & { type: "notes" }) => (
+    <DocumentMenu key={`${state.x}:${state.y}`} x={state.x} y={state.y} label="Note group actions" onClose={() => setMenu(null)}>
+      {state.ids.length === 1 && <MenuItem icon={<BookOpen size={13} />} onSelect={choose(() => onOpenNote?.(state.ids[0]))}>Open note</MenuItem>}
+      <div className="docs-menu-title">Add {state.ids.length} note{state.ids.length === 1 ? "" : "s"} to group</div>
+      {collections.map((collection) => <MenuItem key={collection.id} icon={<Folder size={13} />} onSelect={choose(() => void run("Could not add notes to group", async () => {
+        await addCollectionItems({ collection_id: collection.id, attachment_ids: [], note_ids: state.ids });
+        setSelectedNoteIds(new Set());
+      }))}>{groupLabel(collection.id)}</MenuItem>)}
+      {state.collectionId && <MenuItem icon={<FolderMinus size={13} />} onSelect={choose(() => void run("Could not remove notes from group", async () => {
+        await removeCollectionItems({ collection_id: state.collectionId!, attachment_ids: [], note_ids: state.ids });
+        setSelectedNoteIds(new Set());
+      }))}>Remove from this group</MenuItem>}
+    </DocumentMenu>
+  );
 
   const renderGroupMenu = (state: MenuState & { type: "group" }) => {
     const group = collections.find((collection) => collection.id === state.collectionId);
@@ -679,11 +798,11 @@ export const DocumentsExplorer: FC<DocumentsExplorerProps> = ({
     );
   };
 
-  const newGroupLabel = selectedIds.size > 0 ? "New group from selection" : "New group";
+  const newGroupLabel = selectedIds.size + selectedNoteIds.size > 0 ? "New group from selection" : "New group";
 
   return (
     <div className={`docs-explorer is-${variant}`}>
-      <div className="docs-toolbar">
+      {!treeOnly && <div className="docs-toolbar">
         <label className="docs-search">
           <Search size={13} strokeWidth={1.8} aria-hidden="true" />
           <input
@@ -692,10 +811,17 @@ export const DocumentsExplorer: FC<DocumentsExplorerProps> = ({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={handleSearchKeyDown}
-            placeholder="Search documents and groups"
-            aria-label="Search documents and groups"
+            placeholder="Search documents, tags and groups"
+            aria-label="Search documents, tags and groups"
           />
         </label>
+        {tagNames.length > 0 && <label className="docs-tag-filter">
+          Filter by tag
+          <select aria-label="Filter documents by tag" value={selectedTag ?? ""} onChange={(event) => setSelectedTag(event.target.value || null)}>
+            <option value="">All tags</option>
+            {tagNames.map((tag) => <option key={tag} value={tag}>{tag}</option>)}
+          </select>
+        </label>}
         {isFull && (
           <label className="docs-sort">
             Sort by
@@ -741,9 +867,9 @@ export const DocumentsExplorer: FC<DocumentsExplorerProps> = ({
           <FolderPlus size={14} strokeWidth={1.8} aria-hidden="true" />
           {isFull && <span>New group</span>}
         </button>
-      </div>
+      </div>}
 
-      {isFull && (
+      {isFull && !treeOnly && (
         <div className="docs-columns" aria-hidden="true">
           <span>Title</span>
           <span>Type</span>
@@ -758,7 +884,7 @@ export const DocumentsExplorer: FC<DocumentsExplorerProps> = ({
         ref={treeRef}
         className="docs-tree"
         role="tree"
-        aria-label="Documents"
+        aria-label={groupsOnly ? "Groups" : "Documents and groups"}
         aria-multiselectable="true"
         onKeyDown={handleTreeKeyDown}
         onDragOver={handleFileDragOver}
@@ -770,14 +896,17 @@ export const DocumentsExplorer: FC<DocumentsExplorerProps> = ({
         ) : rows.length === 0 ? (
           <p className="docs-empty">Nothing matches “{query.trim()}”.</p>
         ) : (
-          rows.map((row) => (row.type === "group" ? renderGroupRow(row) : renderDocumentRow(row)))
+          rows.map((row) => row.type === "group" ? renderGroupRow(row)
+            : row.type === "source" ? renderDocumentRow(row)
+            : row.type === "note" ? renderNoteRow(row)
+            : <div key={row.key} className="docs-section" style={indent(row.depth)} role="presentation">{row.label}</div>)
         )}
-        {!loading && sources.length === 0 && (
+        {!treeOnly && !loading && sources.length === 0 && (
           <p className="docs-empty">No documents yet. Import some, or drop files here.</p>
         )}
       </div>
 
-      {(selectedIds.size > 0 || selectedCollectionId) && !drag && (
+      {!treeOnly && (selectedIds.size > 0 || selectedNoteIds.size > 0 || selectedCollectionId) && !drag && (
         <div className="docs-footer" role="status">
           <span>
             {selectedIds.size > 0
@@ -825,6 +954,7 @@ export const DocumentsExplorer: FC<DocumentsExplorerProps> = ({
       )}
 
       {menu?.type === "documents" && renderDocumentsMenu(menu)}
+      {menu?.type === "notes" && renderNotesMenu(menu)}
       {menu?.type === "group" && renderGroupMenu(menu)}
 
       {dialog?.type === "new-group" && (
@@ -857,6 +987,19 @@ export const DocumentsExplorer: FC<DocumentsExplorerProps> = ({
             void run("Could not rename group", async () => {
               await renameCollection({ collection_id: dialog.collectionId, name });
             });
+          }}
+        />
+      )}
+      {dialog?.type === "add-tag" && (
+        <GroupNameDialog
+          title="Add tag"
+          submitLabel="Add tag"
+          inputLabel="Document tag"
+          placeholder="exam"
+          onCancel={() => setDialog(null)}
+          onSubmit={(name) => {
+            setDialog(null);
+            void addTag(dialog.ids, name);
           }}
         />
       )}

@@ -1,7 +1,10 @@
 import { PointerEvent as ReactPointerEvent, RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { getDropTarget, groupAtPoint, setDropTarget } from "./dropTarget.ts";
 
-export type DragItem = { kind: "documents"; ids: string[] } | { kind: "group"; id: string };
+export type DragItem =
+  | { kind: "documents"; ids: string[] }
+  | { kind: "notes"; ids: string[] }
+  | { kind: "group"; id: string };
 export type DropPlace = "before" | "after" | "into";
 
 export interface DragState {

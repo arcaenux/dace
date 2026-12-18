@@ -261,11 +261,111 @@
   white-space: nowrap;
 }
 
+.dace-app .docs-tags {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
+.dace-app .docs-tag,
+.dace-app .rd-tag-chip {
+  padding: 1px 5px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.dace-app .docs-tag-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.dace-app .docs-tag-filter select {
+  min-width: 0;
+  max-width: 150px;
+  padding: 4px 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+}
+
+.dace-app .rd-document-tags {
+  display: grid;
+  gap: 7px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.dace-app .rd-tags-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.dace-app .rd-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dace-app .rd-tag-chip button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.dace-app .rd-document-tags form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dace-app .rd-document-tags input {
+  min-width: 0;
+  flex: 1;
+  min-height: 26px;
+  padding: 4px 7px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.dace-app .rd-document-tags button:focus-visible,
+.dace-app .rd-document-tags input:focus-visible,
+.dace-app .docs-tag-filter select:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
 .dace-app .docs-detail {
   margin-left: 8px;
   color: var(--text-muted);
   font-size: 12px;
   font-weight: 400;
+}
+
+.dace-app .docs-section {
+  padding-top: 5px;
+  padding-bottom: 3px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.dace-app .docs-note {
+  color: var(--text-primary);
 }
 
 .dace-app .docs-count,
