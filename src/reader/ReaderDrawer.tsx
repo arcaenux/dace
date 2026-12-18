@@ -45,6 +45,8 @@ interface ReaderDrawerProps {
   highlights: Highlight[];
   outline: OutlineItem[];
   attachment: AttachmentSummary;
+  /** Every database-backed group path this document belongs to. */
+  collectionPaths?: string[];
   selectedHighlightId: string | null;
   onSelectHighlight: (id: string) => void;
   onJumpToPage: (page: number, attachmentId?: string) => void;
@@ -319,7 +321,7 @@ const NoteEditor = memo(function NoteEditor({
             ref={bodyRef}
             value={noteContent}
             onChange={onNoteContentChange}
-            placeholder="Write your research notes… Select text to format it."
+            placeholder="Write your notes… Select text to format it."
             ariaLabel="Note content"
           />
         </div>
@@ -553,6 +555,7 @@ export const ReaderDrawer: FC<ReaderDrawerProps> = ({
   highlights,
   outline,
   attachment,
+  collectionPaths = [],
   selectedHighlightId,
   onSelectHighlight,
   onJumpToPage,
@@ -701,7 +704,7 @@ export const ReaderDrawer: FC<ReaderDrawerProps> = ({
   const activeView = DRAWER_VIEWS.find((view) => view.id === activeTab) ?? DRAWER_VIEWS[0];
 
   return (
-    <aside className="reader-drawer rd-drawer" aria-label="Research writing workspace">
+    <aside className="reader-drawer rd-drawer" aria-label="Notes panel">
       <div className="rd-head">
         <span className="rd-head-title">{activeView.label}</span>
         <div className="rd-head-tools" role="tablist" aria-label="Writing tools">
@@ -905,6 +908,18 @@ export const ReaderDrawer: FC<ReaderDrawerProps> = ({
               <dd>{formatBytes(attachment.file_size)}</dd>
               <dt>Added</dt>
               <dd>{new Date(attachment.created_at).toLocaleString()}</dd>
+              <dt>Groups</dt>
+              <dd>
+                {collectionPaths.length > 0 ? (
+                  <div className="rd-groups-list">
+                    {collectionPaths.map((path) => (
+                      <span key={path} className="rd-group-path">{path}</span>
+                    ))}
+                  </div>
+                ) : (
+                  "Not in any group"
+                )}
+              </dd>
               <dt>Passages</dt>
               <dd>{highlights.length}</dd>
               <dt>SHA-256</dt>

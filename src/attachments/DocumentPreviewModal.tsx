@@ -195,7 +195,7 @@ export const DocumentPreviewModal: FC<DocumentPreviewModalProps> = ({
                   ) : (
                     <div className="pdf-fallback-card">
                       <div className="pdf-icon">📄</div>
-                      <h3>PDF Research Document</h3>
+                      <h3>PDF document</h3>
                       <p>
                         This document is safely preserved in managed storage. Open it in your
                         dedicated system reader for complete annotation and highlight workflows.

@@ -216,7 +216,7 @@ export const SpeedReadModal: FC<SpeedReadModalProps> = ({
       >
         <header className="speed-read-header">
           <div className="speed-read-heading">
-            <span className="speed-read-overline">Research Reader</span>
+            <span className="speed-read-overline">Reader</span>
             <h2 id="speed-read-title" className="speed-read-title">
               Speed Reader
             </h2>

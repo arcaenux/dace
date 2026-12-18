@@ -24,11 +24,11 @@ test("1. Project branding and metadata consistently reference Dace", () => {
 
   // index.html
   const indexHtml = fs.readFileSync(path.resolve("index.html"), "utf-8");
-  assert.ok(indexHtml.includes("<title>Dace — Research workspace</title>"));
+  assert.ok(indexHtml.includes("<title>Dace — A space for learning</title>"));
 
   // WorkspaceIntro
   const introTsx = fs.readFileSync(path.resolve("src/workspace/WorkspaceIntro.tsx"), "utf-8");
-  assert.ok(introTsx.includes("DACE — RESEARCH WORKSPACE"));
+  assert.ok(introTsx.includes("DACE — A SPACE FOR LEARNING"));
   assert.strictEqual(introTsx.includes("A SPACE FOR DISCOVERY"), false);
 
   // WorkspaceRail (branded navigation rail)

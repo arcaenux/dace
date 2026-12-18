@@ -32,7 +32,7 @@ export const RecordExcerptsSection: FC<RecordExcerptsSectionProps> = ({
         if (cancelled) return;
         console.error("Failed to load record excerpts:", err);
         setLoadError(err?.message || "Could not load connected excerpts");
-        onShowNotice("Could not load connected research excerpts");
+        onShowNotice("Could not load connected excerpts");
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -62,7 +62,7 @@ export const RecordExcerptsSection: FC<RecordExcerptsSectionProps> = ({
     <div className="record-excerpts-section">
       <div className="record-excerpts-heading">
         <span className="record-excerpts-title">
-          Connected Research Excerpts & Quotations ({excerpts.length})
+          Connected Excerpts & Quotations ({excerpts.length})
         </span>
       </div>
 
@@ -87,7 +87,7 @@ export const RecordExcerptsSection: FC<RecordExcerptsSectionProps> = ({
                     onOpenExcerptInReader(item.attachment_id, item.page_number);
                   }
                 }}
-                title="Open passage in Research Reader"
+                title="Open passage in Reader"
               >
                 <span>
                   Source: <em>{item.document_title}</em>, p. {item.page_number}

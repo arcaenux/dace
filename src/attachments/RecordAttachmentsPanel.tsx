@@ -201,7 +201,7 @@ export const RecordAttachmentsPanel: FC<RecordAttachmentsPanelProps> = ({
               <ChevronRight size={13} strokeWidth={1.6} aria-hidden="true" />
             ))}
           <span className="attachments-heading">
-            {compact ? "Documents" : "Managed Research Documents"}
+            {compact ? "Documents" : "Managed documents"}
           </span>
           <span className="attachments-counter">{attachments.length}</span>
         </button>
@@ -233,7 +233,7 @@ export const RecordAttachmentsPanel: FC<RecordAttachmentsPanelProps> = ({
           <div className="attachments-loading-text">Loading documents...</div>
         ) : attachments.length === 0 ? (
           <div className="attachments-empty-state">
-            <p className="empty-desc">Attach research materials, PDFs or notes.</p>
+            <p className="empty-desc">Attach PDFs, notes or other documents.</p>
           </div>
         ) : (
           <div className="attachments-grid">
@@ -298,7 +298,7 @@ export const RecordAttachmentsPanel: FC<RecordAttachmentsPanelProps> = ({
                         type="button"
                         className="desk-btn primary"
                         onClick={() => onOpenInReader(att.id, 1)}
-                        title="Read and annotate document in Research Reader"
+                        title="Read and annotate document in Reader"
                       >
                         Read
                       </button>

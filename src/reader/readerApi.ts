@@ -224,7 +224,7 @@ export async function getRecordExcerpts(
       return {
         highlight_id: l.highlight_id,
         attachment_id: hl?.attachment_id || "att-1",
-        document_title: hl ? `Document ${hl.attachment_id}` : "Research document",
+        document_title: hl ? `Document ${hl.attachment_id}` : "Untitled document",
         page_number: hl?.page_number || 1,
         selected_text: hl?.selected_text || "Quoted excerpt...",
         highlight_type: hl?.highlight_type || "insight",
@@ -323,7 +323,7 @@ export async function saveReadingState(
     throw new Error("Reading scroll position must be a finite non-negative number");
   }
   if (!isReaderMode(input.layout)) {
-    throw new Error("Reading layout must be reading, research, or writing");
+    throw new Error("Unknown reader layout");
   }
 
   const saved: ReadingState = {
