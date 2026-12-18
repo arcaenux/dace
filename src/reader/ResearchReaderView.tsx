@@ -1,12 +1,15 @@
 import { ArrowLeft } from "lucide-react";
 import { FC, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
+  attachmentDisplayTitle,
   AttachmentSummary,
   getViewerType,
   isOfficeViewer,
   isTextViewer,
 } from "../attachments/types.ts";
 import * as attApi from "../attachments/attachmentsApi.ts";
+import { summarizeImportResults } from "../attachments/importFlow.ts";
+import type { ShowNotice } from "../core/notices.ts";
 import * as readerApi from "./readerApi.ts";
 import { Highlight, OutlineItem } from "./types.ts";
 import { PdfViewer } from "./PdfViewer.tsx";
@@ -19,7 +22,7 @@ import { SpeedReadModal } from "./SpeedReadModal.tsx";
 import { useAdaptiveReaderLayout } from "./useAdaptiveReaderLayout.ts";
 import { useReaderNote } from "./useReaderNote.ts";
 import { parseNoteExcerpts } from "./noteExcerpts.ts";
-import { DEFAULT_SPLIT_RATIO, ReaderChromeState } from "./readerLayout.ts";
+import { DEFAULT_SPLIT_RATIO, ReaderChromeState, ReaderMode } from "./readerLayout.ts";
 import {
   ensureReaderSession,
   getReaderSession,
@@ -27,6 +30,11 @@ import {
   ReaderDrawerTab,
   saveReaderSession,
 } from "./readerSession.ts";
+import {
+  discardReadingState,
+  readingStateToSessionPatch,
+  scheduleReadingStateSave,
+} from "./readingState.ts";
 import { visibleNoteTags } from "./noteSaveState.ts";
 import type { ResearchReaderIntent } from "../core/appIntents.ts";
 import type { SaveParticipantRegistry } from "../core/saveRegistry.ts";
@@ -38,10 +46,29 @@ interface ResearchReaderViewProps {
   onConsumeIntent?: (intentId: string) => void;
   saveRegistry: SaveParticipantRegistry;
   onNavigateToRecord?: (recordId: string) => void;
-  onShowNotice: (msg: string) => void;
+  onShowNotice: ShowNotice;
   isFocusSpace?: boolean;
   onToggleFocus?: () => void;
   onChromeChange?: (chrome: ReaderChromeState) => void;
+}
+
+interface ReadingSnapshot {
+  page: number;
+  zoom: number;
+  fit_width: boolean;
+  scroll_top: number;
+  layout: ReaderMode;
+}
+
+function readingSnapshotKey(attachmentId: string, snapshot: ReadingSnapshot): string {
+  return [
+    attachmentId,
+    snapshot.page,
+    snapshot.zoom,
+    snapshot.fit_width ? 1 : 0,
+    snapshot.scroll_top,
+    snapshot.layout,
+  ].join("|");
 }
 
 function outlineFromText(content: string): OutlineItem[] {
@@ -91,7 +118,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
   const docPickerRef = useRef<HTMLDivElement>(null);
   const docPickerTriggerRef = useRef<HTMLButtonElement>(null);
 
-  const [dataUrl, setDataUrl] = useState<string | null>(null);
+  const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
   const [textContent, setTextContent] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -112,11 +139,27 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
   const [annotationType, setAnnotationType] = useState<Highlight["highlight_type"] | null>(null);
 
   const hydratedAttachmentRef = useRef<string | null>(null);
-  const initialScrollTopRef = useRef(0);
+  const diskHydratedIdsRef = useRef<Set<string>>(new Set());
+  const sessionHydratedIdRef = useRef<string | null>(null);
+  const readingStateReadyIdRef = useRef<string | null>(null);
+  const [initialPdfScrollTop, setInitialPdfScrollTop] = useState<number>(0);
   const initialWritingScrollTopRef = useRef(0);
+  const scrollTopRef = useRef(0);
+  const activeAttachmentIdRef = useRef<string | null>(null);
+  const pendingJumpPagesRef = useRef<Map<string, number>>(new Map());
+  const lastScheduledReadingStateKeyRef = useRef<string>("");
+  const readingSnapshotRef = useRef<ReadingSnapshot>({
+    page: initialPage || 1,
+    zoom: 1,
+    fit_width: true,
+    scroll_top: 0,
+    layout: "research",
+  });
   const handledIntentIdsRef = useRef<Set<string>>(new Set());
 
   const layout = useAdaptiveReaderLayout(onChromeChange);
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
   const setReaderMode = layout.setMode;
   const note = useReaderNote(activeAttachment, { onSaveError: onShowNotice });
   // Excerpt markers are scanned over the whole note. Defer that work so a
@@ -126,6 +169,32 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
     () => parseNoteExcerpts(deferredNoteContent),
     [deferredNoteContent]
   );
+
+  activeAttachmentIdRef.current = activeAttachment?.id ?? null;
+  readingSnapshotRef.current = {
+    page: currentPage,
+    zoom,
+    fit_width: fitWidth,
+    scroll_top: scrollTopRef.current,
+    layout: layout.mode,
+  };
+
+  const scheduleCurrentReadingState = useCallback(() => {
+    const attachmentId = activeAttachmentIdRef.current;
+    if (!attachmentId || readingStateReadyIdRef.current !== attachmentId) return;
+    const snapshot = readingSnapshotRef.current;
+    const key = readingSnapshotKey(attachmentId, snapshot);
+    if (key === lastScheduledReadingStateKeyRef.current) return;
+    lastScheduledReadingStateKeyRef.current = key;
+    scheduleReadingStateSave({
+      attachment_id: attachmentId,
+      page: snapshot.page,
+      zoom: snapshot.zoom,
+      fit_width: snapshot.fit_width,
+      scroll_top: snapshot.scroll_top,
+      layout: snapshot.layout,
+    });
+  }, []);
 
   useEffect(() => {
     const unregister = saveRegistry.register({
@@ -164,41 +233,148 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
     void loadDocuments();
   }, [loadDocuments]);
 
-  // Restore a per-document session whenever the active document changes.
+  // Restore a per-document session from memory immediately, then hydrate the
+  // disk-persisted reading_state row once per document. Saving stays gated
+  // until hydration settles so defaults cannot overwrite saved progress.
   useEffect(() => {
     const attachmentId = activeAttachment?.id;
     if (!attachmentId || hydratedAttachmentRef.current === attachmentId) return;
     hydratedAttachmentRef.current = attachmentId;
 
-    const session = normalizeReaderSession(getReaderSession(attachmentId));
+    const cached = normalizeReaderSession(getReaderSession(attachmentId));
     const deepLinkPage =
       initialAttachmentId === attachmentId && initialPage && initialPage > 0 ? initialPage : null;
-    setCurrentPage(deepLinkPage || session.currentPage);
-    setZoom(session.zoom);
-    setFitWidth(session.fitWidth);
-    setDrawerTab(session.drawerTab);
-    setSelectedHighlightId(session.selectedHighlightId);
-    initialScrollTopRef.current = session.scrollTop;
-    initialWritingScrollTopRef.current = session.writingScrollTop;
+    const pendingJumpPage = pendingJumpPagesRef.current.get(attachmentId);
+    const targetPage = pendingJumpPage || deepLinkPage;
+
+    const applySessionValues = (session: ReturnType<typeof normalizeReaderSession>) => {
+      setCurrentPage(session.currentPage);
+      setZoom(session.zoom);
+      setFitWidth(session.fitWidth);
+      setDrawerTab(session.drawerTab);
+      setSelectedHighlightId(session.selectedHighlightId);
+      setInitialPdfScrollTop(session.scrollTop);
+      scrollTopRef.current = session.scrollTop;
+      initialWritingScrollTopRef.current = session.writingScrollTop;
+    };
+
+    const markHydrated = (
+      session: ReturnType<typeof normalizeReaderSession>,
+      mode: ReaderMode
+    ) => {
+      readingStateReadyIdRef.current = attachmentId;
+      sessionHydratedIdRef.current = attachmentId;
+      lastScheduledReadingStateKeyRef.current = readingSnapshotKey(attachmentId, {
+        page: session.currentPage,
+        zoom: session.zoom,
+        fit_width: session.fitWidth,
+        scroll_top: scrollTopRef.current,
+        layout: mode,
+      });
+    };
+
+    const cachedWithTarget = normalizeReaderSession({
+      ...cached,
+      currentPage: targetPage || cached.currentPage,
+    });
+    const cachedMode = layoutRef.current.applyDocumentMode(cachedWithTarget.layout);
+    applySessionValues(cachedWithTarget);
+
+    if (diskHydratedIdsRef.current.has(attachmentId)) {
+      pendingJumpPagesRef.current.delete(attachmentId);
+      markHydrated(cachedWithTarget, cachedMode);
+      return;
+    }
+
+    readingStateReadyIdRef.current = null;
+    sessionHydratedIdRef.current = null;
+    let cancelled = false;
+
+    void (async () => {
+      let finalSession = cachedWithTarget;
+      let finalMode = cachedMode;
+      try {
+        const saved = await readerApi.getReadingState(attachmentId);
+        if (cancelled) return;
+        const patch = readingStateToSessionPatch(saved);
+        if (patch) {
+          finalSession = normalizeReaderSession({
+            ...cached,
+            ...patch,
+            currentPage: targetPage || patch.currentPage || cached.currentPage,
+          });
+          finalMode = layoutRef.current.applyDocumentMode(patch.layout ?? null);
+          saveReaderSession(attachmentId, {
+            currentPage: finalSession.currentPage,
+            zoom: finalSession.zoom,
+            fitWidth: finalSession.fitWidth,
+            scrollTop: finalSession.scrollTop,
+            layout: finalSession.layout,
+          });
+          applySessionValues(finalSession);
+        } else if (targetPage) {
+          finalSession = cachedWithTarget;
+          setCurrentPage(finalSession.currentPage);
+        }
+        pendingJumpPagesRef.current.delete(attachmentId);
+      } catch (error) {
+        if (cancelled) return;
+        console.error("[ResearchReaderView] Failed to load persisted reading state:", error);
+        // Keep cached in-memory state available; mark hydrated only after the
+        // load attempt settles so opening keeps working offline or on errors.
+      } finally {
+        if (!cancelled) {
+          diskHydratedIdsRef.current.add(attachmentId);
+          markHydrated(finalSession, finalMode);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [activeAttachment?.id, initialAttachmentId, initialPage]);
 
   useEffect(() => {
-    if (!activeAttachment) return;
-    saveReaderSession(activeAttachment.id, {
+    const attachmentId = activeAttachment?.id;
+    if (!attachmentId || sessionHydratedIdRef.current !== attachmentId) return;
+    saveReaderSession(attachmentId, {
       currentPage,
       zoom,
       fitWidth,
       drawerTab,
       selectedHighlightId,
+      layout: layout.mode,
     });
-  }, [activeAttachment?.id, currentPage, zoom, fitWidth, drawerTab, selectedHighlightId]);
+  }, [
+    activeAttachment?.id,
+    currentPage,
+    zoom,
+    fitWidth,
+    drawerTab,
+    selectedHighlightId,
+    layout.mode,
+  ]);
+
+  useEffect(() => {
+    const attachmentId = activeAttachment?.id;
+    if (!attachmentId || readingStateReadyIdRef.current !== attachmentId) return;
+    scheduleCurrentReadingState();
+  }, [
+    activeAttachment?.id,
+    currentPage,
+    zoom,
+    fitWidth,
+    layout.mode,
+    scheduleCurrentReadingState,
+  ]);
 
   useEffect(() => {
     if (!activeAttachment) return;
     let isMounted = true;
     setIsLoading(true);
     setLoadError(null);
-    setDataUrl(null);
+    setPdfBytes(null);
     setTextContent(null);
     setPdfPageText(null);
     setSpeedRead(null);
@@ -218,8 +394,8 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
           const text = await attApi.readAttachmentDocumentText(attachment.id);
           if (isMounted) setTextContent(text);
         } else if (type === "pdf") {
-          const url = await attApi.readAttachmentDataUrl(attachment.id);
-          if (isMounted) setDataUrl(url);
+          const bytes = await attApi.readAttachmentBytes(attachment.id);
+          if (isMounted) setPdfBytes(bytes);
         } else {
           if (isMounted) setLoadError("This attachment type cannot be shown in the Research Reader.");
         }
@@ -270,15 +446,23 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
 
   const handleImport = async () => {
     try {
-      const result = await attApi.pickAndImportAttachment();
-      if (result) {
-        onShowNotice(`Imported "${result.attachment.file_name}"`);
-        await loadDocuments();
-        setActiveAttachment(result.attachment);
-        // Never clobber a session for an already-imported document.
-        ensureReaderSession(result.attachment.id);
-        setIsDocPickerOpen(false);
-      }
+      const results = await attApi.pickAndImportAttachments();
+      const summary = summarizeImportResults(results);
+      if (!summary?.first) return;
+      const first = summary.first.attachment;
+      await loadDocuments();
+      // Never clobber a session for an already-imported document.
+      ensureReaderSession(first.id);
+      setActiveAttachment(first);
+      setIsDocPickerOpen(false);
+      onShowNotice(summary.message, 7000, {
+        label: "Open",
+        onClick: () => {
+          ensureReaderSession(first.id);
+          setActiveAttachment(first);
+          setIsDocPickerOpen(false);
+        },
+      });
     } catch (err: any) {
       console.error("Import error:", err);
       onShowNotice(`Import failed: ${err?.message || err}`);
@@ -311,7 +495,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
     async (highlight: Highlight) => {
       if (!activeAttachment) return;
       try {
-        const result = await note.insertExcerpt(highlight, activeAttachment.file_name);
+        const result = await note.insertExcerpt(highlight, attachmentDisplayTitle(activeAttachment));
         if (result === "inserted") revealWriting();
         onShowNotice(result === "inserted" ? "Passage added to notes" : "Passage is already in notes");
       } catch (err: any) {
@@ -325,9 +509,13 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
   const activeAttachmentId = activeAttachment?.id;
   const handleDocumentScrollTop = useCallback(
     (top: number) => {
-      if (activeAttachmentId) saveReaderSession(activeAttachmentId, { scrollTop: top });
+      const safeTop = Number.isFinite(top) ? Math.max(0, top) : 0;
+      scrollTopRef.current = safeTop;
+      if (activeAttachmentId) saveReaderSession(activeAttachmentId, { scrollTop: safeTop });
+      readingSnapshotRef.current = { ...readingSnapshotRef.current, scroll_top: safeTop };
+      scheduleCurrentReadingState();
     },
-    [activeAttachmentId]
+    [activeAttachmentId, scheduleCurrentReadingState]
   );
   const handleWritingScrollTop = useCallback(
     (top: number) => {
@@ -348,9 +536,14 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
           onShowNotice("Could not delete document");
           return false;
         }
+        discardReadingState(attachmentId);
+        pendingJumpPagesRef.current.delete(attachmentId);
         if (activeAttachment?.id === attachmentId) {
           setActiveAttachment(null);
           hydratedAttachmentRef.current = null;
+          readingStateReadyIdRef.current = null;
+          sessionHydratedIdRef.current = null;
+          diskHydratedIdsRef.current.delete(attachmentId);
         }
         window.dispatchEvent(new CustomEvent("dace:attachment-deleted", { detail: attachmentId }));
         await loadDocuments();
@@ -409,6 +602,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
       const target = attachmentId || activeAttachment?.id;
       if (!target) return;
       if (attachmentId && attachmentId !== activeAttachment?.id) {
+        pendingJumpPagesRef.current.set(attachmentId, Math.max(1, page));
         saveReaderSession(attachmentId, { currentPage: page });
         setActiveAttachment(documents.find((doc) => doc.id === attachmentId) || activeAttachment);
       }
@@ -450,7 +644,9 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
       if (isTextViewer(viewerType) && textContent?.trim()) {
         setSpeedRead({
           text: textContent,
-          label: activeAttachment ? `Full text — ${activeAttachment.file_name}` : "Full text",
+          label: activeAttachment
+            ? `Full text — ${attachmentDisplayTitle(activeAttachment)}`
+            : "Full text",
         });
         return;
       }
@@ -469,7 +665,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
         setSpeedRead({
           text: pageText,
           label: activeAttachment
-            ? `Page ${currentPage} — ${activeAttachment.file_name}`
+            ? `Page ${currentPage} — ${attachmentDisplayTitle(activeAttachment)}`
             : `Page ${currentPage}`,
         });
         return;
@@ -505,6 +701,37 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [activeAttachment, handleSpeedRead, onShowNotice, speedRead]);
+
+  const handleUpdateAttachmentMetadata = useCallback(
+    async (
+      attachmentId: string,
+      title: string,
+      author: string | null
+    ): Promise<AttachmentSummary | null> => {
+      const updated = await attApi.updateAttachmentMetadata(attachmentId, title, author);
+      const base =
+        documents.find((document) => document.id === attachmentId) ??
+        (activeAttachment?.id === attachmentId ? activeAttachment : null);
+      const next = base
+        ? { ...base, title: updated.title, author: updated.author }
+        : null;
+      setDocuments((current) =>
+        current.map((document) =>
+          document.id === attachmentId
+            ? { ...document, title: updated.title, author: updated.author }
+            : document
+        )
+      );
+      setActiveAttachment((current) =>
+        current && current.id === attachmentId
+          ? { ...current, title: updated.title, author: updated.author }
+          : current
+      );
+      onShowNotice("Document title and author saved");
+      return next;
+    },
+    [activeAttachment, documents, onShowNotice]
+  );
 
   const showDocument = layout.mode !== "writing";
   // Narrow layouts still need a writing workspace: research shows the
@@ -586,7 +813,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
                 key={activeAttachment.id}
                 content={textContent || ""}
                 attachmentId={activeAttachment.id}
-                documentTitle={activeAttachment.file_name}
+                documentTitle={attachmentDisplayTitle(activeAttachment)}
                 highlights={highlights}
                 onHighlightCreated={handleHighlightCreated}
                 onHighlightSelected={handleViewerHighlightSelected}
@@ -598,12 +825,12 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
                 annotationType={annotationType}
                 onSpeedRead={handleSpeedRead}
               />
-            ) : viewerType === "pdf" && dataUrl ? (
+            ) : viewerType === "pdf" && pdfBytes ? (
               <PdfViewer
                 key={activeAttachment.id}
-                dataUrl={dataUrl}
+                pdfBytes={pdfBytes}
                 attachmentId={activeAttachment.id}
-                documentTitle={activeAttachment.file_name}
+                documentTitle={attachmentDisplayTitle(activeAttachment)}
                 highlights={highlights}
                 currentPage={currentPage}
                 totalPages={totalPages}
@@ -622,7 +849,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
                 onFitWidthChange={setFitWidth}
                 annotationType={annotationType}
                 selectedHighlightId={selectedHighlightId}
-                initialScrollTop={initialScrollTopRef.current}
+                initialScrollTop={initialPdfScrollTop}
                 onScrollTopChange={handleDocumentScrollTop}
                 onPageTextLoaded={handlePageTextLoaded}
                 onSpeedRead={handleSpeedRead}
@@ -656,12 +883,12 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
                   <button
                     type="button"
                     onClick={() => layout.setMode(layout.isNarrow ? "reading" : "research")}
-                    title={`Back to document — ${activeAttachment.file_name}`}
+                    title={`Back to document — ${attachmentDisplayTitle(activeAttachment)}`}
                     aria-label="Back to document"
                     data-tauri-drag-region="false"
                   >
                     <ArrowLeft size={13} strokeWidth={1.8} aria-hidden="true" />
-                    <span>{activeAttachment.file_name}</span>
+                    <span>{attachmentDisplayTitle(activeAttachment)}</span>
                   </button>
                 </div>
               )}
@@ -700,6 +927,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
                 onDeleteNote={handleDeleteNote}
                 onInsertMarkdown={note.insertMarkdown}
                 onDeleteDocument={handleDeleteDocument}
+                onUpdateAttachmentMetadata={handleUpdateAttachmentMetadata}
               />
             </div>
           )}
@@ -714,7 +942,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
         {connectHighlight && activeAttachment && (
           <ConnectExcerptModal
             highlight={connectHighlight}
-            documentTitle={activeAttachment.file_name}
+            documentTitle={attachmentDisplayTitle(activeAttachment)}
             onClose={() => setConnectHighlight(null)}
             onRecordCreated={(recordId) => onNavigateToRecord?.(recordId)}
             onShowNotice={onShowNotice}

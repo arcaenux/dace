@@ -1,3 +1,5 @@
+import { isReaderMode, type ReaderMode } from "./readerLayout.ts";
+
 /** "highlights" is the note page; "passages" lists highlights and annotations. */
 export type ReaderDrawerTab = "highlights" | "passages" | "outline" | "knowledge" | "info";
 
@@ -9,6 +11,8 @@ export interface ReaderSessionState {
   selectedHighlightId: string | null;
   scrollTop: number;
   writingScrollTop: number;
+  /** Per-document layout choice restored from disk; null uses the app default. */
+  layout: ReaderMode | null;
 }
 
 const DEFAULT_SESSION: ReaderSessionState = {
@@ -19,6 +23,7 @@ const DEFAULT_SESSION: ReaderSessionState = {
   selectedHighlightId: null,
   scrollTop: 0,
   writingScrollTop: 0,
+  layout: null,
 };
 
 const sessions = new Map<string, ReaderSessionState>();
@@ -81,5 +86,6 @@ export function normalizeReaderSession(
     writingScrollTop: Number.isFinite(value.writingScrollTop)
       ? Math.max(0, value.writingScrollTop as number)
       : 0,
+    layout: isReaderMode(value.layout) ? value.layout : null,
   };
 }
