@@ -10,6 +10,9 @@ and Dace uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **Four font roles.** Choose separate local fonts for the interface, reading,
+  headings and code. The font picker supports search, category filters,
+  recently used fonts, previews and reset-to-default controls.
 - **Optional Extras.** Terminal, Side browser and Speed Read can be switched
   on in Settings → Extras. They start off and load their interface only when
   enabled; older Terminal and Side browser preferences are carried forward.

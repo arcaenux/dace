@@ -29,8 +29,10 @@ test("2. Typography uses one label recipe, an 11px floor, and measured prose", (
   assert.ok(tokens.includes("--tracking-upper-label: 0.08em"));
   assert.ok(tokens.includes("--leading-prose: 1.625"));
   assert.ok(tokens.includes("--measure-reading: 65ch"));
-  assert.match(tokens, /--dace-app-font:[^;]*Aptos/);
-  assert.match(tokens, /--dace-text-font:[^;]*Aptos/);
+  assert.ok(tokens.includes("--dace-interface-font"));
+  assert.ok(tokens.includes("--dace-reading-font"));
+  assert.ok(tokens.includes("--dace-heading-font"));
+  assert.ok(tokens.includes("--dace-code-font"));
 
   const stylesDir = path.resolve("src/styles");
   for (const name of fs.readdirSync(stylesDir).filter((file) => file.endsWith(".css"))) {

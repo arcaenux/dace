@@ -299,7 +299,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--text-primary);
-  font-family: var(--font-interface);
+  font-family: var(--font-display);
   font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;

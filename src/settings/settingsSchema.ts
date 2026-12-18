@@ -8,7 +8,14 @@ import type {
   ReaderModeSetting,
   StartupBehavior,
 } from "./types";
-import { DEFAULT_APP_FONT, DEFAULT_TEXT_FONT, sanitizeFontFamily } from "./fonts.ts";
+import {
+  DEFAULT_APP_FONT,
+  DEFAULT_CODE_FONT,
+  DEFAULT_HEADING_FONT,
+  DEFAULT_TEXT_FONT,
+  SAME_AS_READING_FONT,
+  sanitizeFontFamily,
+} from "./fonts.ts";
 
 export const SETTINGS_FALLBACK_KEY = "dace.settings.fallback.v1";
 
@@ -39,6 +46,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     sidebarCollapsed: false,
     appFont: DEFAULT_APP_FONT,
     textFont: DEFAULT_TEXT_FONT,
+    headingFont: DEFAULT_HEADING_FONT,
+    codeFont: DEFAULT_CODE_FONT,
   },
   workspace: {
     readerDefaultMode: "research",
@@ -144,6 +153,10 @@ export function normalizeSettings(
           : defaults.appearance.sidebarCollapsed,
       appFont: sanitizeFontFamily(appearance.appFont, defaults.appearance.appFont),
       textFont: sanitizeFontFamily(appearance.textFont, defaults.appearance.textFont),
+      headingFont: appearance.headingFont === SAME_AS_READING_FONT
+        ? SAME_AS_READING_FONT
+        : sanitizeFontFamily(appearance.headingFont, defaults.appearance.headingFont),
+      codeFont: sanitizeFontFamily(appearance.codeFont, defaults.appearance.codeFont),
     },
     workspace: {
       readerDefaultMode: pick(

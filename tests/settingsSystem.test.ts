@@ -15,6 +15,8 @@ test("1. Default settings contain only meaningful, valid values", () => {
   assert.equal(settings.appearance.density, "comfortable");
   assert.equal(settings.appearance.appFont, "Inter");
   assert.equal(settings.appearance.textFont, "Inter");
+  assert.equal(settings.appearance.headingFont, "EB Garamond");
+  assert.equal(settings.appearance.codeFont, "System Monospace");
   assert.equal(settings.workspace.readerDefaultMode, "research");
   assert.equal(settings.editor.autosaveDelayMs, 1200);
   assert.equal(settings.documents.defaultBackupDirectory, null);
@@ -70,6 +72,12 @@ test("6. Device font preferences are retained and sanitised", () => {
   });
   assert.equal(chosen.appearance.appFont, "Segoe UI");
   assert.equal(chosen.appearance.textFont, "Georgia");
+
+  const oldFontSettings = normalizeSettings({ appearance: { appFont: "Aptos", textFont: "Cambria" } });
+  assert.equal(oldFontSettings.appearance.appFont, "Aptos");
+  assert.equal(oldFontSettings.appearance.textFont, "Cambria");
+  assert.equal(oldFontSettings.appearance.headingFont, "EB Garamond");
+  assert.equal(oldFontSettings.appearance.codeFont, "System Monospace");
 
   const unsafe = normalizeSettings({
     appearance: { appFont: 'Inter"; color: red', textFont: "   " },
