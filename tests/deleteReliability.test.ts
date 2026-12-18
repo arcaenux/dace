@@ -49,7 +49,7 @@ test("3. Relationship and attachment delete controls report every outcome", () =
 
   const attachments = readSource("../src/attachments/RecordAttachmentsPanel.tsx");
   assert.ok(
-    attachments.includes("Delete ${att.file_name} from storage"),
+    attachments.includes("aria-label={`Delete ${displayTitle} from storage`}"),
     "Attachment close button is not a delete confirmation"
   );
   assert.ok(attachments.includes("unlink-link"), "Attachment unlink action was removed");
