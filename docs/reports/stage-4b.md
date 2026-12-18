@@ -7,6 +7,7 @@
 - Updated workspace names, rail order and Alt+number mapping while preserving stored activity IDs.
 - Added Terminal, Side browser and Speed Read as opt-in extras with manifests and lazy-loaded implementations. Extras can be switched in Settings → Extras.
 - Added compatibility conversion for legacy Terminal, Side browser and saved Speed Read preferences.
+- Fixed Side browser webview cleanup when the extra is disabled while opening.
 
 ## 2. Files changed or added
 
@@ -48,5 +49,5 @@ No database migration was needed. The Rust and TypeScript settings models now in
 ## 7. Branch, commits and push
 
 - Branch: `feat/stage-4b-simpler-app`, based on Stage 4a merge `b160d15`.
-- Commits: `e5ee1fb feat(extras): simplify workspace and make tools optional`; `docs: record Stage 4b completion` (this report).
-- Push status: this report is included in the push of `feat/stage-4b-simpler-app` after all checks passed; no other branch is pushed.
+- Commits: `e5ee1fb feat(extras): simplify workspace and make tools optional`; `982debc docs: record Stage 4b completion`; `c256ab9 fix(extras): close Side browser when disabled`; `docs: update Stage 4b report for Side browser fix` (this report update).
+- Push status: the updated Stage 4b branch, including the Side browser fix, is pushed to origin; no other remote branch has been pushed.
