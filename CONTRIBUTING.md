@@ -52,12 +52,18 @@ npm test
 # Rust backend
 cargo test --manifest-path src-tauri/Cargo.toml
 
-# Type-check
+# Type-check and production build
 npx tsc --noEmit
+npm run build
+
+# Lint warnings
+cargo clippy --manifest-path src-tauri/Cargo.toml
 ```
 
-All three must pass with zero errors and zero failing tests. CI runs the same
-checks on Windows and Linux for every pull request.
+All required checks must pass with zero errors and zero failing tests. New
+frontend test suites must also be added to the `test` script in `package.json`,
+which lists the suites explicitly. CI runs the same checks on Windows and Linux
+for every pull request.
 
 ---
 
@@ -127,7 +133,7 @@ docs: add architecture overview to CONTRIBUTING
 
 ### Rust
 
-- Run `cargo fmt` before committing.
+- Format only the Rust files you changed with `rustfmt --edition 2024 <file>`; avoid formatting the whole crate and creating unrelated diffs.
 - Run `cargo clippy` and do not introduce new warnings. (The existing code still has some; fixing them is welcome as a separate change.)
 - Commands that do window or webview work (adding or moving a webview) must be `async`, so they never block the main thread.
 - Add tests for new `#[tauri::command]` logic, in the Rust suite or the Node suite.
@@ -146,7 +152,7 @@ docs: add architecture overview to CONTRIBUTING
 
 ### For every new frontend feature
 
-Add at least one test in `tests/` using the Node native test runner (no external framework). Tests import directly from source; use the existing suites as examples.
+Add at least one test in `tests/` using the Node native test runner (no external framework). Tests import directly from source; use the existing suites as examples. Add the new suite to the `test` script in `package.json` so `npm test` runs it.
 
 ```bash
 # Run a single suite during development
@@ -176,6 +182,8 @@ Before marking your PR ready for review, confirm:
 - [ ] `npm test` passes (all suites)
 - [ ] `cargo test --manifest-path src-tauri/Cargo.toml` passes
 - [ ] `npx tsc --noEmit` reports 0 errors
+- [ ] `npm run build` completes successfully
+- [ ] `cargo clippy --manifest-path src-tauri/Cargo.toml` adds no new warnings
 - [ ] Colours, spacing and z-indices use design tokens where possible
 - [ ] Any new Tauri command has a corresponding test
 - [ ] CHANGELOG.md updated under `[Unreleased]` if the change is user-visible
@@ -219,7 +227,7 @@ intact through editing.
 
 ### Save lifecycle
 
-The `SaveParticipantRegistry` in `src/core/saveRegistry.ts` coordinates flushing unsaved state before the application window closes. Each view that holds dirty state registers a participant; the shell calls `attemptClose()` which serialises all flushes before forwarding the close to Tauri.
+The `SaveParticipantRegistry` in `src/core/saveRegistry.ts` coordinates flushing unsaved state before the application window closes. Each view that holds dirty state registers a participant; the shell calls `attemptClose()` which serialises all flushes before forwarding the close to Tauri. The Reader's reading-state persister is one participant: it debounces page, zoom, fit width, scroll and layout changes per attachment and flushes any pending position when the window closes.
 
 ### Data flow
 

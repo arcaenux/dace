@@ -2,12 +2,12 @@
 
 ## Supported versions
 
-Dace is pre-release (`0.1.x`). Security fixes go into the latest release and
+Dace is pre-release (`0.2.x`). Security fixes go into the latest release and
 the `main` branch only.
 
 | Version | Supported |
 |---------|-----------|
-| Latest `0.1.x` release and `main` | ✅ |
+| Latest `0.2.x` release and `main` | ✅ |
 | Older releases and commits | ❌ |
 
 Installed copies receive fixes through the built-in updater
@@ -30,8 +30,9 @@ You should get an acknowledgement within 72 hours and a status update within
 
 ## How Dace handles your data
 
-- **Local storage.** Notes, highlights and relationships are kept in a SQLite
-  database in Dace's data folder (`%APPDATA%\com.dace.app` on Windows,
+- **Local storage.** Notes, highlights, relationships, document titles/authors
+  and reading positions are kept in a SQLite database in Dace's data folder
+  (`%APPDATA%\com.dace.app` on Windows,
   `~/.local/share/com.dace.app` on Linux). Imported documents are kept there
   too, or in the vault folder you choose.
 - **No account, no telemetry.** Dace does not send your notes, documents or
@@ -50,8 +51,9 @@ You should get an acknowledgement within 72 hours and a status update within
     cannot read your notes or files. The view shares the app's browser
     profile, so sign-ins persist.
 - **Documents.** PDFs are rendered by `pdfjs-dist`, and text and Markdown
-  files are shown as plain text. A Content-Security-Policy limits what the
-  app's own pages can load.
+  files are shown as plain text. Document bytes are read only through managed
+  attachment paths, with size limits (up to 500 MB for PDF/raw reading), and a
+  Content-Security-Policy limits what the app's own pages can load.
 - **Database.** SQLite parses the library database and, during restore, the
   database inside a backup. Restores are validated (SHA-256 fingerprints,
   size limits, path checks) before anything is replaced, and a recovery

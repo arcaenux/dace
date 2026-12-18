@@ -17,7 +17,7 @@ folder you can choose. There is no account, no subscription and no telemetry.
 |------|--------------|
 | **Home** | A clock and date, your most recent note to continue, recent records, and quick ways into each workspace |
 | **Knowledge Desk** | Write and organise notes: a docked library with search and tag filters, a clean writing page, and one side tool at a time (Outline, Connections, Documents, Graph, Info) |
-| **Research Reader** | Read PDFs, Word (`.docx`) and PowerPoint (`.pptx`) files, Markdown and text files; highlight passages by type; write a note beside the document; see passages, the document outline, linked records and file info |
+| **Research Reader** | Read PDFs (up to 500 MB), Word (`.docx`) and PowerPoint (`.pptx`) files, Markdown and text files; import several documents at once, including by dropping them on the window; highlight passages by type; write a note beside the document; see passages, the document outline, linked records and file info. The Reader remembers your page, zoom, fit width, scroll position and layout for each document |
 | **Knowledge Graph** | An interactive map of your records and the relationships between them |
 | **Side browser** | Keep ChatGPT, Gemini, Perplexity or any other site open beside your notes or paper, to copy text across (`Ctrl+Shift+A`) |
 | **Terminal** | A shell inside the app |
@@ -41,13 +41,22 @@ folder you can choose. There is no account, no subscription and no telemetry.
   in `<vault>/Documents`, and every note is also written as a readable Markdown
   file in `<vault>/Notes`, kept up to date as you edit, rename and delete.
   Without a vault, documents stay in Dace's own data folder.
+- **Your place and document details.** Each document keeps its reading
+  position and layout on disk, and has a title and author you can edit. Word
+  and PowerPoint files import their title and author on import; the original
+  filename is always kept alongside them. Existing documents get a readable
+  title from their filename when the library is upgraded.
 - **Backups.** **Settings → Backup & recovery** exports your whole library
   (database and documents) to a single `.dacebackup` file, checked with SHA-256
   fingerprints. Restoring validates the file first and keeps a recovery
-  snapshot of your current library. Backups are not encrypted, so store them
+  snapshot of your current library. Reading positions and document details
+  travel with the library. Backups are not encrypted, so store them
   somewhere you trust. Older `.ndarchive` backups can still be restored.
 - **Imported documents** are stored by content hash, so the same file is never
-  stored twice and damaged files can be detected.
+  stored twice and damaged files can be detected. You can import several files
+  at once from the picker or by dropping them onto the window. A summary notice
+  reports what was imported, skipped as a duplicate, or failed, and offers to
+  open the first imported document.
 
 Dace's own data folder is `%APPDATA%\com.dace.app` on Windows and
 `~/.local/share/com.dace.app` on Linux.
