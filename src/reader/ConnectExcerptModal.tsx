@@ -66,7 +66,7 @@ export const ConnectExcerptModal: FC<ConnectExcerptModalProps> = ({
 
   const handleCreateRecord = async () => {
     if (!recordTitle.trim()) {
-      onShowNotice("Please provide a title for the knowledge record");
+      onShowNotice("Please provide a title for the note");
       return;
     }
 
@@ -77,14 +77,14 @@ export const ConnectExcerptModal: FC<ConnectExcerptModalProps> = ({
         recordTitle.trim(),
         commentary.trim() || null
       );
-      onShowNotice(`Created knowledge record "${newRecord.title}" connected to excerpt`);
+      onShowNotice(`Created note "${newRecord.title}" connected to excerpt`);
       onClose();
       if (onRecordCreated) {
         onRecordCreated(newRecord.id);
       }
     } catch (err: any) {
       console.error("Failed to create record from excerpt:", err);
-      onShowNotice(`Failed to create record: ${err?.message || err}`);
+      onShowNotice(`Failed to create note: ${err?.message || err}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -92,7 +92,7 @@ export const ConnectExcerptModal: FC<ConnectExcerptModalProps> = ({
 
   const handleLinkRecord = async () => {
     if (!effectiveSelectedRecordId) {
-      onShowNotice("Please select a knowledge record to connect");
+      onShowNotice("Please select a note to connect");
       return;
     }
 
@@ -103,7 +103,7 @@ export const ConnectExcerptModal: FC<ConnectExcerptModalProps> = ({
         effectiveSelectedRecordId,
         commentary.trim() || null
       );
-      onShowNotice("Excerpt connected to selected knowledge record");
+      onShowNotice("Excerpt connected to selected note");
       onClose();
     } catch (err: any) {
       console.error("Failed to link highlight to record:", err);
@@ -170,7 +170,7 @@ export const ConnectExcerptModal: FC<ConnectExcerptModalProps> = ({
               }}
               onClick={() => setMode("create")}
             >
-              Create New Knowledge Record
+              Create New Note
             </button>
             <button
               className={`activity-back-btn ${mode === "link" ? "active" : ""}`}
@@ -181,7 +181,7 @@ export const ConnectExcerptModal: FC<ConnectExcerptModalProps> = ({
               }}
               onClick={() => setMode("link")}
             >
-              Link to Existing Record
+              Link to Existing Note
             </button>
           </div>
 
@@ -189,7 +189,7 @@ export const ConnectExcerptModal: FC<ConnectExcerptModalProps> = ({
             <div>
               <div style={{ marginBottom: "12px" }}>
                 <label className="detail-meta-label" style={{ display: "block", marginBottom: "4px" }}>
-                  Record Title
+                  Note title
                 </label>
                 <input
                   type="text"
@@ -218,7 +218,7 @@ export const ConnectExcerptModal: FC<ConnectExcerptModalProps> = ({
             <div>
               <div style={{ marginBottom: "12px" }}>
                 <label className="detail-meta-label" style={{ display: "block", marginBottom: "4px" }}>
-                  Search Knowledge Records
+                  Search notes
                 </label>
                 <input
                   type="text"
@@ -232,7 +232,7 @@ export const ConnectExcerptModal: FC<ConnectExcerptModalProps> = ({
 
               <div style={{ marginBottom: "12px" }}>
                 <label className="detail-meta-label" style={{ display: "block", marginBottom: "4px" }}>
-                  Select Target Record
+                  Select note
                 </label>
                 <select
                   className="card-note-edit"
@@ -241,7 +241,7 @@ export const ConnectExcerptModal: FC<ConnectExcerptModalProps> = ({
                   onChange={(e) => setSelectedRecordId(e.target.value)}
                 >
                   {filteredRecords.length === 0 ? (
-                    <option value="">No records found</option>
+                    <option value="">No notes found</option>
                   ) : (
                     filteredRecords.map((r) => (
                       <option key={r.id} value={r.id}>
@@ -278,7 +278,7 @@ export const ConnectExcerptModal: FC<ConnectExcerptModalProps> = ({
               onClick={handleCreateRecord}
               disabled={isSubmitting}
             >
-              {isSubmitting ? "Creating..." : "Create Record & Connect"}
+              {isSubmitting ? "Creating..." : "Create Note & Connect"}
             </button>
           ) : (
             <button

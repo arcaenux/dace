@@ -57,7 +57,7 @@ test("startup outcome notices distinguish verified success from failure", () => 
 
   assert.equal(
     restoreOutcomeNotice(success),
-    "Restore complete — 12 records and 3 attachments verified."
+    "Restore complete — 12 notes and 3 attachments verified."
   );
   assert.equal(restoreOutcomeNotice(failure), "Restore failed: CRITICAL: verification failed.");
 });

@@ -1,19 +1,15 @@
 import { FC } from "react";
 import {
-  ArrowUpRight,
   Info,
   Link2,
   ListTree,
-  Network,
-  Paperclip,
   X,
   type LucideIcon,
 } from "lucide-react";
-import { KnowledgeRecord } from "./types";
+import { KnowledgeRecord, MentionedInItem } from "./types";
 import { RecordRelationshipsPanel } from "./RecordRelationshipsPanel";
 import { RecordAttachmentsPanel } from "../attachments/RecordAttachmentsPanel";
 import { RecordExcerptsSection } from "../reader/RecordExcerptsSection";
-import { KnowledgeGraphView } from "../graph/KnowledgeGraphView";
 import { visibleNoteTags } from "../reader/noteSaveState.ts";
 import type { ShowNotice } from "../core/notices.ts";
 
@@ -47,19 +43,18 @@ export function extractDeskOutline(content: string): DeskOutlineItem[] {
   return items;
 }
 
-export type DeskPanelView = "connections" | "outline" | "documents" | "graph" | "info";
+export type DeskPanelView = "links" | "outline" | "info";
 
 export const DESK_PANEL_VIEWS: { id: DeskPanelView; label: string; icon: LucideIcon }[] = [
   { id: "outline", label: "Outline", icon: ListTree },
-  { id: "connections", label: "Connections", icon: Link2 },
-  { id: "documents", label: "Documents", icon: Paperclip },
-  { id: "graph", label: "Graph", icon: Network },
+  { id: "links", label: "Links", icon: Link2 },
   { id: "info", label: "Info", icon: Info },
 ];
 
 interface KnowledgeContextPanelProps {
   record: KnowledgeRecord;
   outline: DeskOutlineItem[];
+  mentionedIn: MentionedInItem[];
   isFocusSpace: boolean;
   view: DeskPanelView | null;
   wordCount?: number;
@@ -67,7 +62,6 @@ interface KnowledgeContextPanelProps {
   onShowNotice: ShowNotice;
   onOpenExcerptInReader?: (attachmentId: string, pageNumber: number) => void;
   onJumpToLine: (line: number) => void;
-  onOpenFullGraph?: () => void;
   onClose?: () => void;
 }
 
@@ -87,6 +81,7 @@ const formatMetadataDate = (value: string): string => {
 export const KnowledgeContextPanel: FC<KnowledgeContextPanelProps> = ({
   record,
   outline,
+  mentionedIn,
   isFocusSpace,
   view,
   wordCount,
@@ -94,7 +89,6 @@ export const KnowledgeContextPanel: FC<KnowledgeContextPanelProps> = ({
   onShowNotice,
   onOpenExcerptInReader,
   onJumpToLine,
-  onOpenFullGraph,
   onClose,
 }) => {
   if (isFocusSpace) return null;
@@ -104,7 +98,7 @@ export const KnowledgeContextPanel: FC<KnowledgeContextPanelProps> = ({
   return (
     <aside
       className={`kd-panel ${isOpen ? "is-open" : ""}`}
-      aria-label={meta ? meta.label : "Record context"}
+      aria-label={meta ? meta.label : "Note context"}
       aria-hidden={!isOpen}
     >
       {isOpen && (
@@ -124,19 +118,34 @@ export const KnowledgeContextPanel: FC<KnowledgeContextPanelProps> = ({
             )}
           </div>
 
-          <div className={`kd-panel-body ${view === "graph" ? "is-graph" : ""}`}>
-            {view === "connections" && (
-              <RecordRelationshipsPanel
-                key={record.id}
-                recordId={record.id}
-                recordTitle={record.title}
-                onNavigateToRecord={onNavigateToRecord}
-                onShowNotice={onShowNotice}
-              />
-            )}
-
-            {view === "documents" && (
+          <div className="kd-panel-body">
+            {view === "links" && (
               <>
+                <section className="kd-mentioned-in" aria-label="Mentioned in">
+                  <h3>Mentioned in</h3>
+                  {mentionedIn.length === 0 ? (
+                    <p className="kd-panel-empty">No notes mention this one yet.</p>
+                  ) : (
+                    <ul>
+                      {mentionedIn.map((item) => (
+                        <li key={`${item.link_kind}-${item.id}`}>
+                          <button type="button" onClick={() => onNavigateToRecord(item.id)}>
+                            <strong>{item.title}</strong>
+                            <span>{item.sentence}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+                <RecordRelationshipsPanel
+                  key={record.id}
+                  recordId={record.id}
+                  recordTitle={record.title}
+                  onNavigateToRecord={onNavigateToRecord}
+                  onShowNotice={onShowNotice}
+                />
+                <h3 className="kd-panel-section-title">This note's documents</h3>
                 <RecordAttachmentsPanel
                   recordId={record.id}
                   onShowNotice={onShowNotice}
@@ -169,7 +178,7 @@ export const KnowledgeContextPanel: FC<KnowledgeContextPanelProps> = ({
             )}
 
             {view === "outline" && (
-              <nav className="kd-outline" aria-label="Record outline">
+              <nav className="kd-outline" aria-label="Note outline">
                 {outline.length === 0 ? (
                   <p className="kd-panel-empty">
                     Headings appear here. Start a line with <code>#</code>, or select a line and choose a heading.
@@ -188,22 +197,6 @@ export const KnowledgeContextPanel: FC<KnowledgeContextPanelProps> = ({
               </nav>
             )}
 
-            {view === "graph" && (
-              <div className="desk-graph-view">
-                <KnowledgeGraphView
-                  embedded
-                  focusRecordId={record.id}
-                  onOpenRecordInDesk={onNavigateToRecord}
-                  onShowNotice={onShowNotice}
-                />
-                {onOpenFullGraph && (
-                  <button type="button" className="desk-graph-open" onClick={onOpenFullGraph}>
-                    Open full graph
-                    <ArrowUpRight size={12} strokeWidth={1.6} aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-            )}
           </div>
         </>
       )}

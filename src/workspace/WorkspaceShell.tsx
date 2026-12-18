@@ -1,4 +1,4 @@
-import { FC, useState, useMemo, useRef, useCallback, useEffect } from "react";
+import { FC, Suspense, lazy, useState, useMemo, useRef, useCallback, useEffect } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   consumeWorkspaceIntent,
@@ -70,23 +70,27 @@ import {
 } from "../backup/restoreMessages.ts";
 import { useSettings } from "../settings/SettingsContext";
 import { SettingsView } from "../settings/SettingsView";
-import { TerminalView } from "../terminal/TerminalView";
+import { loadSideBrowserExtra, loadTerminalExtra } from "../extras/registry.ts";
 import { checkForUpdate } from "../settings/updaterApi";
-import { AssistantPanel } from "../assistant/AssistantPanel";
-import type { DefaultActivity } from "../settings/types";
+import type { LastActiveActivity } from "../settings/types";
 
-const PERSISTABLE_ACTIVITIES: DefaultActivity[] = [
+const PERSISTABLE_ACTIVITIES: LastActiveActivity[] = [
   "workspace",
   "knowledge-desk",
   "reader",
   "knowledge-graph",
+  "terminal",
 ];
 
-function isPersistableActivity(activity: WorkspaceActivityId): activity is DefaultActivity {
-  return PERSISTABLE_ACTIVITIES.includes(activity as DefaultActivity);
+function isPersistableActivity(activity: WorkspaceActivityId): activity is LastActiveActivity {
+  return PERSISTABLE_ACTIVITIES.includes(activity as LastActiveActivity);
 }
 
 export const WorkspaceShell: FC = () => {
+  const TerminalExtra = useMemo(() => lazy(() => loadTerminalExtra().then((module) => ({ default: module.TerminalExtra }))), []);
+  const SideBrowserExtra = useMemo(() => lazy(() => loadSideBrowserExtra().then((module) => ({ default: module.SideBrowserExtra }))), []);
+  const [settingsInitialSection, setSettingsInitialSection] = useState<"general" | "extras">("general");
+  const [extrasRequestId, setExtrasRequestId] = useState(0);
   const [activeActivity, setActiveActivity] = useState<WorkspaceActivityId>(() => {
     if (typeof window !== "undefined") {
       return activityFromHash(window.location.hash) ?? "workspace";
@@ -256,15 +260,19 @@ export const WorkspaceShell: FC = () => {
   // deep-link targets and intents for abandoned workspaces are cleared only
   // when leaving their owning workspace.
   const selectActivity = useCallback((activity: WorkspaceActivityId) => {
+    if (activity === "terminal" && !settings.extras.terminal) {
+      setSettingsInitialSection("extras");
+      activity = "settings";
+    }
     setIsPanelOpen(false);
     setIsRailOverlayOpen(false);
     setFocusDocumentSearch(0);
     if (activity !== "reader") setReaderTarget(null);
-    if (activity !== "knowledge-desk") setSelectedDeskRecordId(null);
+    if (activity !== "knowledge-desk" && activity !== "knowledge-graph") setSelectedDeskRecordId(null);
     setIntentQueue((current) => pruneIntentsForActivity(current, activity));
     setActiveActivity(activity);
     syncHash(activity);
-  }, [syncHash]);
+  }, [syncHash, settings.extras.terminal]);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -274,6 +282,12 @@ export const WorkspaceShell: FC = () => {
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, [selectActivity]);
+
+  useEffect(() => {
+    if (settingsLoading) return;
+    if (!settings.extras.sideBrowser) setIsAssistantOpen(false);
+    if (!settings.extras.terminal && activeActivity === "terminal") selectActivity("settings");
+  }, [settingsLoading, settings.extras.sideBrowser, settings.extras.terminal, activeActivity, selectActivity]);
 
   const showNotice = useCallback<ShowNotice>((msg, durationMs = 3200, action) => {
     if (noticeTimerRef.current !== null) {
@@ -760,7 +774,7 @@ export const WorkspaceShell: FC = () => {
       onToggleNav: toggleRail,
       colorMode: settings.appearance.colorMode,
       onToggleColorMode: toggleColorMode,
-      onToggleAssistant: toggleAssistant,
+      onToggleAssistant: settings.extras.sideBrowser ? toggleAssistant : undefined,
       onToggleDocuments: toggleDocumentsPanel,
       isFocusSpace,
       enterFocusSpace,
@@ -769,7 +783,7 @@ export const WorkspaceShell: FC = () => {
       openOverlay: (ov) => openOverlay(ov),
       closeOverlay,
       setNotice: showNotice,
-    });
+    }).filter((command) => settings.extras.terminal || command.id !== "nav:terminal");
   }, [
     activeActivity,
     isFocusSpace,
@@ -781,6 +795,8 @@ export const WorkspaceShell: FC = () => {
     requestIntent,
     toggleRail,
     settings.appearance.colorMode,
+    settings.extras.sideBrowser,
+    settings.extras.terminal,
     toggleColorMode,
     toggleDocumentsPanel,
   ]);
@@ -799,7 +815,7 @@ export const WorkspaceShell: FC = () => {
     requestIntent,
     onToggleNav: toggleRail,
     onToggleColorMode: toggleColorMode,
-    onToggleAssistant: toggleAssistant,
+    onToggleAssistant: settings.extras.sideBrowser ? toggleAssistant : undefined,
     onToggleDocuments: toggleDocumentsPanel,
   });
 
@@ -834,12 +850,13 @@ export const WorkspaceShell: FC = () => {
         colorMode={settings.appearance.colorMode}
         onToggleColorMode={toggleColorMode}
         onOpenCommands={() => openOverlay("command-palette")}
-        onOpenShortcuts={() => openOverlay("shortcut-reference")}
         onSearch={() => requestIntent({ type: "search-records" })}
         commandsTriggerRef={commandsTriggerRef}
-        shortcutsTriggerRef={shortcutsTriggerRef}
-        isAssistantOpen={isAssistantOpen}
-        onToggleAssistant={toggleAssistant}
+        onOpenExtras={() => {
+          setSettingsInitialSection("extras");
+          setExtrasRequestId((current) => current + 1);
+          selectActivity("settings");
+        }}
         isDocumentsPanelOpen={isPanelShown}
         onToggleDocuments={toggleDocumentsPanel}
       />
@@ -907,7 +924,7 @@ export const WorkspaceShell: FC = () => {
               )}
 
               {activeActivity === "knowledge-desk" && (
-                <WorkspaceErrorBoundary workspace="Knowledge Desk">
+                <WorkspaceErrorBoundary workspace="Notes">
                 <KnowledgeDesk
                   onShowNotice={showNotice}
                   initialRecordId={selectedDeskRecordId}
@@ -915,7 +932,10 @@ export const WorkspaceShell: FC = () => {
                   onConsumeIntent={consumeIntent}
                   saveRegistry={saveRegistryRef.current}
                   onOpenInReader={openInReader}
-                  onOpenGraphView={() => selectActivity("knowledge-graph")}
+                  onOpenGraphView={(recordId) => {
+                    setSelectedDeskRecordId(recordId);
+                    selectActivity("knowledge-graph");
+                  }}
                   onRecordDeleted={(recordId) =>
                     setSelectedDeskRecordId((current) => (current === recordId ? null : current))
                   }
@@ -952,8 +972,9 @@ export const WorkspaceShell: FC = () => {
               )}
 
               {activeActivity === "knowledge-graph" && (
-                <WorkspaceErrorBoundary workspace="Knowledge Graph">
+                <WorkspaceErrorBoundary workspace="Connections">
                 <KnowledgeGraphView
+                  focusRecordId={selectedDeskRecordId}
                   onOpenRecordInDesk={(recordId) => {
                     setSelectedDeskRecordId(recordId);
                     selectActivity("knowledge-desk");
@@ -968,13 +989,18 @@ export const WorkspaceShell: FC = () => {
                 <SettingsView
                   onExportBackup={() => void handleExportBackup()}
                   onRestoreBackup={() => void handleRestoreBackup()}
+                  initialSection={settingsInitialSection}
+                  extrasRequestId={extrasRequestId}
+                  onOpenTerminal={() => selectActivity("terminal")}
                 />
                 </WorkspaceErrorBoundary>
               )}
 
-              {activeActivity === "terminal" && (
+              {activeActivity === "terminal" && settings.extras.terminal && (
                 <WorkspaceErrorBoundary workspace="Terminal">
-                  <TerminalView onNotice={showNotice} />
+                  <Suspense fallback={<div className="settings-readout">Loading Terminalâ€¦</div>}>
+                    <TerminalExtra onNotice={showNotice} />
+                  </Suspense>
                 </WorkspaceErrorBoundary>
               )}
 
@@ -1012,12 +1038,16 @@ export const WorkspaceShell: FC = () => {
             </div>
         </ContextualPanel>
       </main>
-        <AssistantPanel
-          open={isAssistantOpen}
-          suspended={activeOverlay !== null || closeError !== null}
-          onClose={() => setIsAssistantOpen(false)}
-          onShowNotice={showNotice}
-        />
+        {settings.extras.sideBrowser && isAssistantOpen && (
+          <Suspense fallback={null}>
+            <SideBrowserExtra
+              open={isAssistantOpen}
+              suspended={activeOverlay !== null || closeError !== null}
+              onClose={() => setIsAssistantOpen(false)}
+              onShowNotice={showNotice}
+            />
+          </Suspense>
+        )}
       </div>
 
       <CommandPalette

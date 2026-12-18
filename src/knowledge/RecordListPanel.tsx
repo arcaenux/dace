@@ -114,8 +114,8 @@ export const RecordListPanel: FC<RecordListPanelProps> = ({
                 type="button"
                 className="kd-icon kd-icon-sm"
                 onClick={onCreateNewRecord}
-                title="New record (Ctrl+N)"
-                aria-label="New record"
+                title="New note (Ctrl+N)"
+                aria-label="New note"
               >
                 <Plus size={14} strokeWidth={1.8} aria-hidden="true" />
               </button>
@@ -141,7 +141,7 @@ export const RecordListPanel: FC<RecordListPanelProps> = ({
               placeholder="Search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              aria-label="Search records"
+              aria-label="Search notes"
             />
             {searchQuery && (
               <button type="button" className="kd-search-clear" onClick={() => setSearchQuery("")} aria-label="Clear search">
@@ -192,12 +192,12 @@ export const RecordListPanel: FC<RecordListPanelProps> = ({
             </div>
           )}
 
-          <div className="kd-library-list" role="listbox" aria-label="Records">
+          <div className="kd-library-list" role="listbox" aria-label="Notes">
             {isLoading ? (
               <p className="kd-panel-empty">Loading…</p>
             ) : visibleRecords.length === 0 ? (
               <p className="kd-panel-empty">
-                {searchQuery || selectedTag || kindFilter !== "all" ? "No matches." : "No records yet. Press + to start one."}
+                {searchQuery || selectedTag || kindFilter !== "all" ? "No matches." : "No notes yet. Press + to start one."}
               </p>
             ) : (
               visibleRecords.map((r, idx) => {

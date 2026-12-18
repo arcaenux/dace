@@ -2,6 +2,7 @@ import type {
   AppSettings,
   ColorMode,
   DefaultActivity,
+  LastActiveActivity,
   Density,
   EditorFormat,
   ReaderModeSetting,
@@ -55,6 +56,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     defaultBackupDirectory: null,
     openImportedDocuments: true,
   },
+  extras: { terminal: false, sideBrowser: false, speedRead: false },
 };
 
 export function cloneDefaultSettings(): AppSettings {
@@ -87,13 +89,18 @@ function clampInt(value: unknown, min: number, max: number, fallback: number): n
  * Rebuilds a complete settings object from unknown input. Invalid or obsolete
  * values fall back individually so one bad preference cannot discard the rest.
  */
-export function normalizeSettings(input: unknown): AppSettings {
+export function normalizeSettings(
+  input: unknown,
+  legacySideBrowserOpen = false,
+  legacySpeedReadUsed = false
+): AppSettings {
   const root = asRecord(input);
   const general = asRecord(root.general);
   const appearance = asRecord(root.appearance);
   const workspace = asRecord(root.workspace);
   const editor = asRecord(root.editor);
   const documents = asRecord(root.documents);
+  const extras = asRecord(root.extras);
   const defaults = cloneDefaultSettings();
 
   const backupDirectory =
@@ -115,7 +122,7 @@ export function normalizeSettings(input: unknown): AppSettings {
       ),
       lastActiveActivity: pick(
         general.lastActiveActivity,
-        DEFAULT_ACTIVITIES,
+        [...DEFAULT_ACTIVITIES, "terminal"] as LastActiveActivity[],
         defaults.general.lastActiveActivity
       ),
       confirmDestructiveActions:
@@ -177,6 +184,17 @@ export function normalizeSettings(input: unknown): AppSettings {
         typeof documents.openImportedDocuments === "boolean"
           ? documents.openImportedDocuments
           : defaults.documents.openImportedDocuments,
+    },
+    extras: {
+      terminal: typeof extras.terminal === "boolean"
+        ? extras.terminal
+        : general.lastActiveActivity === "terminal",
+      sideBrowser: typeof extras.sideBrowser === "boolean"
+        ? extras.sideBrowser
+        : legacySideBrowserOpen,
+      speedRead: typeof extras.speedRead === "boolean"
+        ? extras.speedRead
+        : legacySpeedReadUsed,
     },
   };
 }

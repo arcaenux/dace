@@ -11,7 +11,7 @@ import {
   setAssistantBounds,
   showAssistant,
   type PanelBounds,
-} from "./assistantApi.ts";
+} from "../../assistant/assistantApi.ts";
 
 interface AssistantPanelProps {
   open: boolean;

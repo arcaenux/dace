@@ -29,7 +29,7 @@ export async function createRecord(payload: CreateRecordPayload): Promise<Knowle
   const now = new Date().toISOString();
   const newRecord: KnowledgeRecord = {
     id: `web-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    title: payload.title.trim() || "Untitled Record",
+    title: payload.title.trim() || "Untitled note",
     content: payload.content,
     created_at: now,
     updated_at: now,
@@ -132,12 +132,12 @@ export async function updateRecord(payload: UpdateRecordPayload): Promise<Knowle
 
   const idx = fallbackRecords.findIndex((r) => r.id === payload.id);
   if (idx === -1) {
-    throw new Error(`Record not found: ${payload.id}`);
+    throw new Error(`Note not found: ${payload.id}`);
   }
 
   const updated: KnowledgeRecord = {
     ...fallbackRecords[idx],
-    title: payload.title.trim() || "Untitled Record",
+    title: payload.title.trim() || "Untitled note",
     content: payload.content,
     updated_at: new Date().toISOString(),
     tags: payload.tags !== undefined ? payload.tags : fallbackRecords[idx].tags,
@@ -213,11 +213,11 @@ export async function createRelationship(
   const target = fallbackRecords.find((r) => r.id === payload.target_id);
 
   if (!source || !target) {
-    throw new Error("Source or target record not found in fallback store");
+    throw new Error("Source or target note not found in fallback store");
   }
 
   if (payload.source_id === payload.target_id) {
-    throw new Error("A record cannot be related to itself");
+    throw new Error("A note cannot be related to itself");
   }
 
   const existing = fallbackRelationships.find(
@@ -227,7 +227,7 @@ export async function createRelationship(
       r.relation_type === payload.relation_type
   );
   if (existing) {
-    throw new Error(`A '${payload.relation_type}' relationship already exists between these records`);
+  throw new Error(`A '${payload.relation_type}' relationship already exists between these notes`);
   }
 
   const now = new Date().toISOString();

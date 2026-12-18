@@ -1,4 +1,5 @@
 import { FC, useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { Network } from "lucide-react";
 import { KnowledgeRecord, KnowledgeRecordSummary, MentionedInItem, TagItem } from "./types";
 import * as api from "./knowledgeApi";
 import { pickAndImportAttachments } from "../attachments/attachmentsApi";
@@ -38,7 +39,7 @@ interface KnowledgeDeskProps {
   onConsumeIntent?: (intentId: string) => void;
   saveRegistry: SaveParticipantRegistry;
   onOpenInReader?: (attachmentId: string, pageNumber: number) => void;
-  onOpenGraphView?: () => void;
+  onOpenGraphView?: (recordId: string) => void;
   onRecordDeleted?: (recordId: string) => void;
 }
 
@@ -73,7 +74,7 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
   const [searchFocusToken, setSearchFocusToken] = useState<number>(0);
   const [panelView, setPanelView] = useState<DeskPanelView | null>(() => {
     if (typeof window !== "undefined" && window.location.hash.includes("context=open")) {
-      return "connections";
+      return "links";
     }
     return null;
   });
@@ -305,7 +306,7 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
           if (editorRef.current && (editorRef.current.isDirty() || editorRef.current.isSaving())) {
             const ok = await editorRef.current.flushSave();
             if (!ok) {
-              onShowNotice("Could not save changes to active record. Switch cancelled to prevent data loss.");
+              onShowNotice("Could not save changes to active note. Switch cancelled to prevent data loss.");
               pendingSwitchTargetRef.current = null;
               break;
             }
@@ -316,12 +317,12 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
           if (rec) {
             setActiveRecord(rec);
           } else {
-            onShowNotice("Record not found.");
+            onShowNotice("Note not found.");
           }
         }
       } catch (err) {
         console.error("[KnowledgeDesk] Error switching record:", err);
-        onShowNotice("Failed to switch records.");
+        onShowNotice("Failed to switch notes.");
       } finally {
         isSwitchingRef.current = false;
       }
@@ -389,7 +390,7 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
       if (editorRef.current && (editorRef.current.isDirty() || editorRef.current.isSaving())) {
         const ok = await editorRef.current.flushSave();
         if (!ok) {
-          onShowNotice("Could not save changes to active record. Creation cancelled to prevent data loss.");
+          onShowNotice("Could not save changes to active note. Creation cancelled to prevent data loss.");
           return;
         }
       }
@@ -414,10 +415,10 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
       }
       await loadRecords(selectedTag);
       await refreshTags();
-      onShowNotice("Created new knowledge record");
+      onShowNotice("Created new note");
     } catch (err) {
       console.error("[KnowledgeDesk] Failed to create record:", err);
-      onShowNotice("Error creating record in database");
+      onShowNotice("Error creating note in database");
     } finally {
       isSwitchingRef.current = false;
     }
@@ -451,24 +452,24 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
       if (editorRef.current?.getRecordId() === deletedId) {
         const flushed = await editorRef.current.flushSave();
         if (!flushed) {
-          onShowNotice("Could not save changes to the record. Delete cancelled.");
+          onShowNotice("Could not save changes to the note. Delete cancelled.");
           return;
         }
       }
 
       const success = await api.deleteRecord(deletedId);
       if (!success) {
-        onShowNotice("Record could not be deleted — it may already be gone. Refreshing library.");
+        onShowNotice("Note could not be deleted — it may already be gone. Refreshing library.");
         await clearDeletedSelection();
         return;
       }
 
       window.dispatchEvent(new CustomEvent("dace:record-deleted", { detail: deletedId }));
-      onShowNotice("Record deleted");
+      onShowNotice("Note deleted");
       await clearDeletedSelection();
     } catch (err) {
       console.error("[KnowledgeDesk] Failed to delete record:", err);
-      onShowNotice("Error deleting record from library");
+      onShowNotice("Error deleting note from library");
     } finally {
       setIsDeleting(false);
     }
@@ -625,29 +626,42 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
               onOpenWikiNote={handleNavigateToRecord}
               onCreateWikiNote={handleCreateWikiNote}
               mentionedIn={mentionedIn}
-              trailingControls={DESK_PANEL_VIEWS.map(({ id, label, icon: Icon }) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={`kd-icon ${panelView === id ? "is-active" : ""}`}
-                  onClick={() => setPanelView((current) => (current === id ? null : id))}
-                  aria-pressed={panelView === id}
-                  title={panelView === id ? `Hide ${label.toLowerCase()}` : label}
-                  aria-label={label}
-                >
-                  <Icon size={15} strokeWidth={1.6} aria-hidden="true" />
-                </button>
-              ))}
+              trailingControls={(
+                <>
+                  {DESK_PANEL_VIEWS.map(({ id, label, icon: Icon }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`kd-icon ${panelView === id ? "is-active" : ""}`}
+                      onClick={() => setPanelView((current) => (current === id ? null : id))}
+                      aria-pressed={panelView === id}
+                      title={panelView === id ? `Hide ${label.toLowerCase()}` : label}
+                      aria-label={label}
+                    >
+                      <Icon size={15} strokeWidth={1.6} aria-hidden="true" />
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className="kd-icon"
+                    onClick={() => onOpenGraphView?.(activeRecord.id)}
+                    title="Open Connections centered on this note"
+                    aria-label="Open Connections centered on this note"
+                  >
+                    <Network size={15} strokeWidth={1.6} aria-hidden="true" />
+                  </button>
+                </>
+              )}
             />
             <KnowledgeContextPanel
               record={activeRecord}
               outline={outline}
+              mentionedIn={mentionedIn}
               isFocusSpace={isFocusSpace}
               onNavigateToRecord={handleNavigateToRecord}
               onShowNotice={onShowNotice}
               onOpenExcerptInReader={onOpenInReader}
               onJumpToLine={(line) => editorRef.current?.jumpToLine(line)}
-              onOpenFullGraph={onOpenGraphView}
               view={panelView}
               wordCount={liveWordCount}
               onClose={() => setPanelView(null)}
@@ -656,10 +670,10 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
         ) : (
           <div className="kd-empty">
             <h2 className="kd-empty-title">Nothing open</h2>
-            <p className="kd-empty-sub">Pick a record from the library or start a new page.</p>
+          <p className="kd-empty-sub">Pick a note from the library or start a new page.</p>
             <div className="kd-empty-actions">
               <button type="button" className="kd-text-btn is-primary" onClick={handleCreateNewRecord}>
-                New record <kbd>Ctrl N</kbd>
+                New note <kbd>Ctrl N</kbd>
               </button>
               {records.length > 0 && !isListOpen && (
                 <button type="button" className="kd-text-btn" onClick={() => setIsListOpen(true)}>
@@ -677,10 +691,10 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
           className="overlay-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="Confirm Record Deletion"
+            aria-label="Confirm Note Deletion"
         >
           <div ref={deleteDialogRef} className="delete-confirm-dialog">
-            <h3 className="confirm-title">Delete this record?</h3>
+            <h3 className="confirm-title">Delete this note?</h3>
             <p className="confirm-message">
               “{records.find((r) => r.id === deleteConfirmId)?.title.trim() ||
                 (activeRecord?.id === deleteConfirmId ? activeRecord.title.trim() : "") ||

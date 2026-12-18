@@ -187,7 +187,7 @@ export const RecordEditor = forwardRef<RecordEditorHandle, RecordEditorProps>(fu
         if (currentRecordIdRef.current === targetId) {
           isDirtyRef.current = true;
           setSaveStatus("error");
-          setErrorMessage(err instanceof Error ? err.message : "Failed to persist record to SQLite");
+          setErrorMessage(err instanceof Error ? err.message : "Failed to save note to the local library");
         }
         return false;
       } finally {
@@ -409,8 +409,8 @@ export const RecordEditor = forwardRef<RecordEditorHandle, RecordEditorProps>(fu
               type="button"
               className="kd-icon"
               onClick={onNavigateBack}
-              title={`Back to '${previousRecordTitle || "previous record"}'`}
-              aria-label="Back to previous record"
+              title={`Back to '${previousRecordTitle || "previous note"}'`}
+              aria-label="Back to previous note"
             >
               <ArrowLeft size={15} strokeWidth={1.6} aria-hidden="true" />
             </button>
@@ -491,7 +491,7 @@ export const RecordEditor = forwardRef<RecordEditorHandle, RecordEditorProps>(fu
                 </button>
                 <span className="kd-menu-divider" aria-hidden="true" />
                 <button type="button" role="menuitem" className="destructive" onClick={runDelete}>
-                  Delete record
+                  Delete note
                 </button>
               </div>
             )}
@@ -521,7 +521,7 @@ export const RecordEditor = forwardRef<RecordEditorHandle, RecordEditorProps>(fu
                 bodyEditorRef.current?.focus();
               }
             }}
-            aria-label="Record title"
+            aria-label="Note title"
           />
 
           <div className={`kd-tags ${shownTags.length === 0 && !isAddingTag ? "is-empty" : ""}`}>
@@ -568,7 +568,7 @@ export const RecordEditor = forwardRef<RecordEditorHandle, RecordEditorProps>(fu
               onChange={handleContentChange}
               placeholder="Start writing… Select text to format it, or type # for a heading"
               spellCheck={settings.editor.spellcheck}
-              ariaLabel="Record content"
+              ariaLabel="Note content"
               wikiNotes={wikiNotes}
               onOpenWikiNote={onOpenWikiNote}
               onCreateWikiNote={onCreateWikiNote}

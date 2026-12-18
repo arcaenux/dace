@@ -81,13 +81,13 @@ export const ShortcutReference: FC<ShortcutReferenceProps> = ({
     {
       keyCombo: "Ctrl + S",
       description: "Save now",
-      context: "Save the open record or reader note immediately (notes also save automatically)",
+      context: "Save the open note immediately (notes also save automatically)",
       status: "active",
     },
     {
       keyCombo: "Ctrl + N",
-      description: "New record",
-      context: "Create and open a new record in the Knowledge Desk",
+      description: "New note",
+      context: "Create and open a note in Notes",
       status: "active",
     },
     {
@@ -104,8 +104,8 @@ export const ShortcutReference: FC<ShortcutReferenceProps> = ({
     },
     {
       keyCombo: "Ctrl + Shift + F",
-      description: "Search records",
-      context: "Open the library and search your records",
+      description: "Search notes",
+      context: "Open the notes list and search your notes",
       status: "active",
     },
     {
@@ -115,9 +115,9 @@ export const ShortcutReference: FC<ShortcutReferenceProps> = ({
       status: "active",
     },
     {
-      keyCombo: "Alt + 1 / 2 / 3 / 4 / 5 / 6",
+      keyCombo: "Alt + 1 / 2 / 3 / 4 / 5 / 6 / 7",
       description: "Switch workspace",
-      context: "Alt+1 Home, Alt+2 Knowledge Desk, Alt+3 Graph, Alt+4 Reader, Alt+5 Settings, Alt+6 Terminal",
+      context: "Alt+1 Home, Alt+2 Library, Alt+3 Reader, Alt+4 Notes, Alt+5 Connections, Alt+6 Settings",
       status: "active",
     },
     {

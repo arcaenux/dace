@@ -13,7 +13,6 @@ import {
   ChevronRight,
   Hash,
   Highlighter,
-  Info,
   Link2,
   ListTree,
   MessageSquarePlus,
@@ -23,6 +22,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { createPortal } from "react-dom";
 import { useDismissable } from "../core/useDismissable";
 import { RichTextEditor, type RichTextEditorHandle } from "../editor/RichTextEditor.tsx";
 import { Highlight, OutlineItem } from "./types.ts";
@@ -31,7 +31,6 @@ import type { ShowNotice } from "../core/notices.ts";
 import * as readerApi from "./readerApi.ts";
 import * as attachmentsApi from "../attachments/attachmentsApi.ts";
 import * as knowledgeApi from "../knowledge/knowledgeApi.ts";
-import { KnowledgeGraphView } from "../graph/KnowledgeGraphView.tsx";
 import { NoteExcerpt } from "./noteExcerpts.ts";
 import { ReaderNoteSaveStatus } from "./useReaderNote.ts";
 
@@ -79,6 +78,8 @@ interface ReaderDrawerProps {
     title: string,
     author: string | null
   ) => Promise<AttachmentSummary | null>;
+  isDocumentInfoOpen: boolean;
+  onCloseDocumentInfo: () => void;
 }
 
 interface NoteEditorProps {
@@ -98,6 +99,9 @@ interface NoteEditorProps {
   onDeleteNote: () => Promise<boolean>;
   onInsertMarkdown: (prefix: string, suffix?: string) => void;
   onJumpToPage: (page: number, attachmentId?: string) => void;
+  linkedRecords: Array<{ id: string; title: string }>;
+  isLoadingLinkedRecords: boolean;
+  onNavigateToRecord?: (recordId: string) => void;
 }
 
 interface HighlightsPanelProps {
@@ -114,11 +118,9 @@ interface HighlightsPanelProps {
 
 /** One tool at a time; "highlights" is the note page (kept for saved sessions). */
 const DRAWER_VIEWS: { id: ReaderDrawerTab; label: string; icon: LucideIcon }[] = [
-  { id: "highlights", label: "Note", icon: PenLine },
-  { id: "passages", label: "Passages", icon: Highlighter },
+  { id: "highlights", label: "Notes", icon: PenLine },
+  { id: "passages", label: "Highlights", icon: Highlighter },
   { id: "outline", label: "Outline", icon: ListTree },
-  { id: "knowledge", label: "Links", icon: Link2 },
-  { id: "info", label: "Info", icon: Info },
 ];
 
 const formatBytes = (bytes: number) => {
@@ -152,6 +154,9 @@ const NoteEditor = memo(function NoteEditor({
   onSaveNote,
   onDeleteNote,
   onJumpToPage,
+  linkedRecords,
+  isLoadingLinkedRecords,
+  onNavigateToRecord,
 }: NoteEditorProps) {
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -316,6 +321,31 @@ const NoteEditor = memo(function NoteEditor({
           </div>
         )}
 
+        <section className="rd-note-links" aria-label="Notes linked to this document">
+          <h3>Linked notes</h3>
+          {isLoadingLinkedRecords ? (
+            <p>Loading linked notesâ€¦</p>
+          ) : linkedRecords.length === 0 ? (
+            <p>No notes are linked to this document yet.</p>
+          ) : (
+            <ul className="rd-link-list">
+              {linkedRecords.map((record) => (
+                <li key={record.id}>
+                  <button
+                    type="button"
+                    disabled={!onNavigateToRecord}
+                    onClick={() => onNavigateToRecord?.(record.id)}
+                    title={record.title}
+                  >
+                    <span>{record.title}</span>
+                    <ChevronRight size={13} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
         <div className="rd-note-body">
           <RichTextEditor
             ref={bodyRef}
@@ -473,8 +503,8 @@ const HighlightsPanel = memo(function HighlightsPanel({
                   type="button"
                   className="rd-icon rd-icon-sm"
                   onClick={() => onOpenConnectModal(highlight)}
-                  title="Connect to a knowledge record"
-                  aria-label="Connect to a knowledge record"
+                  title="Connect to a note"
+                  aria-label="Connect to a note"
                 >
                   <Link2 size={13} strokeWidth={1.7} aria-hidden="true" />
                 </button>
@@ -584,6 +614,8 @@ export const ReaderDrawer: FC<ReaderDrawerProps> = ({
   onInsertMarkdown,
   onDeleteDocument,
   onUpdateAttachmentMetadata,
+  isDocumentInfoOpen,
+  onCloseDocumentInfo,
 }) => {
   const [linkedRecords, setLinkedRecords] = useState<Array<{ id: string; title: string }>>([]);
   const [isConfirmingDocumentDelete, setIsConfirmingDocumentDelete] = useState(false);
@@ -596,8 +628,14 @@ export const ReaderDrawer: FC<ReaderDrawerProps> = ({
   const [documentTagInput, setDocumentTagInput] = useState("");
   const [documentTagError, setDocumentTagError] = useState<string | null>(null);
   const contentScrollRef = useRef<HTMLDivElement>(null);
+  const infoDialogRef = useRef<HTMLElement>(null);
   const onScrollTopChangeRef = useRef(onScrollTopChange);
   onScrollTopChangeRef.current = onScrollTopChange;
+
+  useDismissable(isDocumentInfoOpen, onCloseDocumentInfo, infoDialogRef, {
+    group: "reader-popover",
+    autoFocus: true,
+  });
 
   useEffect(() => {
     setMetadataTitle(attachmentDisplayTitle(attachment));
@@ -677,7 +715,7 @@ export const ReaderDrawer: FC<ReaderDrawerProps> = ({
     let cancelled = false;
 
     async function loadLinkedRecords() {
-      if (!isOpen || activeTab !== "knowledge" || attachment.record_count === 0) {
+      if (!isOpen || activeTab !== "highlights" || attachment.record_count === 0) {
         if (!cancelled) {
           setLinkedRecords([]);
           setIsLoadingLinkedRecords(false);
@@ -696,9 +734,9 @@ export const ReaderDrawer: FC<ReaderDrawerProps> = ({
           ids.map(async (id) => {
             try {
               const record = await knowledgeApi.getRecord(id);
-              return { id, title: record?.title?.trim() || "Untitled Record" };
+              return { id, title: record?.title?.trim() || "Untitled note" };
             } catch {
-              return { id, title: "Linked Record" };
+              return { id, title: "Linked note" };
             }
           })
         );
@@ -783,6 +821,9 @@ export const ReaderDrawer: FC<ReaderDrawerProps> = ({
             onDeleteNote={onDeleteNote}
             onInsertMarkdown={onInsertMarkdown}
             onJumpToPage={onJumpToPage}
+            linkedRecords={linkedRecords}
+            isLoadingLinkedRecords={isLoadingLinkedRecords}
+            onNavigateToRecord={onNavigateToRecord}
           />
         )}
 
@@ -831,53 +872,20 @@ export const ReaderDrawer: FC<ReaderDrawerProps> = ({
           </nav>
         )}
 
-        {activeTab === "knowledge" && (
-          <div className="rd-links">
-            {attachment.record_count === 0 ? (
-              <p className="rd-empty">
-                No knowledge records currently reference this document.
-                <br />
-                Use <strong>Connect</strong> on a passage to link it to a record.
-              </p>
-            ) : isLoadingLinkedRecords ? (
-              <p className="rd-empty">Loading linked records…</p>
-            ) : linkedRecords.length === 0 ? (
-              <p className="rd-empty">No linked knowledge records could be resolved for this document.</p>
-            ) : (
-              <>
-                <ul className="rd-link-list">
-                  {linkedRecords.map((record) => (
-                    <li key={record.id}>
-                      <button
-                        type="button"
-                        disabled={!onNavigateToRecord}
-                        onClick={() => {
-                          if (onNavigateToRecord && record.id.trim()) {
-                            onNavigateToRecord(record.id);
-                          }
-                        }}
-                        title={record.title}
-                      >
-                        <span>{record.title}</span>
-                        <ChevronRight size={13} aria-hidden="true" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                <div className="reader-embedded-graph rd-graph">
-                  <KnowledgeGraphView
-                    embedded
-                    focusRecordId={linkedRecords[0]?.id ?? null}
-                    onOpenRecordInDesk={(recordId) => onNavigateToRecord?.(recordId)}
-                    onShowNotice={onShowNotice}
-                  />
-                </div>
-              </>
-            )}
-          </div>
-        )}
-
-        {activeTab === "info" && (
+        {isDocumentInfoOpen && createPortal(
+          <div
+            className="overlay-backdrop rd-info-backdrop"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) onCloseDocumentInfo();
+            }}
+          >
+          <section className="rd-info-portal" ref={infoDialogRef} role="dialog" aria-modal="true" aria-label="Document info">
+            <header className="rd-info-portal-head">
+              <h2>Document info</h2>
+              <button type="button" className="rd-icon" onClick={onCloseDocumentInfo} aria-label="Close document info">
+                <X size={15} aria-hidden="true" />
+              </button>
+            </header>
           <div className="rd-info">
             <section className="rd-document-tags" aria-label="Document tags">
               <span className="rd-tags-label">Tags</span>
@@ -994,6 +1002,9 @@ export const ReaderDrawer: FC<ReaderDrawerProps> = ({
               )}
             </div>
           </div>
+          </section>
+          </div>,
+          document.body
         )}
       </div>
     </aside>

@@ -1,5 +1,5 @@
 import { FC, RefObject } from "react";
-import { Command, FolderTree, Keyboard, MessagesSquare, Moon, Search, Sun } from "lucide-react";
+import { Command, FolderTree, Moon, Search, Sparkles, Sun } from "lucide-react";
 import logoDarkUrl from "../assets/brand/logo.png";
 import logoLightUrl from "../assets/brand/logo-light.png";
 import { WorkspaceActivityId } from "../core/types.ts";
@@ -13,12 +13,9 @@ interface WorkspaceTopBarProps {
   colorMode: ColorMode;
   onToggleColorMode: () => void;
   onOpenCommands: () => void;
-  onOpenShortcuts: () => void;
   onSearch: () => void;
   commandsTriggerRef?: RefObject<HTMLButtonElement | null>;
-  shortcutsTriggerRef?: RefObject<HTMLButtonElement | null>;
-  isAssistantOpen?: boolean;
-  onToggleAssistant?: () => void;
+  onOpenExtras?: () => void;
   isDocumentsPanelOpen: boolean;
   onToggleDocuments: () => void;
 }
@@ -32,12 +29,9 @@ export const WorkspaceTopBar: FC<WorkspaceTopBarProps> = ({
   colorMode,
   onToggleColorMode,
   onOpenCommands,
-  onOpenShortcuts,
   onSearch,
   commandsTriggerRef,
-  shortcutsTriggerRef,
-  isAssistantOpen = false,
-  onToggleAssistant,
+  onOpenExtras,
   isDocumentsPanelOpen,
   onToggleDocuments,
 }) => {
@@ -83,8 +77,8 @@ export const WorkspaceTopBar: FC<WorkspaceTopBarProps> = ({
           type="button"
           className="topbar-icon-btn topbar-icon-btn-quiet"
           onClick={onSearch}
-          aria-label="Search records"
-          title="Search records (Ctrl+Shift+F)"
+          aria-label="Search notes"
+          title="Search notes (Ctrl+Shift+F)"
           data-dismiss-ignore
           data-tauri-drag-region="false"
         >
@@ -105,31 +99,17 @@ export const WorkspaceTopBar: FC<WorkspaceTopBarProps> = ({
           <span>Commands</span>
           <kbd>Ctrl K</kbd>
         </button>
-        <button
-          ref={shortcutsTriggerRef}
-          type="button"
-          className="topbar-icon-btn topbar-icon-btn-quiet"
-          onClick={onOpenShortcuts}
-          aria-label="Keyboard shortcuts"
-          title="Keyboard shortcuts (Ctrl+Shift+P)"
-          data-dismiss-ignore
-          data-tauri-drag-region="false"
-        >
-          <Keyboard size={14} strokeWidth={1.6} aria-hidden="true" />
-        </button>
-
-        {onToggleAssistant && (
+        {onOpenExtras && (
           <button
             type="button"
-            className={`topbar-icon-btn topbar-icon-btn-quiet ${isAssistantOpen ? "is-active" : ""}`}
-            onClick={onToggleAssistant}
-            aria-label={isAssistantOpen ? "Close side browser" : "Open side browser (ChatGPT, Gemini…)"}
-            aria-pressed={Boolean(isAssistantOpen)}
-            title="Side browser: ChatGPT, Gemini… (Ctrl+Shift+A)"
+            className="topbar-icon-btn topbar-icon-btn-quiet"
+            onClick={onOpenExtras}
+            aria-label="Open Extras settings"
+            title="Extras"
             data-dismiss-ignore
             data-tauri-drag-region="false"
           >
-            <MessagesSquare size={14} strokeWidth={1.6} aria-hidden="true" />
+            <Sparkles size={14} strokeWidth={1.6} aria-hidden="true" />
           </button>
         )}
 

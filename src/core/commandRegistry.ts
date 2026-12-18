@@ -41,6 +41,7 @@ export function buildCommandList(ctx: CommandContext): CommandItem[] {
       name: "Open Library",
       description: "Every document with its groups, progress and reading status",
       category: "Navigation",
+      shortcut: "Alt+2",
       available: true,
       execute: () => {
         ctx.setActiveActivity("library");
@@ -72,10 +73,10 @@ export function buildCommandList(ctx: CommandContext): CommandItem[] {
     },
     {
       id: "nav:knowledge-desk",
-      name: "Open Knowledge Desk",
+      name: "Open Notes",
       description: "Write, organise and search your notes",
       category: "Navigation",
-      shortcut: "Alt+2",
+      shortcut: "Alt+4",
       available: true,
       execute: () => {
         ctx.setActiveActivity("knowledge-desk");
@@ -84,8 +85,8 @@ export function buildCommandList(ctx: CommandContext): CommandItem[] {
     },
     {
       id: "knowledge:new-record",
-      name: "New Record",
-      description: "Create a new note in the Knowledge Desk",
+      name: "New Note",
+      description: "Create a new note in Notes",
       category: "Workspace",
       shortcut: "Ctrl+N",
       available: true,
@@ -139,7 +140,7 @@ export function buildCommandList(ctx: CommandContext): CommandItem[] {
     },
     {
       id: "knowledge:search-records",
-      name: "Search Records",
+      name: "Search Notes",
       description: "Search your notes by title or content",
       category: "Workspace",
       shortcut: "Ctrl+Shift+F",
@@ -152,7 +153,7 @@ export function buildCommandList(ctx: CommandContext): CommandItem[] {
     {
       id: "knowledge:save-record",
       name: "Save Now",
-      description: "Save the open record or reader note immediately",
+      description: "Save the open note immediately",
       category: "Workspace",
       shortcut: "Ctrl+S",
       available: true,
@@ -160,7 +161,7 @@ export function buildCommandList(ctx: CommandContext): CommandItem[] {
         if (ctx.activeActivity === "knowledge-desk" || ctx.activeActivity === "reader") {
           ctx.requestIntent({ type: "save-active" });
         } else {
-          ctx.setNotice("Switch to Knowledge Desk or the Reader to save active documents.");
+          ctx.setNotice("Switch to Notes or the Reader to save active documents.");
         }
         ctx.closeOverlay();
       },
@@ -228,10 +229,10 @@ export function buildCommandList(ctx: CommandContext): CommandItem[] {
     },
     {
       id: "nav:knowledge-graph",
-      name: "Open Knowledge Graph",
-      description: "See how your records connect",
+      name: "Open Connections",
+      description: "See how your notes connect",
       category: "Navigation",
-      shortcut: "Alt+3",
+      shortcut: "Alt+5",
       available: true,
       execute: () => {
         ctx.setActiveActivity("knowledge-graph");
@@ -243,7 +244,7 @@ export function buildCommandList(ctx: CommandContext): CommandItem[] {
       name: "Open Reader",
       description: "Read documents, highlight passages and write notes beside them",
       category: "Navigation",
-      shortcut: "Alt+4",
+      shortcut: "Alt+3",
       available: true,
       execute: () => {
         ctx.setActiveActivity("reader");
@@ -291,7 +292,6 @@ export function buildCommandList(ctx: CommandContext): CommandItem[] {
       name: "Open Terminal",
       description: "Open a shell inside Dace",
       category: "Navigation",
-      shortcut: "Alt+6",
       available: true,
       execute: () => {
         ctx.setActiveActivity("terminal");
@@ -303,7 +303,7 @@ export function buildCommandList(ctx: CommandContext): CommandItem[] {
       name: "Open Settings",
       description: "Startup, appearance, editor, storage, backup and update preferences",
       category: "System",
-      shortcut: "Alt+5",
+      shortcut: "Alt+6",
       available: true,
       execute: () => {
         ctx.setActiveActivity("settings");

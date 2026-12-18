@@ -733,7 +733,7 @@ body.reader-is-resizing .dace-app * {
   padding: 0 10px;
   font-size: 12px;
 }
-.dace-app .reader-shell .rd-link {
+.dace-app :is(.reader-shell, .rd-info-portal) .rd-link {
   padding: 0;
   border: 0;
   background: transparent;
@@ -742,7 +742,7 @@ body.reader-is-resizing .dace-app * {
   font-size: 12px;
   cursor: pointer;
 }
-.dace-app .reader-shell .rd-link:hover {
+.dace-app :is(.reader-shell, .rd-info-portal) .rd-link:hover {
   color: var(--text-primary);
 }
 .dace-app .reader-shell .rd-link.is-danger {
@@ -909,6 +909,26 @@ body.reader-is-resizing .dace-app * {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.dace-app .reader-shell .rd-note-links {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--reader-border);
+}
+.dace-app .reader-shell .rd-note-links h3 {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-upper-label);
+  text-transform: uppercase;
+}
+.dace-app .reader-shell .rd-note-links p {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: 12px;
 }
 .dace-app .reader-shell .rd-note-body {
   display: block;
@@ -1201,7 +1221,42 @@ body.reader-is-resizing .dace-app * {
 }
 
 /* Info --------------------------------------------------------------------- */
-.dace-app .reader-shell .rd-info dl {
+.dace-app .rd-info-backdrop {
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.dace-app .rd-info-portal {
+  width: min(560px, 100%);
+  max-height: min(86vh, 760px);
+  overflow: auto;
+  border: 1px solid var(--reader-border);
+  border-radius: var(--radius-md);
+  background: var(--reader-bg);
+  box-shadow: var(--shadow-overlay);
+}
+.dace-app .rd-info-portal-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--reader-border);
+  background: var(--reader-bg);
+}
+.dace-app .rd-info-portal-head h2 {
+  margin: 0;
+  color: var(--text-primary);
+  font-family: var(--font-interface);
+  font-size: 14px;
+  font-weight: 600;
+}
+.dace-app .rd-info-portal .rd-info {
+  padding: 16px;
+}
+.dace-app :is(.reader-shell, .rd-info-portal) .rd-info dl {
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr);
   gap: 10px 12px;
@@ -1209,20 +1264,20 @@ body.reader-is-resizing .dace-app * {
   font-family: var(--font-interface);
   font-size: 12px;
 }
-.dace-app .reader-shell .rd-info dt {
+.dace-app :is(.reader-shell, .rd-info-portal) .rd-info dt {
   color: var(--text-muted);
 }
-.dace-app .reader-shell .rd-info dd {
+.dace-app :is(.reader-shell, .rd-info-portal) .rd-info dd {
   margin: 0;
   color: var(--text-secondary);
   overflow-wrap: anywhere;
 }
-.dace-app .reader-shell .rd-info code {
+.dace-app :is(.reader-shell, .rd-info-portal) .rd-info code {
   color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 11px;
 }
-.dace-app .reader-shell .rd-metadata-form {
+.dace-app :is(.reader-shell, .rd-info-portal) .rd-metadata-form {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1230,18 +1285,18 @@ body.reader-is-resizing .dace-app * {
   padding-bottom: 16px;
   border-bottom: 1px solid var(--reader-border);
 }
-.dace-app .reader-shell .rd-metadata-field {
+.dace-app :is(.reader-shell, .rd-info-portal) .rd-metadata-field {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
-.dace-app .reader-shell .rd-metadata-field label {
+.dace-app :is(.reader-shell, .rd-info-portal) .rd-metadata-field label {
   color: var(--text-muted);
   font-family: var(--font-interface);
   font-size: 11px;
   font-weight: 500;
 }
-.dace-app .reader-shell .rd-metadata-field input {
+.dace-app :is(.reader-shell, .rd-info-portal) .rd-metadata-field input {
   width: 100%;
   min-height: 30px;
   padding: 5px 8px;
@@ -1252,28 +1307,28 @@ body.reader-is-resizing .dace-app * {
   font-family: var(--font-interface);
   font-size: 12px;
 }
-.dace-app .reader-shell .rd-metadata-field input::placeholder {
+.dace-app :is(.reader-shell, .rd-info-portal) .rd-metadata-field input::placeholder {
   color: var(--text-dim);
 }
-.dace-app .reader-shell .rd-metadata-field input:disabled {
+.dace-app :is(.reader-shell, .rd-info-portal) .rd-metadata-field input:disabled {
   opacity: 0.6;
   cursor: default;
 }
-.dace-app .reader-shell .rd-metadata-error {
+.dace-app :is(.reader-shell, .rd-info-portal) .rd-metadata-error {
   margin: 0;
   color: var(--status-danger);
   font-family: var(--font-interface);
   font-size: 12px;
   line-height: 1.4;
 }
-.dace-app .reader-shell .rd-metadata-form .rd-text-btn {
+.dace-app :is(.reader-shell, .rd-info-portal) .rd-metadata-form .rd-text-btn {
   align-self: flex-start;
 }
-.dace-app .reader-shell .rd-metadata-form .rd-text-btn:disabled {
+.dace-app :is(.reader-shell, .rd-info-portal) .rd-metadata-form .rd-text-btn:disabled {
   opacity: 0.55;
   cursor: default;
 }
-.dace-app .reader-shell .rd-danger-zone {
+.dace-app :is(.reader-shell, .rd-info-portal) .rd-danger-zone {
   margin-top: 22px;
   padding-top: 14px;
   border-top: 1px solid var(--reader-border);

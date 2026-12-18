@@ -142,7 +142,7 @@ export const WorkspaceIntro: FC<WorkspaceIntroProps> = ({
           <div className="home-quick">
             <button type="button" className="home-pill is-primary" onClick={startWriting}>
               <Plus size={14} strokeWidth={2} aria-hidden="true" />
-              New record
+              New note
             </button>
             <button type="button" className="home-pill" onClick={onEnterFocus} title="Distraction-free Focus Space (F11)">
               <Focus size={14} strokeWidth={1.7} aria-hidden="true" />
@@ -199,7 +199,7 @@ export const WorkspaceIntro: FC<WorkspaceIntroProps> = ({
             hasLoaded && (
               <button type="button" className="home-continue is-empty" onClick={startWriting}>
                 <span className="home-eyebrow">A blank page</span>
-                <span className="home-continue-title">Start your first record</span>
+                <span className="home-continue-title">Start your first note</span>
                 <span className="home-continue-preview">
                   Capture a thought, then connect it to sources in the reader.
                 </span>
@@ -216,7 +216,7 @@ export const WorkspaceIntro: FC<WorkspaceIntroProps> = ({
               <div className="home-block-head">
                 <span className="home-eyebrow">Recent</span>
                 <button type="button" className="home-link" onClick={onOpenKnowledgeDesk}>
-                  All records
+                  All notes
                 </button>
               </div>
               <ul className="home-recent">

@@ -47,7 +47,7 @@ export const RecordExcerptsSection: FC<RecordExcerptsSectionProps> = ({
     try {
       await readerApi.unlinkHighlightFromRecord(highlightId, recordId);
       setExcerpts((prev) => prev.filter((e) => e.highlight_id !== highlightId));
-      onShowNotice("Excerpt unlinked from this record");
+      onShowNotice("Excerpt unlinked from this note");
     } catch (err: any) {
       console.error("Failed to unlink excerpt:", err);
       onShowNotice(`Failed to unlink: ${err?.message || err}`);
@@ -102,7 +102,7 @@ export const RecordExcerptsSection: FC<RecordExcerptsSectionProps> = ({
               <button
                 className="card-action-link danger"
                 onClick={() => handleUnlink(item.highlight_id)}
-                title="Unlink excerpt from record (preserves original document highlight)"
+                title="Unlink excerpt from note (preserves original document highlight)"
               >
                 Unlink
               </button>

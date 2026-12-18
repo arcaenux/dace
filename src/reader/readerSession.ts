@@ -75,9 +75,7 @@ export function normalizeReaderSession(
       : 1,
     fitWidth: typeof value.fitWidth === "boolean" ? value.fitWidth : true,
     drawerTab:
-      value.drawerTab === "outline" ||
-      value.drawerTab === "knowledge" ||
-      value.drawerTab === "info"
+      value.drawerTab === "outline" || value.drawerTab === "passages"
         ? value.drawerTab
         : "highlights",
     selectedHighlightId:

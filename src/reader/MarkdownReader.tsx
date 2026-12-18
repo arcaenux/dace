@@ -27,6 +27,7 @@ interface MarkdownReaderProps {
   zoom: number;
   annotationType?: HighlightType | null;
   onSpeedRead?: (text: string) => void;
+  speedReadEnabled?: boolean;
   /** "markdown" draws headings, lists and tables; "plain" shows the text as written. */
   format?: "markdown" | "plain";
 }
@@ -51,6 +52,7 @@ const MarkdownReaderComponent: FC<MarkdownReaderProps> = ({
   zoom,
   annotationType = null,
   onSpeedRead,
+  speedReadEnabled = true,
   format = "markdown",
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -257,6 +259,7 @@ const MarkdownReaderComponent: FC<MarkdownReaderProps> = ({
             onExcerpt={handleCreateExcerpt}
             onConnectExcerpt={handleConnect}
             onSpeedRead={() => callbacksRef.current.onSpeedRead?.(selectionRange.text)}
+            speedReadEnabled={speedReadEnabled}
             onClose={clearSelection}
             preferredType={annotationType}
           />

@@ -1,5 +1,5 @@
 import { ArrowLeft } from "lucide-react";
-import { FC, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { FC, Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
   attachmentDisplayTitle,
   AttachmentSummary,
@@ -21,7 +21,8 @@ import { ReaderDrawer } from "./ReaderDrawer.tsx";
 import { ReaderToolbar } from "./ReaderToolbar.tsx";
 import { ReaderDivider } from "./ReaderDivider.tsx";
 import { ConnectExcerptModal } from "./ConnectExcerptModal.tsx";
-import { SpeedReadModal } from "./SpeedReadModal.tsx";
+import { useSettings } from "../settings/SettingsContext.tsx";
+import { loadSpeedReadExtra } from "../extras/registry.ts";
 import { useAdaptiveReaderLayout } from "./useAdaptiveReaderLayout.ts";
 import { useReaderNote } from "./useReaderNote.ts";
 import { parseNoteExcerpts } from "./noteExcerpts.ts";
@@ -33,6 +34,7 @@ import {
   ReaderDrawerTab,
   saveReaderSession,
 } from "./readerSession.ts";
+
 import {
   discardReadingState,
   readingStateToSessionPatch,
@@ -41,6 +43,8 @@ import {
 import { visibleNoteTags } from "./noteSaveState.ts";
 import type { ResearchReaderIntent } from "../core/appIntents.ts";
 import type { SaveParticipantRegistry } from "../core/saveRegistry.ts";
+
+const SpeedReadExtra = lazy(() => loadSpeedReadExtra().then((module) => ({ default: module.SpeedReadExtra })));
 
 interface ResearchReaderViewProps {
   documents: AttachmentSummary[];
@@ -132,6 +136,8 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
   onToggleFocus,
   onChromeChange,
 }) => {
+  const { settings } = useSettings();
+  const speedReadEnabled = settings.extras.speedRead;
   const [activeAttachment, setActiveAttachment] = useState<AttachmentSummary | null>(null);
 
   const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
@@ -147,6 +153,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
   const [annotationRequestId, setAnnotationRequestId] = useState<string | null>(null);
   const [pdfPageText, setPdfPageText] = useState<{ page: number; text: string } | null>(null);
   const [speedRead, setSpeedRead] = useState<{ text: string; label: string } | null>(null);
+  const [isDocumentInfoOpen, setIsDocumentInfoOpen] = useState(false);
 
   const [drawerTab, setDrawerTab] = useState<ReaderDrawerTab>("highlights");
   const [connectHighlight, setConnectHighlight] = useState<Highlight | null>(null);
@@ -679,6 +686,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
 
   const handleSpeedRead = useCallback(
     (text?: string) => {
+      if (!speedReadEnabled) return;
       const selected = text?.trim();
       if (selected) {
         setSpeedRead({ text: selected, label: "Selected passage" });
@@ -719,13 +727,14 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
         "Select some text, add a highlight, or open a text-based document to use Speed Read."
       );
     },
-    [activeAttachment, currentPage, highlights, onShowNotice, pdfPageText, textContent, viewerType]
+    [activeAttachment, currentPage, highlights, onShowNotice, pdfPageText, speedReadEnabled, textContent, viewerType]
   );
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
+        !speedReadEnabled ||
         speedRead ||
         !(event.ctrlKey || event.metaKey) ||
         !event.shiftKey ||
@@ -736,6 +745,10 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
       }
       // Always claim the key here, or the browser engine hard-reloads the app.
       event.preventDefault();
+      if (!speedReadEnabled) {
+        onShowNotice("Enable Speed Read in Settings → Extras to use this shortcut.");
+        return;
+      }
       if (!activeAttachment) {
         onShowNotice("Open a document first to use Speed Read.");
         return;
@@ -744,7 +757,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeAttachment, handleSpeedRead, onShowNotice, speedRead]);
+  }, [activeAttachment, handleSpeedRead, onShowNotice, speedRead, speedReadEnabled]);
 
   const handleUpdateAttachmentMetadata = useCallback(
     async (
@@ -819,7 +832,9 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
             onRestoreNavigation={layout.restoreNavigation}
             onResetLayout={handleResetLayout}
             onSaveNote={() => void handleSaveNote()}
+            onOpenDocumentInfo={() => setIsDocumentInfoOpen(true)}
             onSpeedRead={() => handleSpeedRead()}
+            showSpeedRead={speedReadEnabled}
             isNarrow={layout.isNarrow}
           />
         </div>
@@ -862,6 +877,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
                 zoom={zoom}
                 annotationType={annotationType}
                 onSpeedRead={handleSpeedRead}
+                speedReadEnabled={speedReadEnabled}
               />
             ) : viewerType === "pdf" && pdfBytes ? (
               <PdfViewer
@@ -891,6 +907,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
                 onScrollTopChange={handleDocumentScrollTop}
                 onPageTextLoaded={handlePageTextLoaded}
                 onSpeedRead={handleSpeedRead}
+                speedReadEnabled={speedReadEnabled}
               />
             ) : (
               <div className="reader-surface-state">
@@ -967,6 +984,8 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
                 onInsertMarkdown={note.insertMarkdown}
                 onDeleteDocument={handleDeleteDocument}
                 onUpdateAttachmentMetadata={handleUpdateAttachmentMetadata}
+                isDocumentInfoOpen={isDocumentInfoOpen}
+                onCloseDocumentInfo={() => setIsDocumentInfoOpen(false)}
               />
             </div>
           )}
@@ -988,12 +1007,10 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
           />
         )}
 
-        {speedRead && (
-          <SpeedReadModal
-            text={speedRead.text}
-            sourceLabel={speedRead.label}
-            onClose={() => setSpeedRead(null)}
-          />
+        {speedReadEnabled && speedRead && (
+          <Suspense fallback={null}>
+            <SpeedReadExtra text={speedRead.text} sourceLabel={speedRead.label} onClose={() => setSpeedRead(null)} />
+          </Suspense>
         )}
       </div>
     </div>

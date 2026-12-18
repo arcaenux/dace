@@ -1,5 +1,6 @@
 export type StartupBehavior = "remember-last" | "default-activity";
 export type DefaultActivity = "workspace" | "knowledge-desk" | "reader" | "knowledge-graph";
+export type LastActiveActivity = DefaultActivity | "terminal";
 export type Density = "comfortable" | "compact";
 export type ColorMode = "light" | "dark";
 export type ReaderModeSetting = "reading" | "research" | "writing";
@@ -8,7 +9,7 @@ export type EditorFormat = "markdown" | "plain-text";
 export interface GeneralSettings {
   startupBehavior: StartupBehavior;
   defaultActivity: DefaultActivity;
-  lastActiveActivity: DefaultActivity;
+  lastActiveActivity: LastActiveActivity;
   confirmDestructiveActions: boolean;
 }
 
@@ -43,12 +44,19 @@ export interface DocumentsSettings {
   openImportedDocuments: boolean;
 }
 
+export interface ExtrasSettings {
+  terminal: boolean;
+  sideBrowser: boolean;
+  speedRead: boolean;
+}
+
 export interface AppSettings {
   general: GeneralSettings;
   appearance: AppearanceSettings;
   workspace: WorkspaceSettings;
   editor: EditorSettings;
   documents: DocumentsSettings;
+  extras: ExtrasSettings;
 }
 
 export interface StorageInfo {
@@ -73,4 +81,4 @@ export interface AppInfo {
   buildMode: string;
 }
 
-export type SettingsSectionId = "general" | "appearance" | "workspace" | "editor" | "storage" | "backup" | "about";
+export type SettingsSectionId = "general" | "appearance" | "workspace" | "editor" | "extras" | "storage" | "backup" | "about";

@@ -75,7 +75,7 @@ export const RecordRelationshipsPanel: FC<RecordRelationshipsPanelProps> = ({
       }
     } catch (err) {
       console.error("[RecordRelationshipsPanel] Failed to load candidate records:", err);
-      setFormError("Failed to load records for relationship");
+      setFormError("Failed to load notes for relationship");
     }
   };
 
@@ -92,7 +92,7 @@ export const RecordRelationshipsPanel: FC<RecordRelationshipsPanelProps> = ({
     }
 
     if (selectedTargetId === recordId) {
-      setFormError("A record cannot be connected to itself.");
+      setFormError("A note cannot be connected to itself.");
       return;
     }
 
@@ -180,7 +180,7 @@ export const RecordRelationshipsPanel: FC<RecordRelationshipsPanelProps> = ({
             type="button"
             className={`desk-btn ${isAddModalOpen ? "active" : ""}`}
             onClick={handleOpenAddForm}
-            title={isAddModalOpen ? "Cancel connecting concept" : "Connect this concept to another record"}
+            title={isAddModalOpen ? "Cancel connecting concept" : "Connect this note to another note"}
           >
             {isAddModalOpen ? "✕ Cancel" : "+ Connect Concept"}
           </button>
@@ -225,7 +225,7 @@ export const RecordRelationshipsPanel: FC<RecordRelationshipsPanelProps> = ({
                         }`}
                         onClick={() => setSelectedTargetId(r.id)}
                       >
-                        <div className="candidate-title">{r.title || "Untitled Record"}</div>
+                        <div className="candidate-title">{r.title || "Untitled note"}</div>
                         {r.preview && <div className="candidate-preview">{r.preview}</div>}
                       </div>
                     ))
@@ -313,7 +313,7 @@ export const RecordRelationshipsPanel: FC<RecordRelationshipsPanelProps> = ({
                               onClick={() => onNavigateToRecord(rel.target_id)}
                               title={`Navigate to '${rel.target_title}'`}
                             >
-                              {rel.target_title || "Untitled Record"}
+                              {rel.target_title || "Untitled note"}
                             </button>
                           </div>
                           {rel.description && (
@@ -359,7 +359,7 @@ export const RecordRelationshipsPanel: FC<RecordRelationshipsPanelProps> = ({
                               onClick={() => onNavigateToRecord(rel.source_id)}
                               title={`Navigate to '${rel.source_title}'`}
                             >
-                              {rel.source_title || "Untitled Record"}
+                              {rel.source_title || "Untitled note"}
                             </button>
                           </div>
                           {rel.description && (

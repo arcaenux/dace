@@ -47,7 +47,7 @@ test("1. Command registry has unique IDs and a single available Reader command",
   const reader = readerCommands[0];
   assert.strictEqual(reader.available, true, "Reader command must remain available");
   assert.strictEqual(reader.name, "Open Reader");
-  assert.strictEqual(reader.shortcut, "Alt+4");
+  assert.strictEqual(reader.shortcut, "Alt+3");
   assert.match(reader.description || "", /read|highlight|annotation/i);
 });
 
@@ -55,23 +55,23 @@ test("2. Command descriptions are current and planned commands remain unavailabl
   const commands = buildCommandList(makeCommandContext());
 
   const graph = commands.find((c) => c.id === "nav:knowledge-graph");
-  assert.ok(graph, "Knowledge Graph command must exist");
-  assert.ok(graph?.available, "Knowledge Graph command should remain available");
+  assert.ok(graph, "Connections command must exist");
+  assert.ok(graph?.available, "Connections command should remain available");
   assert.ok(
     !(graph?.description || "").toLowerCase().includes("astronomical"),
-    "Knowledge Graph description must not contain outdated 'astronomical' wording"
+    "Connections description must not contain outdated 'astronomical' wording"
   );
 
   const terminal = commands.find((c) => c.id === "nav:terminal");
   assert.ok(terminal, "Terminal command should remain listed");
   assert.strictEqual(terminal?.available, true, "Terminal must be presented as implemented");
-  assert.equal(terminal?.shortcut, "Alt+6");
+  assert.equal(terminal?.shortcut, undefined);
   assert.match(terminal?.description || "", /shell|pty/i);
 
   const settings = commands.find((c) => c.id === "system:settings");
   assert.ok(settings, "Settings command should remain listed");
   assert.strictEqual(settings?.available, true, "Settings must be presented as implemented");
-  assert.equal(settings?.shortcut, "Alt+5");
+  assert.equal(settings?.shortcut, "Alt+6");
   assert.match(settings?.description || "", /preferences/i);
 });
 
@@ -96,11 +96,11 @@ test("3. Reader drawer linked-record navigation uses valid targets and no empty 
     "ReaderDrawer should render navigation targets for each linked record"
   );
   assert.ok(
-    source.includes("record.id.trim()"),
+    source.includes("id.trim().length > 0"),
     "ReaderDrawer should guard against empty/invalid record IDs before navigating"
   );
   assert.ok(
-    source.includes("No knowledge records currently reference this document"),
+    source.includes("No notes are linked to this document yet."),
     "Empty-state messaging for unlinked documents must remain present"
   );
 });
@@ -252,8 +252,8 @@ test("10. Focus Space removes window chrome and top bar drag handles", () => {
   assert.match(topBar, /className="topbar-meta" data-tauri-drag-region="false"/);
   assert.equal(
     (topBar.match(/data-tauri-drag-region="false"/g) ?? []).length,
-    7,
-    "Top bar action area and all six buttons (incl. the documents panel) must opt out of window dragging"
+    6,
+    "Top bar action area and all five controls must opt out of window dragging"
   );
   assert.match(focus, /data-tauri-drag-region="false"/);
 });
@@ -283,7 +283,7 @@ test("12. Writing mode shows a source-document return bar", () => {
 test("13. Modal surfaces can block global shortcuts", () => {
   const dismissable = fs.readFileSync(path.resolve("src/core/useDismissable.ts"), "utf-8");
   const shortcuts = fs.readFileSync(path.resolve("src/core/useKeyboardShortcuts.ts"), "utf-8");
-  const speedRead = fs.readFileSync(path.resolve("src/reader/SpeedReadModal.tsx"), "utf-8");
+  const speedRead = fs.readFileSync(path.resolve("src/extras/speedRead/SpeedReadModal.tsx"), "utf-8");
 
   assert.match(dismissable, /export function areShortcutsBlocked\(\): boolean/);
   assert.match(shortcuts, /if \(areShortcutsBlocked\(\)\) return;/);

@@ -46,7 +46,7 @@ export const RestoreBackupDialog: FC<RestoreBackupDialogProps> = ({
     ["Dace version", preview.app_version || "Unknown"],
     ["Schema version", String(preview.schema_version)],
     ["Archive size", formatBytes(preview.archive_size)],
-    ["Records", String(preview.record_count)],
+    ["Notes", String(preview.record_count)],
     ["Tags", String(preview.tag_count)],
     ["Relationships", String(preview.relationship_count)],
     ["Attachments", String(preview.attachment_count)],

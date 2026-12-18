@@ -123,7 +123,7 @@ export class SaveCoordinator {
         return true;
       } catch (err: any) {
         this.saveStatus = "error";
-        this.errorMessage = err?.message || "Failed to persist record to SQLite";
+        this.errorMessage = err?.message || "Failed to save note to the local library";
         return false;
       } finally {
         this.inFlightPromise = null;

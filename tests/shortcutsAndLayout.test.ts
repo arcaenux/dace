@@ -30,8 +30,9 @@ test("1. Browser-engine keys that would reload, find or search are claimed", () 
 
 test("2. Alt+1…6 use the physical key, so non-QWERTY layouts work", () => {
   assert.equal(altDigitActivity(key("&", { altKey: true, code: "Digit1" })), "workspace");
-  assert.equal(altDigitActivity(key("6", { altKey: true, code: "Digit6" })), "terminal");
-  assert.equal(altDigitActivity(key("4", { altKey: true })), "reader");
+  assert.equal(altDigitActivity(key("6", { altKey: true, code: "Digit6" })), "settings");
+  assert.equal(altDigitActivity(key("4", { altKey: true })), "knowledge-desk");
+  assert.equal(altDigitActivity(key("3", { altKey: true })), "reader");
   assert.equal(altDigitActivity(key("7", { altKey: true, code: "Digit7" })), null);
   assert.equal(altDigitActivity(key("1", { altKey: true, shiftKey: true, code: "Digit1" })), null);
   assert.equal(altDigitActivity(key("1", { code: "Digit1" })), null);

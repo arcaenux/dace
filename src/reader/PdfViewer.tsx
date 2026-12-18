@@ -76,6 +76,7 @@ interface PdfViewerProps {
   onScrollTopChange?: (top: number) => void;
   onPageTextLoaded?: (text: string, page: number) => void;
   onSpeedRead?: (text: string) => void;
+  speedReadEnabled?: boolean;
 }
 
 interface SelectionCapture {
@@ -111,6 +112,7 @@ const PdfViewerComponent: FC<PdfViewerProps> = ({
   onScrollTopChange,
   onPageTextLoaded,
   onSpeedRead,
+  speedReadEnabled = true,
 }) => {
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [basePageWidth, setBasePageWidth] = useState<number>(0);
@@ -681,6 +683,7 @@ const PdfViewerComponent: FC<PdfViewerProps> = ({
             onExcerpt={handleCreateExcerptSelection}
             onConnectExcerpt={handleConnectSelection}
             onSpeedRead={() => callbacksRef.current.onSpeedRead?.(selectionRange.text)}
+            speedReadEnabled={speedReadEnabled}
             onClose={clearSelection}
             preferredType={annotationType}
           />

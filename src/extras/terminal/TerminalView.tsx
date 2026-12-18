@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal, type ITheme } from "@xterm/xterm";
-import { isAppShortcutInTerminal } from "../core/keyRules.ts";
+import { isAppShortcutInTerminal } from "../../core/keyRules.ts";
 import "@xterm/xterm/css/xterm.css";
-import { useSettings } from "../settings/SettingsContext";
-import { terminalFontStack } from "../settings/fonts";
-import type { ColorMode } from "../settings/types";
+import { useSettings } from "../../settings/SettingsContext";
+import { terminalFontStack } from "../../settings/fonts";
+import type { ColorMode } from "../../settings/types";
 import {
   base64ToBytes,
   closeTerminalSession,
@@ -19,7 +19,7 @@ import {
   writeTerminalSession,
   type TerminalEnvironment,
   type TerminalSessionInfo,
-} from "./terminalApi";
+} from "../../terminal/terminalApi";
 
 interface SessionView extends TerminalSessionInfo {
   ended: boolean;

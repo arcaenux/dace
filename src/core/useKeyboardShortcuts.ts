@@ -176,7 +176,7 @@ export function useKeyboardShortcuts({
         if (activeActivity === "knowledge-desk" || activeActivity === "reader") {
           requestIntent({ type: "save-active" });
         } else {
-          setNotice("No active document to save. (Switch to Knowledge Desk)");
+          setNotice("No active document to save. (Switch to Notes)");
         }
         return;
       }

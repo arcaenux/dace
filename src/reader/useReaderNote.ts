@@ -111,7 +111,7 @@ export function useReaderNote(
     if (!current.recordId) return null;
     return {
       recordId: current.recordId,
-      title: current.title.trim() || "Untitled Record",
+      title: current.title.trim() || "Untitled note",
       content: current.content,
       tags: withReaderNoteTag(current.tags, noteAttachmentRef.current || ""),
     };
@@ -464,7 +464,7 @@ export function useReaderNote(
 
       if (deletedIds.length < ids.size) {
         onSaveErrorRef.current?.(
-          `Deleted ${deletedIds.length} of ${ids.size} notes; some records remain.`
+          `Deleted ${deletedIds.length} of ${ids.size} notes; some notes remain.`
         );
       }
 

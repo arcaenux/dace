@@ -23,6 +23,8 @@ import type {
   SettingsSectionId,
   StartupBehavior,
 } from "./types";
+import { EXTRA_MANIFESTS } from "../extras/registry.ts";
+import type { BuiltInExtraId } from "../extras/types.ts";
 
 type UpdateState =
   | { kind: "idle" }
@@ -202,6 +204,9 @@ function VaultPanel() {
 interface SettingsViewProps {
   onExportBackup: () => void;
   onRestoreBackup: () => void;
+  initialSection?: SettingsSectionId;
+  extrasRequestId?: number;
+  onOpenTerminal?: () => void;
 }
 
 const SECTIONS: Array<{ id: SettingsSectionId; label: string; hint: string }> = [
@@ -209,6 +214,7 @@ const SECTIONS: Array<{ id: SettingsSectionId; label: string; hint: string }> = 
   { id: "appearance", label: "Appearance", hint: "Density and accessibility" },
   { id: "workspace", label: "Workspace", hint: "Navigation and reader" },
   { id: "editor", label: "Editor", hint: "Writing behaviour" },
+  { id: "extras", label: "Extras", hint: "Optional tools" },
   { id: "storage", label: "Documents & storage", hint: "Local data information" },
   { id: "backup", label: "Backup & recovery", hint: "Archives and restore" },
   { id: "about", label: "About", hint: "Version and platform" },
@@ -278,7 +284,7 @@ function useSystemFonts() {
   return { fonts, loading, usingFallback };
 }
 
-export function SettingsView({ onExportBackup, onRestoreBackup }: SettingsViewProps) {
+export function SettingsView({ onExportBackup, onRestoreBackup, initialSection = "general", extrasRequestId = 0, onOpenTerminal }: SettingsViewProps) {
   const {
     settings,
     storageInfo,
@@ -291,7 +297,10 @@ export function SettingsView({ onExportBackup, onRestoreBackup }: SettingsViewPr
     reset,
     refreshInfo,
   } = useSettings();
-  const [section, setSection] = useState<SettingsSectionId>("general");
+  const [section, setSection] = useState<SettingsSectionId>(initialSection);
+  useEffect(() => {
+    if (extrasRequestId > 0) setSection("extras");
+  }, [extrasRequestId]);
   const { fonts, loading: loadingFonts, usingFallback } = useSystemFonts();
 
   const fontOptions = useMemo(() => {
@@ -377,9 +386,9 @@ export function SettingsView({ onExportBackup, onRestoreBackup }: SettingsViewPr
                 }
               >
                 <option value="workspace">Home</option>
-                <option value="knowledge-desk">Knowledge Desk</option>
+                <option value="knowledge-desk">Notes</option>
                 <option value="reader">Reader</option>
-                <option value="knowledge-graph">Knowledge Graph</option>
+                <option value="knowledge-graph">Connections</option>
               </select>
             </Field>
             <Field
@@ -684,6 +693,29 @@ export function SettingsView({ onExportBackup, onRestoreBackup }: SettingsViewPr
               />
             </Field>
           </>
+        );
+
+      case "extras":
+        return (
+          <div className="settings-grid">
+            {EXTRA_MANIFESTS.map((extra) => (
+              <div className="settings-readout" key={extra.id}>
+                <span>{extra.name}</span>
+                <strong>{extra.description}</strong>
+                <Toggle
+                  label={`${extra.name} extra`}
+                  checked={settings.extras[extra.id as BuiltInExtraId]}
+                  onChange={(checked) => patch((current) => ({
+                    ...current,
+                    extras: { ...current.extras, [extra.id as BuiltInExtraId]: checked },
+                  }))}
+                />
+                {extra.id === "terminal" && settings.extras.terminal && onOpenTerminal && (
+                  <button type="button" onClick={onOpenTerminal}>Open Terminal</button>
+                )}
+              </div>
+            ))}
+          </div>
         );
 
       case "storage":

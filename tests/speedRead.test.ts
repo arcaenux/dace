@@ -74,7 +74,7 @@ test("5. Speed Reader is wired into the Research Reader, toolbar, and shortcut l
 
   const view = readSource("../src/reader/ResearchReaderView.tsx");
   for (const needle of [
-    "SpeedReadModal",
+    "SpeedReadExtra",
     "handleSpeedRead",
     "handlePageTextLoaded",
     "onSpeedRead={handleSpeedRead}",
@@ -87,7 +87,7 @@ test("5. Speed Reader is wired into the Research Reader, toolbar, and shortcut l
   assert.ok(toolbar.includes("onSpeedRead"), "ReaderToolbar is missing onSpeedRead prop");
   assert.ok(toolbar.includes("Speed Read (Ctrl+Shift+R)"), "ReaderToolbar is missing Speed Read button");
 
-  const modal = readSource("../src/reader/SpeedReadModal.tsx");
+  const modal = readSource("../src/extras/speedRead/SpeedReadModal.tsx");
   assert.ok(
     modal.includes("speedChunkDelayMs(shown, wpm, chunkSize)"),
     "Speed Reader timer must scale WPM by chunk size and pause at punctuation"
@@ -126,7 +126,7 @@ test("7. Speed Reader styling stays restrained and instrument-like", () => {
     readFileSync(new URL(relativePath, import.meta.url), "utf8");
 
   const css = readSource("../src/styles/speed-read.css");
-  const modal = readSource("../src/reader/SpeedReadModal.tsx");
+  const modal = readSource("../src/extras/speedRead/SpeedReadModal.tsx");
   const motion = readSource("../src/styles/motion.css");
 
   for (const tell of ["radial-gradient", "linear-gradient", "text-shadow", "backdrop-filter: blur"]) {

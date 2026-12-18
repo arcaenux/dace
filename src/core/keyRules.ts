@@ -46,11 +46,11 @@ export function isAppShortcutInTerminal(
 
 export const ALT_DIGIT_ACTIVITIES: readonly WorkspaceActivityId[] = [
   "workspace",
+  "library",
+  "reader",
   "knowledge-desk",
   "knowledge-graph",
-  "reader",
   "settings",
-  "terminal",
 ];
 
 /** Workspace for an Alt+digit press, matched by physical key first. */

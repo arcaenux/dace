@@ -11,6 +11,7 @@ interface FloatingSelectionToolbarProps {
   onExcerpt: () => void;
   onConnectExcerpt: () => void;
   onSpeedRead: () => void;
+  speedReadEnabled?: boolean;
   onClose: () => void;
   preferredType?: HighlightType | null;
 }
@@ -23,6 +24,7 @@ export const FloatingSelectionToolbar: FC<FloatingSelectionToolbarProps> = ({
   onExcerpt,
   onConnectExcerpt,
   onSpeedRead,
+  speedReadEnabled = true,
   onClose,
   preferredType = null,
 }) => {
@@ -85,10 +87,10 @@ export const FloatingSelectionToolbar: FC<FloatingSelectionToolbarProps> = ({
 
       <div className="toolbar-divider" />
 
-      <button className="reader-selection-action" onClick={onSpeedRead} title="Speed read this passage">
-        <Gauge size={13} />
+      {speedReadEnabled && <button className="reader-selection-action" onClick={onSpeedRead} title="Speed read this passage">
+        <Gauge size={13} aria-hidden="true" />
         <span>Speed read</span>
-      </button>
+      </button>}
       <button className="reader-selection-action" onClick={onAddToNotes} title="Add exact passage to notes">
         <BookOpen size={13} />
         <span>Add to notes</span>
@@ -104,7 +106,7 @@ export const FloatingSelectionToolbar: FC<FloatingSelectionToolbarProps> = ({
       <button
         className="reader-selection-action"
         onClick={onConnectExcerpt}
-        title="Capture quotation / connect to Knowledge Desk"
+        title="Capture quotation / connect to a note"
       >
         <Link2 size={13} />
         <span>Connect</span>

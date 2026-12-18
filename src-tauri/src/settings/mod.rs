@@ -28,6 +28,17 @@ pub enum DefaultActivity {
     KnowledgeGraph,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum LastActiveActivity {
+    #[default]
+    Workspace,
+    KnowledgeDesk,
+    Reader,
+    KnowledgeGraph,
+    Terminal,
+}
+
 impl Default for DefaultActivity {
     fn default() -> Self {
         Self::Workspace
@@ -92,7 +103,7 @@ impl Default for EditorFormat {
 pub struct GeneralSettings {
     pub startup_behavior: StartupBehavior,
     pub default_activity: DefaultActivity,
-    pub last_active_activity: DefaultActivity,
+    pub last_active_activity: LastActiveActivity,
     pub confirm_destructive_actions: bool,
 }
 
@@ -101,7 +112,7 @@ impl Default for GeneralSettings {
         Self {
             startup_behavior: StartupBehavior::default(),
             default_activity: DefaultActivity::default(),
-            last_active_activity: DefaultActivity::default(),
+            last_active_activity: LastActiveActivity::default(),
             confirm_destructive_actions: true,
         }
     }
@@ -180,6 +191,14 @@ pub struct DocumentsSettings {
     pub open_imported_documents: bool,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ExtrasSettings {
+    pub terminal: bool,
+    pub side_browser: bool,
+    pub speed_read: bool,
+}
+
 impl Default for DocumentsSettings {
     fn default() -> Self {
         Self {
@@ -197,6 +216,7 @@ pub struct AppSettings {
     pub workspace: WorkspaceSettings,
     pub editor: EditorSettings,
     pub documents: DocumentsSettings,
+    pub extras: ExtrasSettings,
 }
 
 impl Default for AppSettings {
@@ -207,6 +227,7 @@ impl Default for AppSettings {
             workspace: WorkspaceSettings::default(),
             editor: EditorSettings::default(),
             documents: DocumentsSettings::default(),
+            extras: ExtrasSettings::default(),
         }
     }
 }
@@ -253,7 +274,10 @@ fn normalize_font_family(value: &mut String, fallback: &str) {
         .chars()
         .filter(|c| {
             !c.is_control()
-                && !matches!(c, ',' | ';' | ':' | '{' | '}' | '(' | ')' | '<' | '>' | '"' | '\'' | '\\')
+                && !matches!(
+                    c,
+                    ',' | ';' | ':' | '{' | '}' | '(' | ')' | '<' | '>' | '"' | '\'' | '\\'
+                )
         })
         .collect::<String>()
         .split_whitespace()
@@ -282,8 +306,23 @@ pub fn load_settings(db: &Database) -> Result<AppSettings, String> {
 
     match raw {
         None => Ok(AppSettings::default()),
-        Some(raw) => match serde_json::from_str::<AppSettings>(&raw) {
-            Ok(settings) => Ok(settings.normalized()),
+        Some(raw) => match serde_json::from_str::<serde_json::Value>(&raw) {
+            Ok(value) => {
+                let legacy_terminal = value.get("extras").is_none()
+                    && value
+                        .pointer("/general/lastActiveActivity")
+                        .and_then(|v| v.as_str())
+                        == Some("terminal");
+                match serde_json::from_value::<AppSettings>(value) {
+                    Ok(mut settings) => {
+                        if legacy_terminal {
+                            settings.extras.terminal = true;
+                        }
+                        Ok(settings.normalized())
+                    }
+                    Err(_) => Ok(AppSettings::default()),
+                }
+            }
             Err(_) => Ok(AppSettings::default()),
         },
     }
@@ -382,7 +421,8 @@ fn path_string(path: &Path) -> String {
 }
 
 fn read_restore_message(app_data_dir: &Path) -> Option<String> {
-    let raw = fs::read_to_string(app_data_dir.join(crate::backup::restore::RESTORE_RESULT_FILE)).ok()?;
+    let raw =
+        fs::read_to_string(app_data_dir.join(crate::backup::restore::RESTORE_RESULT_FILE)).ok()?;
     let outcome: crate::backup::restore::RestoreOutcome = serde_json::from_str(&raw).ok()?;
     Some(outcome.message)
 }
@@ -533,7 +573,10 @@ mod tests {
         store_settings(&db, &settings).expect("settings should persist");
         assert_eq!(load_settings(&db).expect("settings should load"), settings);
         reset_settings(&db).expect("settings should reset");
-        assert_eq!(load_settings(&db).expect("defaults should load"), AppSettings::default());
+        assert_eq!(
+            load_settings(&db).expect("defaults should load"),
+            AppSettings::default()
+        );
     }
 
     #[test]
@@ -547,6 +590,34 @@ mod tests {
             )
             .expect("invalid row should be stored");
         }
-        assert_eq!(load_settings(&db).expect("defaults should load"), AppSettings::default());
+        assert_eq!(
+            load_settings(&db).expect("defaults should load"),
+            AppSettings::default()
+        );
+    }
+
+    #[test]
+    fn legacy_terminal_last_workspace_enables_terminal_extra() {
+        let db = Database::init_in_memory().expect("in-memory database");
+        {
+            let conn = db.conn.lock().expect("database lock");
+            conn.execute(
+                "INSERT INTO app_settings (key, value, updated_at) VALUES (?1, ?2, ?3)",
+                params![
+                    SETTINGS_KEY,
+                    r#"{"general":{"lastActiveActivity":"terminal"}}"#,
+                    "now"
+                ],
+            )
+            .expect("legacy settings should be stored");
+        }
+        let settings = load_settings(&db).expect("legacy settings should load");
+        assert_eq!(
+            settings.general.last_active_activity,
+            LastActiveActivity::Terminal
+        );
+        assert!(settings.extras.terminal);
+        assert!(!settings.extras.side_browser);
+        assert!(!settings.extras.speed_read);
     }
 }

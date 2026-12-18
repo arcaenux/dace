@@ -69,7 +69,7 @@ test("4. Knowledge Graph canvas follows the selected app font", () => {
 });
 
 test("5. Terminal uses the shared monospace logic", () => {
-  const code = fs.readFileSync(path.resolve("src/terminal/TerminalView.tsx"), "utf-8");
+  const code = fs.readFileSync(path.resolve("src/extras/terminal/TerminalView.tsx"), "utf-8");
   assert.ok(code.includes("terminalFontStack(settings.appearance.appFont)"));
   assert.strictEqual(code.includes("IBM Plex Mono"), false);
 });

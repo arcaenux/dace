@@ -5,6 +5,7 @@ import {
   normalizeSettings,
   settingsEqual,
 } from "../src/settings/settingsSchema.ts";
+import { EXTRA_MANIFESTS } from "../src/extras/registry.ts";
 
 test("1. Default settings contain only meaningful, valid values", () => {
   const settings = cloneDefaultSettings();
@@ -75,4 +76,32 @@ test("6. Device font preferences are retained and sanitised", () => {
   });
   assert.equal(unsafe.appearance.appFont, "Inter color red");
   assert.equal(unsafe.appearance.textFont, "Inter");
+});
+
+test("7. Older settings enable extras already in use and new installs keep them off", () => {
+  const legacyTerminal = normalizeSettings({ general: { lastActiveActivity: "terminal" } });
+  assert.equal(legacyTerminal.extras.terminal, true);
+  assert.equal(legacyTerminal.general.lastActiveActivity, "terminal");
+
+  const legacySideBrowser = normalizeSettings({}, true);
+  assert.equal(legacySideBrowser.extras.sideBrowser, true);
+  assert.equal(normalizeSettings({}, false, true).extras.speedRead, true);
+  assert.deepEqual(normalizeSettings(null).extras, { terminal: false, sideBrowser: false, speedRead: false });
+  assert.equal(normalizeSettings({}).extras.speedRead, false);
+
+  const explicitOff = normalizeSettings({
+    general: { lastActiveActivity: "terminal" },
+    extras: { terminal: false },
+  });
+  assert.equal(explicitOff.extras.terminal, false);
+});
+
+test("8. Each built-in extra declares commands, note blocks, views and settings", () => {
+  assert.deepEqual(EXTRA_MANIFESTS.map((extra) => extra.id), ["terminal", "sideBrowser", "speedRead"]);
+  for (const extra of EXTRA_MANIFESTS) {
+    assert.ok(Array.isArray(extra.commands));
+    assert.ok(Array.isArray(extra.noteBlocks));
+    assert.ok(Array.isArray(extra.views));
+    assert.ok(Array.isArray(extra.settings));
+  }
 });

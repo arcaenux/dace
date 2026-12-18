@@ -8,7 +8,7 @@ function read(relativePath: string): string {
 }
 
 const terminalApi = read("src/terminal/terminalApi.ts");
-const terminalView = read("src/terminal/TerminalView.tsx");
+const terminalView = read("src/extras/terminal/TerminalView.tsx");
 const terminalCss = read("src/styles/terminal.css");
 const terminalRust = read("src-tauri/src/terminal/mod.rs");
 const commandRegistry = read("src/core/commandRegistry.ts");

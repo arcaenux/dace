@@ -27,7 +27,7 @@ export function restoreStagedMessage(restartRequired: boolean): string {
 
 export function restoreOutcomeNotice(outcome: RestoreOutcome): string {
   if (outcome.success) {
-    return `Restore complete — ${outcome.record_count ?? 0} records and ${
+    return `Restore complete — ${outcome.record_count ?? 0} notes and ${
       outcome.attachment_count ?? 0
     } attachments verified.`;
   }

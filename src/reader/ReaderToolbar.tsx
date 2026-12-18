@@ -14,6 +14,7 @@ import {
   FolderTree,
   Focus,
   Gauge,
+  Info,
   MoreHorizontal,
   PanelLeft,
   RotateCcw,
@@ -48,7 +49,9 @@ interface ReaderToolbarProps {
   onRestoreNavigation: () => void;
   onResetLayout: () => void;
   onSaveNote: () => void;
+  onOpenDocumentInfo: () => void;
   onSpeedRead: () => void;
+  showSpeedRead: boolean;
   isNarrow: boolean;
 }
 
@@ -79,7 +82,9 @@ export const ReaderToolbar: FC<ReaderToolbarProps> = ({
   onRestoreNavigation,
   onResetLayout,
   onSaveNote,
+  onOpenDocumentInfo,
   onSpeedRead,
+  showSpeedRead,
   isNarrow,
 }) => {
   const { settings } = useSettings();
@@ -225,7 +230,7 @@ export const ReaderToolbar: FC<ReaderToolbarProps> = ({
               </button>
             </div>
 
-            <button
+            {showSpeedRead && <button
               className="reader-icon-btn"
               onClick={onSpeedRead}
               title="Speed Read (Ctrl+Shift+R)"
@@ -233,7 +238,7 @@ export const ReaderToolbar: FC<ReaderToolbarProps> = ({
               data-tauri-drag-region="false"
             >
               <Gauge size={14} />
-            </button>
+            </button>}
           </>
         )}
 
@@ -302,6 +307,15 @@ export const ReaderToolbar: FC<ReaderToolbarProps> = ({
                   }}
                 >
                   <Save size={13} /> Save note
+                </button>
+                <button
+                  className="reader-popover-action"
+                  onClick={() => {
+                    onOpenDocumentInfo();
+                    setIsOverflowOpen(false);
+                  }}
+                >
+                  <Info size={13} aria-hidden="true" /> Document info
                 </button>
                 <button
                   className="reader-popover-action"

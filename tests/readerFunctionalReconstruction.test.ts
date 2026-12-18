@@ -183,6 +183,9 @@ test("6. Reader session preserves page, zoom, scroll and drawer state", () => {
   assert.equal(clamped.currentPage, 1);
   assert.equal(clamped.zoom, 2.5);
   assert.equal(clamped.drawerTab, "highlights");
+  assert.equal(normalizeReaderSession({ drawerTab: "knowledge" }).drawerTab, "highlights");
+  assert.equal(normalizeReaderSession({ drawerTab: "info" }).drawerTab, "highlights");
+  assert.equal(normalizeReaderSession({ drawerTab: "passages" }).drawerTab, "passages");
 });
 
 test("7. PDF viewer destroys resources, cancels text layer and avoids callback-driven reloads", () => {

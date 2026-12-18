@@ -3,14 +3,10 @@ import { isTauriEnvironment } from "../focus/tauriWindow";
 import { normalizeSettings, SETTINGS_FALLBACK_KEY } from "./settingsSchema";
 import type { AppInfo, AppSettings, StorageInfo } from "./types";
 
-function loadFallbackSettings(): AppSettings {
-  if (typeof window === "undefined") return normalizeSettings(null);
-  try {
-    const raw = window.localStorage.getItem(SETTINGS_FALLBACK_KEY);
-    return normalizeSettings(raw ? JSON.parse(raw) : null);
-  } catch {
-    return normalizeSettings(null);
-  }
+const LEGACY_EXTRAS_MIGRATED_KEY = "dace.extras.legacy-migrated.v1";
+
+function markLegacyExtrasMigrated(): void {
+  try { window.localStorage.setItem(LEGACY_EXTRAS_MIGRATED_KEY, "1"); } catch { /* Optional browser storage. */ }
 }
 
 function storeFallbackSettings(settings: AppSettings): AppSettings {
@@ -26,9 +22,58 @@ function storeFallbackSettings(settings: AppSettings): AppSettings {
 }
 
 export async function getAppSettings(): Promise<AppSettings> {
-  if (!isTauriEnvironment()) return loadFallbackSettings();
+  let legacySideBrowserOpen = false;
+  let legacySpeedReadUsed = false;
+  let legacyMigrationComplete = false;
+  if (typeof window !== "undefined") {
+    try {
+      legacySideBrowserOpen = window.localStorage.getItem("dace.assistant.open") === "1";
+      legacySpeedReadUsed = Boolean(
+        window.localStorage.getItem("dace.speed-read.wpm") ||
+        window.localStorage.getItem("dace.speed-read.chunk")
+      );
+      legacyMigrationComplete = window.localStorage.getItem(LEGACY_EXTRAS_MIGRATED_KEY) === "1";
+    } catch {
+      // Unavailable browser storage means there is no migratable open state.
+    }
+  }
+  if (!isTauriEnvironment()) {
+    const raw = (() => {
+      try { return JSON.parse(window.localStorage.getItem(SETTINGS_FALLBACK_KEY) || "null") as unknown; }
+      catch { return null; }
+    })();
+    let normalized = normalizeSettings(
+      raw,
+      legacySideBrowserOpen,
+      legacySpeedReadUsed && !legacyMigrationComplete
+    );
+    if (!legacyMigrationComplete && legacySpeedReadUsed && !normalized.extras.speedRead) {
+      normalized = { ...normalized, extras: { ...normalized.extras, speedRead: true } };
+      storeFallbackSettings(normalized);
+    }
+    markLegacyExtrasMigrated();
+    return normalized;
+  }
   const settings = await invoke<unknown>("get_app_settings");
-  return normalizeSettings(settings);
+  let normalized = normalizeSettings(
+    settings,
+    legacySideBrowserOpen,
+    legacySpeedReadUsed && !legacyMigrationComplete
+  );
+  // Rust fills missing struct fields with defaults; recover the old browser
+  // preference from its existing localStorage key when that default is false.
+  const migratedExtras = {
+    ...normalized.extras,
+    ...(legacySideBrowserOpen ? { sideBrowser: true } : {}),
+    ...(!legacyMigrationComplete && legacySpeedReadUsed ? { speedRead: true } : {}),
+  };
+  if (migratedExtras.sideBrowser !== normalized.extras.sideBrowser || migratedExtras.speedRead !== normalized.extras.speedRead) {
+    normalized = normalizeSettings(await invoke<unknown>("update_app_settings", {
+      settings: { ...normalized, extras: migratedExtras },
+    }));
+  }
+  markLegacyExtrasMigrated();
+  return normalized;
 }
 
 export async function updateAppSettings(settings: AppSettings): Promise<AppSettings> {

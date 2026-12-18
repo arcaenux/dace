@@ -3,11 +3,11 @@ import type { WorkspaceActivityId } from "../core/types";
 export const WORKSPACE_ACTIVITIES: readonly WorkspaceActivityId[] = [
   "workspace",
   "library",
-  "knowledge-desk",
   "reader",
+  "knowledge-desk",
   "knowledge-graph",
-  "terminal",
   "settings",
+  "terminal",
 ] as const;
 
 export function isWorkspaceActivity(value: unknown): value is WorkspaceActivityId {
@@ -17,9 +17,9 @@ export function isWorkspaceActivity(value: unknown): value is WorkspaceActivityI
 export const ACTIVITY_NAMES: Record<WorkspaceActivityId, string> = {
   workspace: "Home",
   library: "Library",
-  "knowledge-desk": "Knowledge Desk",
+  "knowledge-desk": "Notes",
   reader: "Reader",
-  "knowledge-graph": "Knowledge Graph",
+  "knowledge-graph": "Connections",
   terminal: "Terminal",
   settings: "Settings",
 };

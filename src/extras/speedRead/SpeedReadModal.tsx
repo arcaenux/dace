@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import { Pause, Play, RotateCcw, SkipBack, SkipForward, X } from "lucide-react";
-import { useDismissable } from "../core/useDismissable";
+import { useDismissable } from "../../core/useDismissable";
 import {
   estimateSpeedMinutes,
   formatSpeedDuration,
@@ -16,7 +16,7 @@ import {
   speedFocusSplit,
   speedWordCount,
   tokenizeSpeedText,
-} from "./speedRead.ts";
+} from "../../reader/speedRead.ts";
 
 interface SpeedReadModalProps {
   text: string;
