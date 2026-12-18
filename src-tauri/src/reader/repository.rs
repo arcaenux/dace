@@ -1,9 +1,10 @@
-use rusqlite::{params, Connection, Result};
-use uuid::Uuid;
 use super::models::{
     Annotation, CreateHighlightInput, ExcerptCitation, Highlight, HighlightRecordLink,
+    ReadingState, SaveReadingStateInput,
 };
 use crate::knowledge::models::KnowledgeRecord;
+use rusqlite::{Connection, Result, params};
+use uuid::Uuid;
 
 pub struct ReaderRepository;
 
@@ -25,7 +26,9 @@ impl ReaderRepository {
         let highlight_id = Uuid::new_v4().to_string();
         let now = chrono::Utc::now().to_rfc3339();
 
-        let tx = conn.transaction().map_err(|e| format!("Transaction error: {}", e))?;
+        let tx = conn
+            .transaction()
+            .map_err(|e| format!("Transaction error: {}", e))?;
 
         // 2. Insert highlight record
         tx.execute(
@@ -198,7 +201,10 @@ impl ReaderRepository {
     /// Deletes a highlight and all associated annotations and record links via foreign key CASCADE.
     pub fn delete_highlight(conn: &Connection, highlight_id: &str) -> Result<(), String> {
         let rows_affected = conn
-            .execute("DELETE FROM highlights WHERE id = ?1", params![highlight_id])
+            .execute(
+                "DELETE FROM highlights WHERE id = ?1",
+                params![highlight_id],
+            )
             .map_err(|e| format!("Failed to delete highlight: {}", e))?;
 
         if rows_affected == 0 {
@@ -308,7 +314,9 @@ impl ReaderRepository {
         }
 
         let now = chrono::Utc::now().to_rfc3339();
-        let tx = conn.transaction().map_err(|e| format!("Transaction error: {}", e))?;
+        let tx = conn
+            .transaction()
+            .map_err(|e| format!("Transaction error: {}", e))?;
 
         // 3. Insert or update into highlight_records
         tx.execute(
@@ -355,7 +363,9 @@ impl ReaderRepository {
     ) -> Result<Vec<ExcerptCitation>, String> {
         let mut stmt = conn
             .prepare(
-                "SELECT hr.highlight_id, h.attachment_id, att.file_name, h.doc_sha256,
+                "SELECT hr.highlight_id, h.attachment_id,
+                        COALESCE(NULLIF(att.title, ''), att.file_name),
+                        h.doc_sha256,
                         att.sha256_hash, h.page_number, h.selected_text, h.highlight_type,
                         hr.commentary, hr.created_at
                  FROM highlight_records hr
@@ -439,9 +449,11 @@ impl ReaderRepository {
         has_fts5: bool,
     ) -> Result<KnowledgeRecord, String> {
         // 1. Fetch highlight & attachment details
-        let (attachment_id, file_name, page_num, selected_text): (String, String, i32, String) = conn
-            .query_row(
-                "SELECT h.attachment_id, att.file_name, h.page_number, h.selected_text
+        let (attachment_id, file_name, page_num, selected_text): (String, String, i32, String) =
+            conn.query_row(
+                "SELECT h.attachment_id,
+                        COALESCE(NULLIF(att.title, ''), att.file_name),
+                        h.page_number, h.selected_text
                  FROM highlights h
                  JOIN attachments att ON att.id = h.attachment_id
                  WHERE h.id = ?1",
@@ -485,7 +497,9 @@ impl ReaderRepository {
             )
         };
 
-        let tx = conn.transaction().map_err(|e| format!("Transaction error: {}", e))?;
+        let tx = conn
+            .transaction()
+            .map_err(|e| format!("Transaction error: {}", e))?;
 
         // 2. Insert record
         tx.execute(
@@ -527,6 +541,111 @@ impl ReaderRepository {
             created_at: now.clone(),
             updated_at: now,
             tags: Vec::new(),
+        })
+    }
+
+    pub fn get_reading_state(
+        conn: &Connection,
+        attachment_id: &str,
+    ) -> Result<Option<ReadingState>, String> {
+        let attachment_exists: bool = conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM attachments WHERE id = ?1)",
+                params![attachment_id],
+                |row| row.get(0),
+            )
+            .map_err(|e| format!("Failed to check attachment: {}", e))?;
+        if !attachment_exists {
+            return Err(format!("Attachment {} not found", attachment_id));
+        }
+
+        match conn.query_row(
+            "SELECT attachment_id, page, zoom, fit_width, scroll_top, layout, updated_at
+             FROM reading_state
+             WHERE attachment_id = ?1",
+            params![attachment_id],
+            |row| {
+                Ok(ReadingState {
+                    attachment_id: row.get(0)?,
+                    page: row.get(1)?,
+                    zoom: row.get(2)?,
+                    fit_width: row.get(3)?,
+                    scroll_top: row.get(4)?,
+                    layout: row.get(5)?,
+                    updated_at: row.get(6)?,
+                })
+            },
+        ) {
+            Ok(state) => Ok(Some(state)),
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+            Err(e) => Err(format!("Failed to load reading state: {}", e)),
+        }
+    }
+
+    pub fn save_reading_state(
+        conn: &Connection,
+        input: SaveReadingStateInput,
+    ) -> Result<ReadingState, String> {
+        let attachment_id = input.attachment_id.trim();
+        if attachment_id.is_empty() {
+            return Err("Attachment id is required".to_string());
+        }
+        if input.page < 1 {
+            return Err("Reading page must be at least 1".to_string());
+        }
+        if !input.zoom.is_finite() || !(0.1..=10.0).contains(&input.zoom) {
+            return Err("Reading zoom must be between 0.1 and 10".to_string());
+        }
+        if !input.scroll_top.is_finite() || input.scroll_top < 0.0 {
+            return Err("Reading scroll position must be a finite non-negative number".to_string());
+        }
+        if !matches!(input.layout.as_str(), "reading" | "research" | "writing") {
+            return Err("Reading layout must be reading, research, or writing".to_string());
+        }
+
+        let attachment_exists: bool = conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM attachments WHERE id = ?1)",
+                params![attachment_id],
+                |row| row.get(0),
+            )
+            .map_err(|e| format!("Failed to check attachment: {}", e))?;
+        if !attachment_exists {
+            return Err(format!("Attachment {} not found", attachment_id));
+        }
+
+        let now = chrono::Utc::now().to_rfc3339();
+        conn.execute(
+            "INSERT INTO reading_state
+                (attachment_id, page, zoom, fit_width, scroll_top, layout, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             ON CONFLICT(attachment_id) DO UPDATE SET
+                page = excluded.page,
+                zoom = excluded.zoom,
+                fit_width = excluded.fit_width,
+                scroll_top = excluded.scroll_top,
+                layout = excluded.layout,
+                updated_at = excluded.updated_at",
+            params![
+                attachment_id,
+                input.page,
+                input.zoom,
+                input.fit_width as i64,
+                input.scroll_top,
+                input.layout,
+                now
+            ],
+        )
+        .map_err(|e| format!("Failed to save reading state: {}", e))?;
+
+        Ok(ReadingState {
+            attachment_id: attachment_id.to_string(),
+            page: input.page,
+            zoom: input.zoom,
+            fit_width: input.fit_width,
+            scroll_top: input.scroll_top,
+            layout: input.layout,
+            updated_at: now,
         })
     }
 }

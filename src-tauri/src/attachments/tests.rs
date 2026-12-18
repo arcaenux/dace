@@ -2,9 +2,11 @@ use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
-use crate::db::Database;
+use super::commands::read_raw_attachment_bytes;
+use super::models::title_from_file_name;
 use super::repository::AttachmentRepository;
-use super::storage::{infer_mime_type, AttachmentStorage};
+use super::storage::{AttachmentStorage, infer_mime_type};
+use crate::db::Database;
 
 struct TestDir(PathBuf);
 impl TestDir {
@@ -32,7 +34,9 @@ fn test_storage_staged_ingestion_and_deduplication() {
     let mut cursor = Cursor::new(sample_data);
 
     // 1. First Ingestion
-    let stored1 = storage.stage_and_store(&mut cursor, "research_notes.txt").unwrap();
+    let stored1 = storage
+        .stage_and_store(&mut cursor, "research_notes.txt")
+        .unwrap();
     assert_eq!(stored1.was_deduplicated, false);
     assert_eq!(stored1.file_size, sample_data.len() as u64);
     assert!(stored1.relative_path.ends_with(".txt"));
@@ -49,7 +53,9 @@ fn test_storage_staged_ingestion_and_deduplication() {
 
     // 2. Second Ingestion of identical content (with different name)
     let mut cursor2 = Cursor::new(sample_data);
-    let stored2 = storage.stage_and_store(&mut cursor2, "duplicate_copy.txt").unwrap();
+    let stored2 = storage
+        .stage_and_store(&mut cursor2, "duplicate_copy.txt")
+        .unwrap();
     assert_eq!(stored2.was_deduplicated, true);
     assert_eq!(stored2.sha256_hash, stored1.sha256_hash);
     assert_eq!(stored2.relative_path, stored1.relative_path);
@@ -76,7 +82,10 @@ fn test_storage_tamper_detection_and_missing_file_resilience() {
     let (exists_after_tamper, hash_ok_after_tamper) =
         storage.verify_integrity(&stored.relative_path, &stored.sha256_hash);
     assert_eq!(exists_after_tamper, true);
-    assert_eq!(hash_ok_after_tamper, false, "Corrupted file must fail hash verification");
+    assert_eq!(
+        hash_ok_after_tamper, false,
+        "Corrupted file must fail hash verification"
+    );
 
     // 3. Remove file on disk: missing file resilience
     std::fs::remove_file(&full_path).unwrap();
@@ -115,15 +124,19 @@ fn test_repository_attachment_and_record_association_lifecycle() {
     let (att, is_dup) = AttachmentRepository::create_or_reuse_attachment(
         &conn,
         "quantum_paper.pdf",
+        "quantum paper",
+        None,
         "application/pdf",
         10240,
         "a1b2c3d4e5f600112233445566778899aabbccddeeff00112233445566778899",
         "a1/a1b2c3d4e5f600112233445566778899aabbccddeeff00112233445566778899.pdf",
         Some("rec-1"),
-    ).unwrap();
+    )
+    .unwrap();
 
     assert_eq!(is_dup, false);
     assert_eq!(att.file_name, "quantum_paper.pdf");
+    assert_eq!(att.title, "quantum paper");
 
     // 2. Query attachments for rec-1
     let rec_attachments = AttachmentRepository::list_record_attachments(&conn, "rec-1").unwrap();
@@ -142,7 +155,8 @@ fn test_repository_attachment_and_record_association_lifecycle() {
     assert_eq!(associated_records.len(), 2);
 
     // 4. Disassociate from rec-1: attachment must remain in database
-    let disassociated = AttachmentRepository::disassociate_attachment(&conn, "rec-1", &att.id).unwrap();
+    let disassociated =
+        AttachmentRepository::disassociate_attachment(&conn, "rec-1", &att.id).unwrap();
     assert_eq!(disassociated, true);
 
     let rec1_after = AttachmentRepository::list_record_attachments(&conn, "rec-1").unwrap();
@@ -152,7 +166,8 @@ fn test_repository_attachment_and_record_association_lifecycle() {
     assert!(att_still_exists.is_some());
 
     // 5. Permanent deletion
-    let (path, can_delete_physical) = AttachmentRepository::delete_attachment(&conn, &att.id).unwrap();
+    let (path, can_delete_physical) =
+        AttachmentRepository::delete_attachment(&conn, &att.id).unwrap();
     assert_eq!(can_delete_physical, true);
     assert!(path.contains("a1/"));
 
@@ -184,11 +199,18 @@ fn test_deletion_target_preserves_shared_managed_files() {
 
     let (path, can_delete) = AttachmentRepository::deletion_target(&conn, "att-shared-a").unwrap();
     assert_eq!(path, "sh/shared.md");
-    assert_eq!(can_delete, false, "shared storage must not be physically deleted");
+    assert_eq!(
+        can_delete, false,
+        "shared storage must not be physically deleted"
+    );
 
     AttachmentRepository::delete_attachment(&conn, "att-shared-a").unwrap();
-    let (_, last_can_delete) = AttachmentRepository::deletion_target(&conn, "att-shared-b").unwrap();
-    assert_eq!(last_can_delete, true, "the final row owns the physical file");
+    let (_, last_can_delete) =
+        AttachmentRepository::deletion_target(&conn, "att-shared-b").unwrap();
+    assert_eq!(
+        last_can_delete, true,
+        "the final row owns the physical file"
+    );
 }
 
 #[test]
@@ -204,15 +226,19 @@ fn test_record_deletion_cascades_associations_without_deleting_attachment() {
     let (att, _) = AttachmentRepository::create_or_reuse_attachment(
         &conn,
         "spec.md",
+        "spec",
+        None,
         "text/markdown",
         2048,
         "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
         "ff/ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.md",
         Some("rec-doomed"),
-    ).unwrap();
+    )
+    .unwrap();
 
     // Delete the record
-    conn.execute("DELETE FROM records WHERE id = 'rec-doomed'", []).unwrap();
+    conn.execute("DELETE FROM records WHERE id = 'rec-doomed'", [])
+        .unwrap();
 
     // Verify junction row was removed by cascade
     let associated = AttachmentRepository::get_associated_records(&conn, &att.id).unwrap();
@@ -231,9 +257,92 @@ fn test_mime_type_inference() {
     assert_eq!(infer_mime_type("diagram.png", None), "image/png");
     assert_eq!(infer_mime_type("photo.jpg", None), "image/jpeg");
     assert_eq!(infer_mime_type("vector.svg", None), "image/svg+xml");
-    assert_eq!(infer_mime_type("unknown.xyz123", None), "application/octet-stream");
+    assert_eq!(
+        infer_mime_type("unknown.xyz123", None),
+        "application/octet-stream"
+    );
 
     // Header magic bytes check
-    assert_eq!(infer_mime_type("weird_file.bin", Some(b"%PDF-1.7")), "application/pdf");
-    assert_eq!(infer_mime_type("weird_file.bin", Some(b"\x89PNG\r\n\x1a\n")), "image/png");
+    assert_eq!(
+        infer_mime_type("weird_file.bin", Some(b"%PDF-1.7")),
+        "application/pdf"
+    );
+    assert_eq!(
+        infer_mime_type("weird_file.bin", Some(b"\x89PNG\r\n\x1a\n")),
+        "image/png"
+    );
+}
+
+#[test]
+fn test_title_fallback_and_metadata_editing() {
+    assert_eq!(title_from_file_name("quantum_paper.pdf"), "quantum paper");
+    assert_eq!(
+        title_from_file_name("  my-notes__final.md  "),
+        "my notes final"
+    );
+    assert_eq!(title_from_file_name("notes"), "notes");
+    assert_eq!(title_from_file_name("   "), "Untitled document");
+
+    let db = Database::init_in_memory().unwrap();
+    let conn = db.conn.lock().unwrap();
+    let (att, _) = AttachmentRepository::create_or_reuse_attachment(
+        &conn,
+        "quantum_paper.pdf",
+        "Quantum Foundations",
+        Some("Ada Lovelace"),
+        "application/pdf",
+        1024,
+        "abc123hash",
+        "ab/abc123hash.pdf",
+        None,
+    )
+    .unwrap();
+    assert_eq!(att.title, "Quantum Foundations");
+    assert_eq!(att.author.as_deref(), Some("Ada Lovelace"));
+
+    let summaries = AttachmentRepository::list_all_attachments(&conn).unwrap();
+    assert_eq!(summaries[0].title, "Quantum Foundations");
+    assert_eq!(summaries[0].author.as_deref(), Some("Ada Lovelace"));
+
+    let updated = AttachmentRepository::update_attachment_metadata(
+        &conn,
+        &att.id,
+        "Edited Title",
+        Some("  Grace Hopper  "),
+    )
+    .unwrap();
+    assert_eq!(updated.title, "Edited Title");
+    assert_eq!(updated.author.as_deref(), Some("Grace Hopper"));
+
+    let cleared = AttachmentRepository::update_attachment_metadata(
+        &conn,
+        &att.id,
+        "Edited Title",
+        Some("   "),
+    )
+    .unwrap();
+    assert_eq!(cleared.author, None);
+}
+
+#[test]
+fn test_read_raw_attachment_bytes_supports_large_pdf() {
+    let tmp = TestDir::new();
+    let storage = AttachmentStorage::new(tmp.path().join("attachments")).unwrap();
+    let mut data = Vec::with_capacity(16 * 1024 * 1024 + 16);
+    data.extend_from_slice(b"%PDF-1.7\n");
+    data.resize(16 * 1024 * 1024 + 16, 0x41);
+    let mut cursor = Cursor::new(&data);
+    let stored = storage.stage_and_store(&mut cursor, "large.pdf").unwrap();
+
+    let bytes = read_raw_attachment_bytes(&storage, &stored.relative_path)
+        .expect("raw bytes over 15 MB must be readable");
+    assert_eq!(bytes.len(), data.len());
+    assert_eq!(&bytes[..8], b"%PDF-1.7");
+    assert_eq!(bytes, data);
+
+    let missing = read_raw_attachment_bytes(&storage, "00/does-not-exist.pdf").unwrap_err();
+    assert!(
+        missing.to_lowercase().contains("missing")
+            || missing.to_lowercase().contains("does not exist")
+    );
 }

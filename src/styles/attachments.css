@@ -161,6 +161,15 @@
   transition: color var(--duration-fast);
 }.attachment-filename:hover {
   color: var(--accent-text);
+}.attachment-author {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }.attachment-meta-row {
   display: flex;
   align-items: center;
@@ -253,10 +262,23 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}.preview-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}.preview-meta-author {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+  font-family: var(--font-interface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }.preview-meta-size {
   font-size: var(--font-size-xs);
   color: var(--text-muted);
   font-family: var(--font-interface);
+  white-space: nowrap;
 }.preview-header-actions {
   display: flex;
   align-items: center;
@@ -435,7 +457,55 @@
   border-radius: var(--radius-sm);
   cursor: pointer;
   white-space: nowrap;
-}.details-grid-row {
+}.details-metadata-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-elevated);
+}
+.details-metadata-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.details-metadata-field label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+}
+.details-metadata-field input {
+  min-height: 30px;
+  padding: 5px 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-interface);
+  font-size: 12px;
+}
+.details-metadata-field input:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.details-metadata-error {
+  margin: 0;
+  color: var(--status-danger);
+  font-family: var(--font-interface);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.details-metadata-form .desk-btn {
+  align-self: flex-start;
+}
+.details-metadata-form .desk-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.details-grid-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-4);

@@ -147,6 +147,44 @@
   border-radius: var(--radius-pill) !important;
 }
 
+.dace-app .quiet-notice.has-action {
+  pointer-events: auto !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-radius: var(--radius-lg) !important;
+  text-align: left;
+}
+
+.dace-app .quiet-notice-message {
+  min-width: 0;
+}
+
+.dace-app .quiet-notice-action {
+  min-height: 26px;
+  padding: 3px 12px;
+  border: 1px solid rgba(var(--brand-blue-rgb), 0.45);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--accent-text);
+  font-family: var(--font-interface);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dace-app .quiet-notice-action:hover {
+  background: rgba(var(--brand-blue-rgb), 0.12);
+}
+
+.dace-app .quiet-notice-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* Motion: state changes only. No springs, lifts, pulses, or entrances. ---- */
 .dace-app .workspace-topbar,
 .dace-app .cinematic-home,

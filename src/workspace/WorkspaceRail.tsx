@@ -1,4 +1,4 @@
-import { CSSProperties, FC, RefObject, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { CSSProperties, FC, RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, ChevronLeft, ChevronRight, FileText, Home, Network, PanelRight, Settings2, SquareTerminal } from "lucide-react";
 import { WorkspaceActivityId } from "../core/types";
 import { railScale } from "./workspaceNavigation";
@@ -15,6 +15,8 @@ interface WorkspaceRailProps {
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
   isOverlayOpen?: boolean;
+  /** Lets the shell dismiss the floating overlay on outside click / Escape. */
+  overlayRef?: RefObject<HTMLElement | null>;
 }
 
 interface OrbitNode {
@@ -52,6 +54,7 @@ export const WorkspaceRail: FC<WorkspaceRailProps> = ({
   isCollapsed = false,
   onToggleCollapse,
   isOverlayOpen = false,
+  overlayRef,
 }) => {
   const activeNode = useMemo(
     () => navItems.find((item) => item.id === activeActivity) ?? navItems[0],
@@ -59,6 +62,13 @@ export const WorkspaceRail: FC<WorkspaceRailProps> = ({
   );
 
   const railRef = useRef<HTMLElement | null>(null);
+  const setRailNode = useCallback(
+    (node: HTMLElement | null) => {
+      railRef.current = node;
+      if (overlayRef) overlayRef.current = node;
+    },
+    [overlayRef]
+  );
   const [scale, setScale] = useState(1);
   const isRendered = !((isFocusSpace || hidden) && !isOverlayOpen);
 
@@ -83,7 +93,7 @@ export const WorkspaceRail: FC<WorkspaceRailProps> = ({
   return (
     <>
     <aside
-      ref={railRef}
+      ref={setRailNode}
       className={`workspace-rail ${isEffectivelyCollapsed ? "is-collapsed" : ""} ${compact ? "is-compact" : ""} ${isOverlayOpen ? "is-overlay" : ""}`}
       aria-label="Primary navigation"
       aria-hidden={isEffectivelyCollapsed}

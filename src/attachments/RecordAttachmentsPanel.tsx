@@ -5,15 +5,27 @@ import {
   useCallback,
   DragEvent as ReactDragEvent,
 } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
-import { AttachmentSummary, formatFileSize, getViewerType, viewerTypeLabel } from "./types";
+import {
+  ChevronDown,
+  ChevronRight,
+} from "lucide-react";
+import {
+  attachmentDisplayTitle,
+  AttachmentSummary,
+  formatFileSize,
+  getViewerType,
+  viewerTypeLabel,
+} from "./types";
 import * as api from "./attachmentsApi";
+import { describeImportOutcome, importDroppedFiles, summarizeImportResults } from "./importFlow";
 import { DocumentPreviewModal } from "./DocumentPreviewModal";
 import { AttachmentDetailsModal } from "./AttachmentDetailsModal";
+import type { ShowNotice } from "../core/notices";
+import { discardReadingState } from "../reader/readingState";
 
 interface RecordAttachmentsPanelProps {
   recordId: string;
-  onShowNotice: (msg: string) => void;
+  onShowNotice: ShowNotice;
   onOpenInReader?: (attachmentId: string, pageNumber: number) => void;
   /** Use the quiet, collapsible section treatment inside the Knowledge Desk rail. */
   compact?: boolean;
@@ -60,18 +72,41 @@ export const RecordAttachmentsPanel: FC<RecordAttachmentsPanelProps> = ({
     return () => window.removeEventListener("dace:attachment-deleted", onAttachmentDeleted);
   }, [loadAttachments]);
 
-  // Handle native file picker import
+  const openImportedAttachment = (attachment: AttachmentSummary) => {
+    if (onOpenInReader) {
+      onOpenInReader(attachment.id, 1);
+    } else {
+      setPreviewAttachment(attachment);
+    }
+  };
+
+  const showImportOutcome = (
+    outcome: Awaited<ReturnType<typeof importDroppedFiles>>,
+    fallbackMessage?: string
+  ) => {
+    const message = describeImportOutcome(outcome) || fallbackMessage;
+    if (!message) return;
+    const first = outcome.results[0]?.attachment;
+    onShowNotice(
+      message,
+      7000,
+      first
+        ? { label: "Open", onClick: () => openImportedAttachment(first) }
+        : undefined
+    );
+  };
+
+  // Handle native file picker import (supports selecting several files)
   const handlePickAndImport = async () => {
     try {
-      const result = await api.pickAndImportAttachment(recordId);
-      if (result) {
-        if (result.is_duplicate) {
-          onShowNotice(`Imported "${result.attachment.file_name}" (deduplicated: already in vault)`);
-        } else {
-          onShowNotice(`Imported and preserved "${result.attachment.file_name}" in managed storage`);
-        }
-        await loadAttachments();
-      }
+      const results = await api.pickAndImportAttachments(recordId);
+      const summary = summarizeImportResults(results);
+      if (!summary?.first) return;
+      await loadAttachments();
+      onShowNotice(summary.message, 7000, {
+        label: "Open",
+        onClick: () => openImportedAttachment(summary.first!.attachment),
+      });
     } catch (err: any) {
       console.error("[RecordAttachmentsPanel] Import error:", err);
       onShowNotice(`Import failed: ${err?.message || err}`);
@@ -99,23 +134,9 @@ export const RecordAttachmentsPanel: FC<RecordAttachmentsPanelProps> = ({
     const files = e.dataTransfer.files;
     if (!files || files.length === 0) return;
 
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      try {
-        const buffer = await file.arrayBuffer();
-        const uint8 = new Uint8Array(buffer);
-        const res = await api.importAttachmentFromBytes(file.name, uint8, recordId);
-        if (res.is_duplicate) {
-          onShowNotice(`"${file.name}" linked (identical file already in storage)`);
-        } else {
-          onShowNotice(`Imported and stored "${file.name}"`);
-        }
-      } catch (err: any) {
-        console.error("Failed importing dropped file:", err);
-        onShowNotice(`Could not import "${file.name}": ${err?.message || err}`);
-      }
-    }
+    const outcome = await importDroppedFiles(files, recordId);
     await loadAttachments();
+    showImportOutcome(outcome);
   };
 
   // Disassociate from this note
@@ -144,7 +165,10 @@ export const RecordAttachmentsPanel: FC<RecordAttachmentsPanelProps> = ({
         await loadAttachments();
         return;
       }
+      discardReadingState(attachmentId);
       setDeleteConfirmId(null);
+      if (previewAttachment?.id === attachmentId) setPreviewAttachment(null);
+      if (detailsAttachmentId === attachmentId) setDetailsAttachmentId(null);
       onShowNotice("Managed document permanently purged from storage");
       window.dispatchEvent(new CustomEvent("dace:attachment-deleted", { detail: attachmentId }));
       await loadAttachments();
@@ -215,6 +239,8 @@ export const RecordAttachmentsPanel: FC<RecordAttachmentsPanelProps> = ({
           <div className="attachments-grid">
             {attachments.map((att) => {
               const type = getViewerType(att.mime_type, att.file_name);
+              const displayTitle = attachmentDisplayTitle(att);
+              const author = att.author?.trim();
               return (
                 <div key={att.id} className="attachment-card">
                   <div className="attachment-card-top">
@@ -233,7 +259,8 @@ export const RecordAttachmentsPanel: FC<RecordAttachmentsPanelProps> = ({
                         type="button"
                         className="icon-action-btn"
                         onClick={() => setDetailsAttachmentId(att.id)}
-                        title="Inspect storage path & SHA-256 hash"
+                        title="Inspect storage path, title & SHA-256 hash"
+                        aria-label={`Inspect ${displayTitle}`}
                       >
                         ⓘ
                       </button>
@@ -242,7 +269,7 @@ export const RecordAttachmentsPanel: FC<RecordAttachmentsPanelProps> = ({
                         className="icon-action-btn danger"
                         onClick={() => setDeleteConfirmId(att.id)}
                         title="Delete document from managed storage"
-                        aria-label={`Delete ${att.file_name} from storage`}
+                        aria-label={`Delete ${displayTitle} from storage`}
                       >
                         ×
                       </button>
@@ -252,10 +279,11 @@ export const RecordAttachmentsPanel: FC<RecordAttachmentsPanelProps> = ({
                   <div
                     className="attachment-filename"
                     onClick={() => setPreviewAttachment(att)}
-                    title={`Preview ${att.file_name}`}
+                    title={`Preview ${displayTitle}`}
                   >
-                    {att.file_name}
+                    {displayTitle}
                   </div>
+                  {author && <div className="attachment-author">{author}</div>}
 
                   <div className="attachment-meta-row">
                     <span className="file-size">{formatFileSize(att.file_size)}</span>
@@ -296,7 +324,8 @@ export const RecordAttachmentsPanel: FC<RecordAttachmentsPanelProps> = ({
                     {deleteConfirmId === att.id ? (
                       <div className="delete-confirm-box">
                         <span className="confirm-warn-text">
-                          Delete from all notes? This removes the file and its highlights from storage.
+                          Delete “{displayTitle}” from all notes? This removes the file and its
+                          highlights from storage.
                         </span>
                         <div className="confirm-btns">
                           <button
@@ -360,6 +389,7 @@ export const RecordAttachmentsPanel: FC<RecordAttachmentsPanelProps> = ({
           attachmentId={detailsAttachmentId}
           onClose={() => setDetailsAttachmentId(null)}
           onShowNotice={onShowNotice}
+          onUpdated={() => void loadAttachments()}
         />
       )}
     </div>

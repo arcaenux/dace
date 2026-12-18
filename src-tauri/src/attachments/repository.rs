@@ -1,4 +1,4 @@
-use rusqlite::{params, Connection, Result};
+use rusqlite::{Connection, Result, params};
 use uuid::Uuid;
 
 use super::models::{Attachment, AttachmentSummary};
@@ -8,9 +8,12 @@ pub struct AttachmentRepository;
 impl AttachmentRepository {
     /// Inserts a new attachment into SQLite, and optionally links it to a record.
     /// If the file is a duplicate (same SHA-256 hash), reuses existing row or links directly.
+    #[allow(clippy::too_many_arguments)]
     pub fn create_or_reuse_attachment(
         conn: &Connection,
         file_name: &str,
+        title: &str,
+        author: Option<&str>,
         mime_type: &str,
         file_size: i64,
         sha256_hash: &str,
@@ -18,11 +21,12 @@ impl AttachmentRepository {
         record_id: Option<&str>,
     ) -> Result<(Attachment, bool /* is_duplicate */), String> {
         let now = chrono::Utc::now().to_rfc3339();
+        let author = author.map(str::trim).filter(|a| !a.is_empty());
 
         // 1. Check if an attachment with the exact same hash already exists
         let existing_opt: Option<Attachment> = conn
             .query_row(
-                "SELECT id, file_name, mime_type, file_size, sha256_hash, storage_path, created_at, updated_at
+                "SELECT id, file_name, title, author, mime_type, file_size, sha256_hash, storage_path, created_at, updated_at
                  FROM attachments
                  WHERE sha256_hash = ?1
                  LIMIT 1",
@@ -31,12 +35,14 @@ impl AttachmentRepository {
                     Ok(Attachment {
                         id: row.get(0)?,
                         file_name: row.get(1)?,
-                        mime_type: row.get(2)?,
-                        file_size: row.get(3)?,
-                        sha256_hash: row.get(4)?,
-                        storage_path: row.get(5)?,
-                        created_at: row.get(6)?,
-                        updated_at: row.get(7)?,
+                        title: row.get(2)?,
+                        author: row.get(3)?,
+                        mime_type: row.get(4)?,
+                        file_size: row.get(5)?,
+                        sha256_hash: row.get(6)?,
+                        storage_path: row.get(7)?,
+                        created_at: row.get(8)?,
+                        updated_at: row.get(9)?,
                     })
                 },
             )
@@ -47,11 +53,13 @@ impl AttachmentRepository {
             None => {
                 let id = Uuid::new_v4().to_string();
                 conn.execute(
-                    "INSERT INTO attachments (id, file_name, mime_type, file_size, sha256_hash, storage_path, created_at, updated_at)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                    "INSERT INTO attachments (id, file_name, title, author, mime_type, file_size, sha256_hash, storage_path, created_at, updated_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
                     params![
                         id,
                         file_name,
+                        title,
+                        author,
                         mime_type,
                         file_size,
                         sha256_hash,
@@ -65,6 +73,8 @@ impl AttachmentRepository {
                 let att = Attachment {
                     id,
                     file_name: file_name.to_string(),
+                    title: title.to_string(),
+                    author: author.map(str::to_string),
                     mime_type: mime_type.to_string(),
                     file_size,
                     sha256_hash: sha256_hash.to_string(),
@@ -88,7 +98,10 @@ impl AttachmentRepository {
                 .unwrap_or(false);
 
             if !record_exists {
-                return Err(format!("Cannot associate attachment: record {} does not exist", rec_id));
+                return Err(format!(
+                    "Cannot associate attachment: record {} does not exist",
+                    rec_id
+                ));
             }
 
             conn.execute(
@@ -106,7 +119,7 @@ impl AttachmentRepository {
     pub fn get_attachment(conn: &Connection, id: &str) -> Result<Option<Attachment>, String> {
         let att = conn
             .query_row(
-                "SELECT id, file_name, mime_type, file_size, sha256_hash, storage_path, created_at, updated_at
+                "SELECT id, file_name, title, author, mime_type, file_size, sha256_hash, storage_path, created_at, updated_at
                  FROM attachments
                  WHERE id = ?1",
                 params![id],
@@ -114,18 +127,42 @@ impl AttachmentRepository {
                     Ok(Attachment {
                         id: row.get(0)?,
                         file_name: row.get(1)?,
-                        mime_type: row.get(2)?,
-                        file_size: row.get(3)?,
-                        sha256_hash: row.get(4)?,
-                        storage_path: row.get(5)?,
-                        created_at: row.get(6)?,
-                        updated_at: row.get(7)?,
+                        title: row.get(2)?,
+                        author: row.get(3)?,
+                        mime_type: row.get(4)?,
+                        file_size: row.get(5)?,
+                        sha256_hash: row.get(6)?,
+                        storage_path: row.get(7)?,
+                        created_at: row.get(8)?,
+                        updated_at: row.get(9)?,
                     })
                 },
             )
             .ok();
 
         Ok(att)
+    }
+
+    /// Updates the user-editable display title and author of an attachment.
+    pub fn update_attachment_metadata(
+        conn: &Connection,
+        attachment_id: &str,
+        title: &str,
+        author: Option<&str>,
+    ) -> Result<Attachment, String> {
+        let author = author.map(str::trim).filter(|a| !a.is_empty());
+        let now = chrono::Utc::now().to_rfc3339();
+        let rows = conn
+            .execute(
+                "UPDATE attachments SET title = ?1, author = ?2, updated_at = ?3 WHERE id = ?4",
+                params![title, author, now, attachment_id],
+            )
+            .map_err(|e| format!("Failed to update attachment metadata: {}", e))?;
+        if rows == 0 {
+            return Err(format!("Attachment {} not found", attachment_id));
+        }
+        Self::get_attachment(conn, attachment_id)?
+            .ok_or_else(|| format!("Attachment {} not found after update", attachment_id))
     }
 
     /// Lists attachments associated with a specific knowledge record
@@ -135,7 +172,7 @@ impl AttachmentRepository {
     ) -> Result<Vec<AttachmentSummary>, String> {
         let mut stmt = conn
             .prepare(
-                "SELECT a.id, a.file_name, a.mime_type, a.file_size, a.sha256_hash, a.created_at,
+                "SELECT a.id, a.file_name, a.title, a.author, a.mime_type, a.file_size, a.sha256_hash, a.created_at,
                         (SELECT COUNT(*) FROM record_attachments ra2 WHERE ra2.attachment_id = a.id) as ref_count
                  FROM attachments a
                  JOIN record_attachments ra ON a.id = ra.attachment_id
@@ -149,11 +186,13 @@ impl AttachmentRepository {
                 Ok(AttachmentSummary {
                     id: row.get(0)?,
                     file_name: row.get(1)?,
-                    mime_type: row.get(2)?,
-                    file_size: row.get(3)?,
-                    sha256_hash: row.get(4)?,
-                    created_at: row.get(5)?,
-                    record_count: row.get(6)?,
+                    title: row.get(2)?,
+                    author: row.get(3)?,
+                    mime_type: row.get(4)?,
+                    file_size: row.get(5)?,
+                    sha256_hash: row.get(6)?,
+                    created_at: row.get(7)?,
+                    record_count: row.get(8)?,
                     file_exists: true, // Will be verified against disk
                 })
             })
@@ -171,7 +210,7 @@ impl AttachmentRepository {
     pub fn list_all_attachments(conn: &Connection) -> Result<Vec<AttachmentSummary>, String> {
         let mut stmt = conn
             .prepare(
-                "SELECT a.id, a.file_name, a.mime_type, a.file_size, a.sha256_hash, a.created_at,
+                "SELECT a.id, a.file_name, a.title, a.author, a.mime_type, a.file_size, a.sha256_hash, a.created_at,
                         (SELECT COUNT(*) FROM record_attachments ra WHERE ra.attachment_id = a.id) as ref_count
                  FROM attachments a
                  ORDER BY a.created_at DESC",
@@ -183,11 +222,13 @@ impl AttachmentRepository {
                 Ok(AttachmentSummary {
                     id: row.get(0)?,
                     file_name: row.get(1)?,
-                    mime_type: row.get(2)?,
-                    file_size: row.get(3)?,
-                    sha256_hash: row.get(4)?,
-                    created_at: row.get(5)?,
-                    record_count: row.get(6)?,
+                    title: row.get(2)?,
+                    author: row.get(3)?,
+                    mime_type: row.get(4)?,
+                    file_size: row.get(5)?,
+                    sha256_hash: row.get(6)?,
+                    created_at: row.get(7)?,
+                    record_count: row.get(8)?,
                     file_exists: true,
                 })
             })

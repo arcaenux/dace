@@ -19,8 +19,8 @@ use crate::attachments::storage::AttachmentStorage;
 use crate::db::{Database, SCHEMA_VERSION};
 
 use super::archive::{
-    extract_backup, safe_join, sanitize_archive_path, sha256_file, BackupManifest,
-    BACKUP_DATABASE_PATH,
+    BACKUP_DATABASE_PATH, BackupManifest, extract_backup, safe_join, sanitize_archive_path,
+    sha256_file,
 };
 use super::service::ProgressCallback;
 
@@ -135,18 +135,29 @@ pub(crate) fn snapshot_archive(
     dest_dir: &Path,
     progress: Option<&ProgressCallback>,
 ) -> Result<(PathBuf, u64, String), String> {
-    fs::create_dir_all(dest_dir)
-        .map_err(|e| format!("Failed to create archive snapshot directory {:?}: {}", dest_dir, e))?;
+    fs::create_dir_all(dest_dir).map_err(|e| {
+        format!(
+            "Failed to create archive snapshot directory {:?}: {}",
+            dest_dir, e
+        )
+    })?;
     let snapshot = dest_dir.join("archive.dacebackup");
     report(
         progress,
         "fingerprint",
-        &format!("Copying and fingerprinting {}…", archive_display_name(archive_path)),
+        &format!(
+            "Copying and fingerprinting {}…",
+            archive_display_name(archive_path)
+        ),
     );
     fs::copy(archive_path, &snapshot)
         .map_err(|e| format!("Failed to snapshot archive {:?}: {}", archive_path, e))?;
-    let (archive_sha256, archive_size) = sha256_file(&snapshot)
-        .map_err(|e| format!("Failed to fingerprint archive snapshot {:?}: {}", snapshot, e))?;
+    let (archive_sha256, archive_size) = sha256_file(&snapshot).map_err(|e| {
+        format!(
+            "Failed to fingerprint archive snapshot {:?}: {}",
+            snapshot, e
+        )
+    })?;
     Ok((snapshot, archive_size, archive_sha256))
 }
 
@@ -183,8 +194,8 @@ fn remove_any(path: &Path) -> Result<(), String> {
     if !path.exists() {
         return Ok(());
     }
-    let meta = fs::symlink_metadata(path)
-        .map_err(|e| format!("Failed to inspect {:?}: {}", path, e))?;
+    let meta =
+        fs::symlink_metadata(path).map_err(|e| format!("Failed to inspect {:?}: {}", path, e))?;
     if meta.is_dir() {
         fs::remove_dir_all(path).map_err(|e| format!("Failed to remove {:?}: {}", path, e))
     } else {
@@ -193,15 +204,15 @@ fn remove_any(path: &Path) -> Result<(), String> {
 }
 
 fn copy_any(src: &Path, dest: &Path) -> Result<(), String> {
-    let meta = fs::symlink_metadata(src)
-        .map_err(|e| format!("Failed to inspect {:?}: {}", src, e))?;
+    let meta =
+        fs::symlink_metadata(src).map_err(|e| format!("Failed to inspect {:?}: {}", src, e))?;
     if meta.file_type().is_symlink() {
         return Err(format!("Refusing to copy symlink: {:?}", src));
     }
     if meta.is_dir() {
         fs::create_dir_all(dest).map_err(|e| format!("Failed to create {:?}: {}", dest, e))?;
-        for entry in fs::read_dir(src)
-            .map_err(|e| format!("Failed to read directory {:?}: {}", src, e))?
+        for entry in
+            fs::read_dir(src).map_err(|e| format!("Failed to read directory {:?}: {}", src, e))?
         {
             let entry = entry.map_err(|e| format!("Failed to read directory entry: {}", e))?;
             copy_any(&entry.path(), &dest.join(entry.file_name()))?;
@@ -222,8 +233,7 @@ fn copy_any(src: &Path, dest: &Path) -> Result<(), String> {
 /// The destination must not already exist.
 fn move_any(src: &Path, dest: &Path) -> Result<(), String> {
     if let Some(parent) = dest.parent() {
-        fs::create_dir_all(parent)
-            .map_err(|e| format!("Failed to create {:?}: {}", parent, e))?;
+        fs::create_dir_all(parent).map_err(|e| format!("Failed to create {:?}: {}", parent, e))?;
     }
     match fs::rename(src, dest) {
         Ok(()) => Ok(()),
@@ -246,8 +256,8 @@ fn copy_directory_filtered(src: &Path, dest: &Path) -> Result<(), String> {
         return Ok(());
     }
     fs::create_dir_all(dest).map_err(|e| format!("Failed to create {:?}: {}", dest, e))?;
-    for entry in fs::read_dir(src)
-        .map_err(|e| format!("Failed to read directory {:?}: {}", src, e))?
+    for entry in
+        fs::read_dir(src).map_err(|e| format!("Failed to read directory {:?}: {}", src, e))?
     {
         let entry = entry.map_err(|e| format!("Failed to read directory entry: {}", e))?;
         let name = entry.file_name();
@@ -266,12 +276,19 @@ fn copy_directory_filtered(src: &Path, dest: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn count_table(conn: &Connection, table: &str, schema_version: i64, min_schema: i64) -> Result<i64, String> {
+fn count_table(
+    conn: &Connection,
+    table: &str,
+    schema_version: i64,
+    min_schema: i64,
+) -> Result<i64, String> {
     if schema_version < min_schema {
         return Ok(0);
     }
-    conn.query_row(&format!("SELECT COUNT(*) FROM {}", table), [], |row| row.get(0))
-        .map_err(|e| format!("Failed to count {} rows: {}", table, e))
+    conn.query_row(&format!("SELECT COUNT(*) FROM {}", table), [], |row| {
+        row.get(0)
+    })
+    .map_err(|e| format!("Failed to count {} rows: {}", table, e))
 }
 
 fn required_tables(schema_version: i64) -> Vec<&'static str> {
@@ -287,6 +304,12 @@ fn required_tables(schema_version: i64) -> Vec<&'static str> {
         tables.push("highlights");
         tables.push("annotations");
         tables.push("highlight_records");
+    }
+    if schema_version >= 5 {
+        tables.push("app_settings");
+    }
+    if schema_version >= 6 {
+        tables.push("reading_state");
     }
     tables
 }
@@ -435,7 +458,12 @@ fn inspect_extracted(
                     "attachments",
                     index + 1,
                     total,
-                    &format!("Verifying restored attachment {}/{}: {}", index + 1, total, row.file_name),
+                    &format!(
+                        "Verifying restored attachment {}/{}: {}",
+                        index + 1,
+                        total,
+                        row.file_name
+                    ),
                 );
             }
             let entry = manifest
@@ -486,7 +514,8 @@ fn inspect_extracted(
         }
     } else if !manifest.attachments.is_empty() {
         return Err(
-            "Archive lists managed attachments but its database has no attachment schema".to_string(),
+            "Archive lists managed attachments but its database has no attachment schema"
+                .to_string(),
         );
     }
 
@@ -537,9 +566,17 @@ pub fn inspect_archive_with_progress(
     let result = (|| {
         let (stable_archive, archive_size, archive_sha256) =
             snapshot_archive(archive_path, &inspect_dir, progress)?;
-        report(progress, "extract", "Extracting archive into isolated inspection area…");
+        report(
+            progress,
+            "extract",
+            "Extracting archive into isolated inspection area…",
+        );
         let manifest = extract_backup(&stable_archive, &inspect_dir)?;
-        report(progress, "verify", "Verifying database and attachment integrity…");
+        report(
+            progress,
+            "verify",
+            "Verifying database and attachment integrity…",
+        );
         inspect_extracted(
             &inspect_dir,
             &manifest,
@@ -559,8 +596,12 @@ fn snapshot_current_database(current_db: &Path, dest: &Path) -> Result<(), Strin
         fs::create_dir_all(parent)
             .map_err(|e| format!("Failed to create recovery directory {:?}: {}", parent, e))?;
     }
-    let source = Connection::open(current_db)
-        .map_err(|e| format!("Failed to open current database for recovery snapshot: {}", e))?;
+    let source = Connection::open(current_db).map_err(|e| {
+        format!(
+            "Failed to open current database for recovery snapshot: {}",
+            e
+        )
+    })?;
     let mut dest_conn = Connection::open(dest)
         .map_err(|e| format!("Failed to create recovery database snapshot: {}", e))?;
     {
@@ -591,7 +632,14 @@ pub fn prepare_restore(
     current_db_path: Option<&Path>,
     progress: Option<&ProgressCallback>,
 ) -> Result<RestoreStartResult, String> {
-    prepare_restore_checked(app_data_dir, archive_path, current_db_path, progress, None, None)
+    prepare_restore_checked(
+        app_data_dir,
+        archive_path,
+        current_db_path,
+        progress,
+        None,
+        None,
+    )
 }
 
 /// Same as [`prepare_restore`], but refuses to stage an archive that changed after
@@ -628,7 +676,11 @@ pub fn prepare_restore_checked(
     // path is kept only for display and marker metadata.
     let snapshot_dir = safe_join(
         app_data_dir,
-        &format!("{}/.preview-{}", RESTORE_STAGING_DIR, uuid::Uuid::new_v4().simple()),
+        &format!(
+            "{}/.preview-{}",
+            RESTORE_STAGING_DIR,
+            uuid::Uuid::new_v4().simple()
+        ),
     )?;
     let result = (|| {
         let (stable_archive, archive_size, archive_sha256) =
@@ -683,7 +735,11 @@ fn prepare_restore_inner(
         report(progress, "validate", "Validating backup archive…");
         let manifest = extract_backup(archive_path, &staging_dir)?;
 
-        report(progress, "verify", "Verifying restored database and attachments…");
+        report(
+            progress,
+            "verify",
+            "Verifying restored database and attachments…",
+        );
         let preview = inspect_extracted(
             &staging_dir,
             &manifest,
@@ -693,7 +749,11 @@ fn prepare_restore_inner(
             progress.map(|p| p as &dyn Fn(&str, usize, usize, &str)),
         )?;
 
-        report(progress, "recovery", "Creating recovery snapshot of current data…");
+        report(
+            progress,
+            "recovery",
+            "Creating recovery snapshot of current data…",
+        );
         fs::create_dir_all(&recovery_dir)
             .map_err(|e| format!("Failed to create recovery directory: {}", e))?;
 
@@ -745,7 +805,11 @@ fn prepare_restore_inner(
         };
         write_json_atomic(&marker_path, &pending)?;
 
-        report(progress, "prepared", "Restore prepared. Restart required to apply it safely.");
+        report(
+            progress,
+            "prepared",
+            "Restore prepared. Restart required to apply it safely.",
+        );
         Ok(RestoreStartResult {
             preview,
             restart_required: true,
@@ -995,7 +1059,12 @@ fn apply_files(
 
     // Defensive: never allow stale WAL/SHM from the previous environment to
     // remain beside the restored database file.
-    for name in ["dace.db-wal", "dace.db-shm", "novadome.db-wal", "novadome.db-shm"] {
+    for name in [
+        "dace.db-wal",
+        "dace.db-shm",
+        "novadome.db-wal",
+        "novadome.db-shm",
+    ] {
         let stale = app_data_dir.join(name);
         if stale.exists() {
             remove_any(&stale)?;
@@ -1020,10 +1089,7 @@ fn apply_files(
     Ok(())
 }
 
-fn success_outcome(
-    pending: &PendingRestore,
-    recovery_dir: &Path,
-) -> RestoreOutcome {
+fn success_outcome(pending: &PendingRestore, recovery_dir: &Path) -> RestoreOutcome {
     RestoreOutcome {
         success: true,
         message: format!(
@@ -1257,7 +1323,12 @@ pub fn record_startup_restore_error(app_data_dir: &Path, error: &str) -> Result<
         archive_path: None,
         record_count: None,
         attachment_count: None,
-        recovery_dir: Some(app_data_dir.join(RESTORE_RECOVERY_DIR).to_string_lossy().to_string()),
+        recovery_dir: Some(
+            app_data_dir
+                .join(RESTORE_RECOVERY_DIR)
+                .to_string_lossy()
+                .to_string(),
+        ),
         completed_at: now_rfc3339(),
     };
     write_json_atomic(&app_data_dir.join(RESTORE_RESULT_FILE), &outcome)?;
@@ -1330,9 +1401,12 @@ pub fn confirm_startup_restore(
 
         for row in read_attachment_rows(&conn)? {
             let relative = sanitize_archive_path(&row.storage_path)?;
-            let path = storage
-                .resolve_path(&relative)
-                .map_err(|e| format!("Restored attachment '{}' could not be resolved: {}", row.file_name, e))?;
+            let path = storage.resolve_path(&relative).map_err(|e| {
+                format!(
+                    "Restored attachment '{}' could not be resolved: {}",
+                    row.file_name, e
+                )
+            })?;
             let (hash, size) = sha256_file(&path).map_err(|e| {
                 format!(
                     "Restored attachment '{}' could not be verified: {}",
@@ -1354,10 +1428,10 @@ pub fn confirm_startup_restore(
         outcome.message = format!(
             "CRITICAL: restored data failed verification after startup ({}). Dace is running with unverified data; close Dace and restore the recovery snapshot at {} manually or choose another backup.",
             err,
-            outcome
-                .recovery_dir
-                .clone()
-                .unwrap_or_else(|| app_data_dir.join(RESTORE_RECOVERY_DIR).to_string_lossy().to_string())
+            outcome.recovery_dir.clone().unwrap_or_else(|| app_data_dir
+                .join(RESTORE_RECOVERY_DIR)
+                .to_string_lossy()
+                .to_string())
         );
         outcome.record_count = None;
         outcome.attachment_count = None;

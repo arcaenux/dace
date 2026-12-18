@@ -244,9 +244,11 @@ test("10. Focus Space removes window chrome and top bar drag handles", () => {
   assert.match(controls, /if \(isFocusSpace\) return null/);
   assert.match(shell, /<WindowControls isFocusSpace=\{isFocusSpace\} \/>/);
 
-  assert.ok(
-    !topBar.includes('className="workspace-topbar" role="banner" data-tauri-drag-region')
+  assert.match(
+    topBar,
+    /className="workspace-topbar" role="banner" data-tauri-drag-region="true"/
   );
+  assert.match(topBar, /className="topbar-left" data-tauri-drag-region="deep"/);
   assert.match(topBar, /className="topbar-meta" data-tauri-drag-region="false"/);
   assert.equal(
     (topBar.match(/data-tauri-drag-region="false"/g) ?? []).length,

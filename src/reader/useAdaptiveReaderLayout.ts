@@ -22,6 +22,7 @@ interface AdaptiveReaderLayout {
   isNarrow: boolean;
   chrome: ReaderChromeState;
   setMode: (mode: ReaderMode) => void;
+  applyDocumentMode: (mode: ReaderMode | null) => ReaderMode;
   setRatio: (ratio: number) => void;
   restoreNavigation: () => void;
   toggleHeader: () => void;
@@ -46,8 +47,12 @@ export function useAdaptiveReaderLayout(
   const [optimisticRatio, setOptimisticRatio] = useState<number>(
     () => settings.workspace.readerSplitRatio
   );
+  // A document's saved layout pins the mode until another document is opened.
+  // Settings/default hydration must never overwrite a restored document layout.
+  const documentModeOverrideRef = useRef<ReaderMode | null>(null);
 
   useEffect(() => {
+    if (documentModeOverrideRef.current !== null) return;
     setOptimisticMode(settings.workspace.readerDefaultMode);
   }, [settings.workspace.readerDefaultMode]);
 
@@ -126,10 +131,22 @@ export function useAdaptiveReaderLayout(
   const setMode = useCallback(
     (next: ReaderMode) => {
       if (!isReaderMode(next)) return;
+      documentModeOverrideRef.current = next;
       setOptimisticMode(next);
       queuePatch({ readerDefaultMode: next });
     },
     [queuePatch]
+  );
+
+  const applyDocumentMode = useCallback(
+    (next: ReaderMode | null): ReaderMode => {
+      const valid = isReaderMode(next) ? next : null;
+      documentModeOverrideRef.current = valid;
+      const resolved = valid ?? settings.workspace.readerDefaultMode;
+      setOptimisticMode(resolved);
+      return resolved;
+    },
+    [settings.workspace.readerDefaultMode]
   );
 
   const setRatio = useCallback(
@@ -158,6 +175,7 @@ export function useAdaptiveReaderLayout(
     isNarrow,
     chrome,
     setMode,
+    applyDocumentMode,
     setRatio,
     restoreNavigation,
     toggleHeader,

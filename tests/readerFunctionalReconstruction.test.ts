@@ -191,7 +191,7 @@ test("7. PDF viewer destroys resources, cancels text layer and avoids callback-d
   assert.match(source, /loadedDoc\?\.destroy/);
   assert.match(source, /activeTextLayer\?\.cancel/);
   assert.match(source, /activePage\?\.cleanup/);
-  assert.match(source, /\}\s*,\s*\[dataUrl\]\);/, "load effect must depend only on dataUrl");
+  assert.match(source, /\}\s*,\s*\[pdfBytes\]\);/, "load effect must depend only on raw pdfBytes");
   assert.match(source, /export const PdfViewer = memo/);
   assert.ok(!source.includes("highlight.is_stale &&"), "stale highlights must not be painted");
   assert.match(source, /if \(event\.defaultPrevented\) return;/, "handled shortcuts must not also change pages");

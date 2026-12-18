@@ -50,7 +50,7 @@ export function pdfSourceFromDataUrl(url: string): string | { data: Uint8Array }
 }
 
 interface PdfViewerProps {
-  dataUrl: string;
+  pdfBytes: Uint8Array | null;
   attachmentId: string;
   documentTitle: string;
   highlights: Highlight[];
@@ -85,7 +85,7 @@ interface SelectionCapture {
 }
 
 const PdfViewerComponent: FC<PdfViewerProps> = ({
-  dataUrl,
+  pdfBytes,
   attachmentId,
   documentTitle,
   highlights,
@@ -129,10 +129,34 @@ const PdfViewerComponent: FC<PdfViewerProps> = ({
   const totalPagesRef = useRef(totalPages);
   const highlightsRef = useRef(highlights);
   const restoredScrollRef = useRef(false);
+  const pendingInitialScrollTopRef = useRef<number | null>(null);
+  const scrollRestoreFrameRef = useRef<number | null>(null);
   const lastPageRef = useRef(currentPage);
   const scrollFrameRef = useRef<number | null>(null);
-  // Scroll restoration is a one-time mount concern, not a render input.
+  const lastInitialScrollTopPropRef = useRef(initialScrollTop);
   const initialScrollTopRef = useRef(initialScrollTop);
+  if (!restoredScrollRef.current) {
+    initialScrollTopRef.current = initialScrollTop;
+  }
+  useEffect(() => {
+    if (lastInitialScrollTopPropRef.current === initialScrollTop) return;
+    lastInitialScrollTopPropRef.current = initialScrollTop;
+    initialScrollTopRef.current = initialScrollTop;
+    if (!restoredScrollRef.current) return;
+    // Disk hydration can arrive after the cached page has rendered. Hold the
+    // offset until the next frame unless a page render is already taking over.
+    pendingInitialScrollTopRef.current = initialScrollTop;
+    if (scrollRestoreFrameRef.current !== null) {
+      cancelAnimationFrame(scrollRestoreFrameRef.current);
+    }
+    scrollRestoreFrameRef.current = requestAnimationFrame(() => {
+      scrollRestoreFrameRef.current = null;
+      const target = pendingInitialScrollTopRef.current;
+      if (target === null) return;
+      pendingInitialScrollTopRef.current = null;
+      if (containerRef.current) containerRef.current.scrollTop = target;
+    });
+  }, [initialScrollTop]);
 
   const callbacksRef = useRef({
     onPageChange,
@@ -177,14 +201,14 @@ const PdfViewerComponent: FC<PdfViewerProps> = ({
   // 1. Load the document. Callback props are read through refs so an inline
   // parent callback can never restart parsing/loading on an unrelated render.
   useEffect(() => {
-    if (!dataUrl) return;
+    if (!pdfBytes || pdfBytes.byteLength === 0) return;
     let cancelled = false;
     let loadingTask: any = null;
     let loadedDoc: pdfjsLib.PDFDocumentProxy | null = null;
 
     async function loadPdf() {
       try {
-        loadingTask = pdfjsLib.getDocument(pdfSourceFromDataUrl(dataUrl));
+        loadingTask = pdfjsLib.getDocument({ data: pdfBytes! });
         const documentProxy = await loadingTask.promise;
         loadedDoc = documentProxy;
         if (cancelled) {
@@ -223,7 +247,7 @@ const PdfViewerComponent: FC<PdfViewerProps> = ({
       const teardown = loadedDoc?.destroy?.() || loadingTask?.destroy?.();
       void teardown?.catch?.(() => {});
     };
-  }, [dataUrl]);
+  }, [pdfBytes]);
 
   // 2. Render only the active page, and cancel all async work on cleanup.
   useEffect(() => {
@@ -261,10 +285,17 @@ const PdfViewerComponent: FC<PdfViewerProps> = ({
           pageContainerRef.current.style.height = `${Math.floor(viewport.height)}px`;
         }
 
-        if (!restoredScrollRef.current && containerRef.current && initialScrollTopRef.current > 0) {
-          containerRef.current.scrollTop = initialScrollTopRef.current;
+        const pendingScrollTop = pendingInitialScrollTopRef.current;
+        if (!restoredScrollRef.current || pendingScrollTop !== null) {
+          const targetScrollTop = pendingScrollTop ?? initialScrollTopRef.current;
+          if (containerRef.current) containerRef.current.scrollTop = targetScrollTop;
+          restoredScrollRef.current = true;
+          pendingInitialScrollTopRef.current = null;
+          if (scrollRestoreFrameRef.current !== null) {
+            cancelAnimationFrame(scrollRestoreFrameRef.current);
+            scrollRestoreFrameRef.current = null;
+          }
         }
-        restoredScrollRef.current = true;
 
         const renderTask = activePage.render({
           canvasContext: context,
@@ -354,8 +385,17 @@ const PdfViewerComponent: FC<PdfViewerProps> = ({
   // saved position on mount is handled by initialScrollTop above.
   useEffect(() => {
     if (lastPageRef.current !== currentPage) {
-      containerRef.current?.scrollTo({ top: 0 });
       lastPageRef.current = currentPage;
+      if (pendingInitialScrollTopRef.current !== null) {
+        // The page render effect applies the hydrated offset once the new
+        // page dimensions exist, so cancel the standalone restore frame.
+        if (scrollRestoreFrameRef.current !== null) {
+          cancelAnimationFrame(scrollRestoreFrameRef.current);
+          scrollRestoreFrameRef.current = null;
+        }
+      } else {
+        containerRef.current?.scrollTo({ top: 0 });
+      }
     }
   }, [currentPage]);
 
@@ -373,12 +413,16 @@ const PdfViewerComponent: FC<PdfViewerProps> = ({
     return () => {
       element.removeEventListener("scroll", onScroll);
       if (scrollFrameRef.current !== null) cancelAnimationFrame(scrollFrameRef.current);
+      if (scrollRestoreFrameRef.current !== null) {
+        cancelAnimationFrame(scrollRestoreFrameRef.current);
+        scrollRestoreFrameRef.current = null;
+      }
     };
   }, []);
 
   useEffect(() => {
     setSelectionRange(null);
-  }, [currentPage, scale, dataUrl]);
+  }, [currentPage, scale, pdfBytes]);
 
   const clearSelection = useCallback(() => {
     setSelectionRange(null);

@@ -1,6 +1,8 @@
 export interface AttachmentSummary {
   id: string;
   file_name: string;
+  title: string;
+  author: string | null;
   mime_type: string;
   file_size: number;
   sha256_hash: string;
@@ -12,6 +14,8 @@ export interface AttachmentSummary {
 export interface AttachmentDetails {
   id: string;
   file_name: string;
+  title: string;
+  author: string | null;
   mime_type: string;
   file_size: number;
   sha256_hash: string;
@@ -21,6 +25,12 @@ export interface AttachmentDetails {
   file_exists: boolean;
   integrity_ok: boolean;
   associated_records: string[];
+}
+
+export interface UpdateAttachmentMetadataInput {
+  attachment_id: string;
+  title: string;
+  author: string | null;
 }
 
 export interface ImportAttachmentResult {
@@ -40,6 +50,28 @@ export type SupportedViewerType =
 
 const WORD_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const SLIDES_MIME = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+
+/** Derive a friendly title from a filename, matching the backend fallback. */
+export function titleFromFileName(fileName: string): string {
+  const trimmed = fileName.trim();
+  if (!trimmed) return "Untitled document";
+  const slash = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
+  const base = trimmed.slice(slash + 1);
+  const dot = base.lastIndexOf(".");
+  const rawStem = dot > 0 ? base.slice(0, dot) : base;
+  const stem = rawStem.trim() || base;
+  const spaced = stem.replace(/[_-]/g, " ");
+  const collapsed = spaced.split(/\s+/).filter(Boolean).join(" ");
+  return collapsed || trimmed;
+}
+
+/** Every user-facing document label uses the title, with a filename fallback. */
+export function attachmentDisplayTitle(
+  attachment: Pick<AttachmentSummary, "title" | "file_name">
+): string {
+  const title = typeof attachment.title === "string" ? attachment.title.trim() : "";
+  return title || attachment.file_name.trim() || "Untitled document";
+}
 
 export function getViewerType(mimeType: string, fileName: string): SupportedViewerType {
   const lowerName = fileName.toLowerCase();

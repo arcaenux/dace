@@ -26,7 +26,10 @@ import {
 } from "lucide-react";
 import logoDarkUrl from "../assets/brand/logo.png";
 import logoLightUrl from "../assets/brand/logo-light.png";
-import { AttachmentSummary } from "../attachments/types.ts";
+import {
+  attachmentDisplayTitle,
+  AttachmentSummary,
+} from "../attachments/types.ts";
 import { useDismissable } from "../core/useDismissable";
 import { useSettings } from "../settings/SettingsContext";
 import { ReaderMode } from "./readerLayout";
@@ -149,7 +152,7 @@ export const ReaderToolbar: FC<ReaderToolbarProps> = ({
     <header
       className="reader-toolbar"
       aria-label="Research Reader controls"
-      data-tauri-drag-region={!isFocusSpace ? "true" : "false"}
+      data-tauri-drag-region={!isFocusSpace ? "deep" : "false"}
     >
       <div className="reader-toolbar-group reader-toolbar-start" data-tauri-drag-region="false">
         {showBrand && (
@@ -178,7 +181,9 @@ export const ReaderToolbar: FC<ReaderToolbarProps> = ({
             data-tauri-drag-region="false"
           >
             <FileText size={13} strokeWidth={1.8} />
-            <span>{activeAttachment ? activeAttachment.file_name : "No document"}</span>
+            <span>
+              {activeAttachment ? attachmentDisplayTitle(activeAttachment) : "No document"}
+            </span>
             <ChevronDown size={12} strokeWidth={1.8} />
           </button>
 
@@ -199,7 +204,9 @@ export const ReaderToolbar: FC<ReaderToolbarProps> = ({
                 documents.map((document) =>
                   confirmDeleteId === document.id ? (
                     <div key={document.id} className="reader-doc-confirm" role="group" aria-label="Confirm delete">
-                      <span>Delete “{document.file_name}” and its highlights?</span>
+                      <span>
+                        Delete “{attachmentDisplayTitle(document)}” and its highlights?
+                      </span>
                       <div className="reader-doc-confirm-actions">
                         <button type="button" onClick={() => setConfirmDeleteId(null)}>
                           Cancel
@@ -234,17 +241,17 @@ export const ReaderToolbar: FC<ReaderToolbarProps> = ({
                           onPickDocument(document);
                           onDocPickerToggle();
                         }}
-                        title={document.file_name}
+                        title={attachmentDisplayTitle(document)}
                       >
-                        <span>{document.file_name}</span>
+                        <span>{attachmentDisplayTitle(document)}</span>
                       </button>
                       {onDeleteDocument && (
                         <button
                           type="button"
                           className="reader-doc-delete"
                           onClick={() => setConfirmDeleteId(document.id)}
-                          title={`Delete ${document.file_name}`}
-                          aria-label={`Delete ${document.file_name}`}
+                          title={`Delete ${attachmentDisplayTitle(document)}`}
+                          aria-label={`Delete ${attachmentDisplayTitle(document)}`}
                         >
                           <Trash2 size={12} strokeWidth={1.8} aria-hidden="true" />
                         </button>

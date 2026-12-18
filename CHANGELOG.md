@@ -9,6 +9,23 @@ and Dace uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- The Research Reader remembers where you were in each document, including
+  the page, zoom, fit width, scroll position and layout. Reading positions are
+  stored in the library database, included in backups, and flushed when Dace
+  closes
+- Large PDFs up to 500 MB can be read in Dace without being copied through a
+  base64 data URL
+- Document details now include a title and author. Word and PowerPoint files
+  import the title and author from their document properties, and both can be
+  corrected from the Reader's Info tab or the attachment details window. The
+  title is shown across the Reader, Knowledge Desk, previews and excerpts while
+  the original filename stays visible. Existing documents receive titles
+  derived from their filenames
+- Import several documents at once from the file picker, by dropping files on
+  the Dace window, or by path. A summary notice reports imported files and
+  duplicates, with an **Open** action for the first imported document
+
 ### Changed
 - The Research Reader and the document preview show Markdown, Word and
   PowerPoint files formatted: real headings, bullet and numbered lists,
@@ -20,6 +37,12 @@ and Dace uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   editors and selected text keep it for Cut, Copy and Paste
 
 ### Fixed
+- The window can be dragged from empty areas of the top bar and Reader toolbar
+  without making buttons or fields start a drag
+- The floating navigation rail overlay closes when you click outside it or
+  choose a workspace
+- A restored reading position now applies after the PDF has loaded, including
+  when only the scroll position changed
 - Knowledge Desk: after opening a record from Home, the Reader or the Graph,
   choosing another record in the Library opened it for a moment and then
   jumped back. The record you pick now stays open

@@ -1,13 +1,162 @@
 import { invoke } from "@tauri-apps/api/core";
 import { isTauriEnvironment } from "../focus/tauriWindow.ts";
-import type {
-  AttachmentDetails,
-  AttachmentSummary,
-  ImportAttachmentResult,
+import {
+  attachmentDisplayTitle,
+  titleFromFileName,
+  type AttachmentDetails,
+  type AttachmentSummary,
+  type ImportAttachmentResult,
+  type UpdateAttachmentMetadataInput,
 } from "./types.ts";
 
 // In-memory fallback storage for standard browser dev testing when Tauri IPC is unavailable
 let fallbackAttachments: AttachmentDetails[] = [];
+const fallbackBytes = new Map<string, Uint8Array>();
+let fallbackSequence = 0;
+
+const MAX_EXPLICIT_METADATA_CHARS = 300;
+
+function mimeTypeForFileName(fileName: string): string {
+  const lower = fileName.toLowerCase();
+  if (lower.endsWith(".md") || lower.endsWith(".markdown")) return "text/markdown";
+  if (lower.endsWith(".pdf")) return "application/pdf";
+  if (lower.endsWith(".png")) return "image/png";
+  if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+  if (lower.endsWith(".webp")) return "image/webp";
+  if (lower.endsWith(".txt")) return "text/plain";
+  if (lower.endsWith(".json")) return "application/json";
+  if (lower.endsWith(".csv")) return "text/csv";
+  if (lower.endsWith(".docx")) {
+    return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  }
+  if (lower.endsWith(".pptx")) {
+    return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+  }
+  return "application/octet-stream";
+}
+
+function baseNameFromPath(sourcePath: string): string {
+  const cleaned = sourcePath.trim().replace(/[\\/]+$/, "");
+  const parts = cleaned.split(/[\\/]/);
+  return parts[parts.length - 1] || "Untitled document";
+}
+
+function summaryFromDetails(details: AttachmentDetails): AttachmentSummary {
+  return {
+    id: details.id,
+    file_name: details.file_name,
+    title: details.title,
+    author: details.author,
+    mime_type: details.mime_type,
+    file_size: details.file_size,
+    sha256_hash: details.sha256_hash,
+    created_at: details.created_at,
+    record_count: details.associated_records.length,
+    file_exists: details.file_exists,
+  };
+}
+
+function cloneDetails(details: AttachmentDetails): AttachmentDetails {
+  return {
+    ...details,
+    associated_records: [...details.associated_records],
+  };
+}
+
+function createFallbackImport(options: {
+  fileName: string;
+  size: number;
+  recordId?: string;
+  mimeType?: string;
+  title?: string;
+  author?: string | null;
+  bytes?: Uint8Array;
+}): ImportAttachmentResult {
+  const now = new Date().toISOString();
+  fallbackSequence += 1;
+  const id = `web-att-${Date.now()}-${fallbackSequence}`;
+  const fileName = options.fileName;
+  const mimeType = options.mimeType || mimeTypeForFileName(fileName);
+  const sha256 = `samplehash-${Date.now()}-${fallbackSequence}`;
+  const title = options.title?.trim() || titleFromFileName(fileName);
+  const author = options.author?.trim() || null;
+  const extension = fileName.includes(".") ? fileName.split(".").pop() || "bin" : "bin";
+  const summary: AttachmentSummary = {
+    id,
+    file_name: fileName,
+    title,
+    author,
+    mime_type: mimeType,
+    file_size: options.size,
+    sha256_hash: sha256,
+    created_at: now,
+    record_count: options.recordId ? 1 : 0,
+    file_exists: true,
+  };
+  const details: AttachmentDetails = {
+    ...summary,
+    storage_path: `${sha256.slice(0, 2)}/${sha256}.${extension}`,
+    updated_at: now,
+    integrity_ok: true,
+    associated_records: options.recordId ? [options.recordId] : [],
+  };
+  fallbackAttachments.unshift(details);
+  if (options.bytes) {
+    fallbackBytes.set(id, new Uint8Array(options.bytes));
+  }
+  return {
+    attachment: summary,
+    is_duplicate: false,
+    associated_record_id: options.recordId || null,
+  };
+}
+
+/** Normalize IPC/raw byte payloads (ArrayBuffer, typed view or number array). */
+export function normalizeAttachmentBytes(value: unknown): Uint8Array {
+  if (value instanceof Uint8Array) return value;
+  if (
+    value instanceof ArrayBuffer ||
+    Object.prototype.toString.call(value) === "[object ArrayBuffer]"
+  ) {
+    return new Uint8Array(value as ArrayBuffer);
+  }
+  if (ArrayBuffer.isView(value)) {
+    return new Uint8Array(
+      value.buffer as ArrayBuffer,
+      value.byteOffset,
+      value.byteLength
+    );
+  }
+  if (Array.isArray(value)) {
+    return Uint8Array.from(value, (entry) => {
+      if (typeof entry !== "number" || !Number.isFinite(entry)) {
+        throw new TypeError("Attachment bytes must be finite numbers");
+      }
+      return Math.trunc(entry) & 0xff;
+    });
+  }
+  if (value == null) return new Uint8Array(0);
+  throw new TypeError("Unsupported attachment byte payload");
+}
+
+export async function pickAndImportAttachments(
+  recordId?: string
+): Promise<ImportAttachmentResult[]> {
+  if (isTauriEnvironment()) {
+    return await invoke<ImportAttachmentResult[]>("pick_and_import_attachments", {
+      recordId: recordId || null,
+    });
+  }
+
+  return [
+    createFallbackImport({
+      fileName: "sample_paper.pdf",
+      size: Math.round(1024 * 1024 * 2.4),
+      mimeType: "application/pdf",
+      recordId,
+    }),
+  ];
+}
 
 export async function pickAndImportAttachment(
   recordId?: string
@@ -18,34 +167,8 @@ export async function pickAndImportAttachment(
     });
   }
 
-  // Fallback for browser testing
-  const now = new Date().toISOString();
-  const id = `web-att-${Date.now()}`;
-  const mockSummary: AttachmentSummary = {
-    id,
-    file_name: "sample_paper.pdf",
-    mime_type: "application/pdf",
-    file_size: 1024 * 1024 * 2.4, // 2.4 MB
-    sha256_hash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    created_at: now,
-    record_count: recordId ? 1 : 0,
-    file_exists: true,
-  };
-
-  const details: AttachmentDetails = {
-    ...mockSummary,
-    storage_path: `e3/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855.pdf`,
-    updated_at: now,
-    integrity_ok: true,
-    associated_records: recordId ? [recordId] : [],
-  };
-  fallbackAttachments.unshift(details);
-
-  return {
-    attachment: mockSummary,
-    is_duplicate: false,
-    associated_record_id: recordId || null,
-  };
+  const results = await pickAndImportAttachments(recordId);
+  return results[0] ?? null;
 }
 
 export async function importAttachmentFromPath(
@@ -59,8 +182,13 @@ export async function importAttachmentFromPath(
     });
   }
 
-  const res = await pickAndImportAttachment(recordId);
-  return res!;
+  const fileName = baseNameFromPath(sourcePath);
+  return createFallbackImport({
+    fileName,
+    size: 0,
+    recordId,
+    bytes: new Uint8Array(0),
+  });
 }
 
 export async function importAttachmentFromBytes(
@@ -76,37 +204,13 @@ export async function importAttachmentFromBytes(
     });
   }
 
-  const now = new Date().toISOString();
-  const id = `web-att-${Date.now()}`;
-  const mockSummary: AttachmentSummary = {
-    id,
-    file_name: fileName,
-    mime_type: fileName.endsWith(".md")
-      ? "text/markdown"
-      : fileName.endsWith(".png")
-      ? "image/png"
-      : "application/octet-stream",
-    file_size: data.length,
-    sha256_hash: "samplehash" + Date.now(),
-    created_at: now,
-    record_count: recordId ? 1 : 0,
-    file_exists: true,
-  };
-
-  const details: AttachmentDetails = {
-    ...mockSummary,
-    storage_path: `ff/${mockSummary.sha256_hash}.${fileName.split(".").pop() || "bin"}`,
-    updated_at: now,
-    integrity_ok: true,
-    associated_records: recordId ? [recordId] : [],
-  };
-  fallbackAttachments.unshift(details);
-
-  return {
-    attachment: mockSummary,
-    is_duplicate: false,
-    associated_record_id: recordId || null,
-  };
+  const bytes = new Uint8Array(data);
+  return createFallbackImport({
+    fileName,
+    size: bytes.length,
+    recordId,
+    bytes,
+  });
 }
 
 export async function getRecordAttachments(recordId: string): Promise<AttachmentSummary[]> {
@@ -116,16 +220,7 @@ export async function getRecordAttachments(recordId: string): Promise<Attachment
 
   return fallbackAttachments
     .filter((a) => a.associated_records.includes(recordId))
-    .map((a) => ({
-      id: a.id,
-      file_name: a.file_name,
-      mime_type: a.mime_type,
-      file_size: a.file_size,
-      sha256_hash: a.sha256_hash,
-      created_at: a.created_at,
-      record_count: a.associated_records.length,
-      file_exists: a.file_exists,
-    }));
+    .map(summaryFromDetails);
 }
 
 export async function listAllAttachments(): Promise<AttachmentSummary[]> {
@@ -133,16 +228,7 @@ export async function listAllAttachments(): Promise<AttachmentSummary[]> {
     return await invoke<AttachmentSummary[]>("list_all_attachments");
   }
 
-  return fallbackAttachments.map((a) => ({
-    id: a.id,
-    file_name: a.file_name,
-    mime_type: a.mime_type,
-    file_size: a.file_size,
-    sha256_hash: a.sha256_hash,
-    created_at: a.created_at,
-    record_count: a.associated_records.length,
-    file_exists: a.file_exists,
-  }));
+  return fallbackAttachments.map(summaryFromDetails);
 }
 
 export async function getAttachmentDetails(attachmentId: string): Promise<AttachmentDetails> {
@@ -154,7 +240,50 @@ export async function getAttachmentDetails(attachmentId: string): Promise<Attach
   if (!found) {
     throw new Error(`Attachment ${attachmentId} not found`);
   }
-  return found;
+  return cloneDetails(found);
+}
+
+export async function updateAttachmentMetadata(
+  attachmentId: string,
+  title: string,
+  author: string | null
+): Promise<AttachmentDetails> {
+  if (isTauriEnvironment()) {
+    const input: UpdateAttachmentMetadataInput = {
+      attachment_id: attachmentId,
+      title,
+      author,
+    };
+    return await invoke<AttachmentDetails>("update_attachment_metadata", { input });
+  }
+
+  const found = fallbackAttachments.find((a) => a.id === attachmentId);
+  if (!found) {
+    throw new Error(`Attachment ${attachmentId} not found`);
+  }
+  const trimmedTitle = title.trim();
+  const nextTitle = trimmedTitle || titleFromFileName(found.file_name);
+  if ([...nextTitle].length > MAX_EXPLICIT_METADATA_CHARS) {
+    throw new Error(
+      `Title must be ${MAX_EXPLICIT_METADATA_CHARS} characters or fewer`
+    );
+  }
+  const nextAuthor = author?.trim() || null;
+  if (nextAuthor && [...nextAuthor].length > MAX_EXPLICIT_METADATA_CHARS) {
+    throw new Error(
+      `Author must be ${MAX_EXPLICIT_METADATA_CHARS} characters or fewer`
+    );
+  }
+  const updated: AttachmentDetails = {
+    ...found,
+    title: nextTitle,
+    author: nextAuthor,
+    updated_at: new Date().toISOString(),
+  };
+  fallbackAttachments = fallbackAttachments.map((item) =>
+    item.id === attachmentId ? updated : item
+  );
+  return cloneDetails(updated);
 }
 
 export async function associateAttachmentWithRecord(
@@ -184,8 +313,9 @@ export async function disassociateAttachmentFromRecord(
 
   const found = fallbackAttachments.find((a) => a.id === attachmentId);
   if (found) {
+    const before = found.associated_records.length;
     found.associated_records = found.associated_records.filter((id) => id !== recordId);
-    return true;
+    return found.associated_records.length < before;
   }
   return false;
 }
@@ -197,6 +327,7 @@ export async function deleteAttachment(attachmentId: string): Promise<boolean> {
 
   const before = fallbackAttachments.length;
   fallbackAttachments = fallbackAttachments.filter((a) => a.id !== attachmentId);
+  fallbackBytes.delete(attachmentId);
   return fallbackAttachments.length < before;
 }
 
@@ -222,6 +353,16 @@ export async function readAttachmentDocumentText(attachmentId: string): Promise<
   ].join("\n\n");
 }
 
+export async function readAttachmentBytes(attachmentId: string): Promise<Uint8Array> {
+  if (isTauriEnvironment()) {
+    const result = await invoke<unknown>("read_attachment_bytes", { attachmentId });
+    return normalizeAttachmentBytes(result);
+  }
+
+  const stored = fallbackBytes.get(attachmentId);
+  return stored ? new Uint8Array(stored) : new Uint8Array(0);
+}
+
 export async function readAttachmentDataUrl(attachmentId: string): Promise<string> {
   if (isTauriEnvironment()) {
     return await invoke<string>("read_attachment_data_url", { attachmentId });
@@ -237,3 +378,6 @@ export async function openAttachmentInSystem(attachmentId: string): Promise<void
 
   console.log(`[openAttachmentInSystem] Fallback open in system for ${attachmentId}`);
 }
+
+// Keep the display helper reachable for fallback consumers/tests.
+export { attachmentDisplayTitle };

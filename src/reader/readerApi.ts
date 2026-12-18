@@ -9,10 +9,31 @@ import type {
   HighlightType,
 } from "./types.ts";
 import type { KnowledgeRecord } from "../knowledge/types.ts";
+import { isReaderMode, type ReaderMode } from "./readerLayout.ts";
+
+export interface ReadingState {
+  attachment_id: string;
+  page: number;
+  zoom: number;
+  fit_width: boolean;
+  scroll_top: number;
+  layout: string;
+  updated_at: string;
+}
+
+export interface SaveReadingStateInput {
+  attachment_id: string;
+  page: number;
+  zoom: number;
+  fit_width: boolean;
+  scroll_top: number;
+  layout: ReaderMode;
+}
 
 // Fallback in-memory state for mock / browser testing
 let fallbackHighlights: Highlight[] = [];
 let fallbackRecordLinks: HighlightRecordLink[] = [];
+let fallbackReadingStates = new Map<string, ReadingState>();
 let fallbackIdCounter = 0;
 
 const fallbackId = (prefix: string) => `${prefix}-${Date.now()}-${++fallbackIdCounter}`;
@@ -270,4 +291,50 @@ export async function createRecordFromExcerpt(
   }
 
   return rec;
+}
+
+export async function getReadingState(
+  attachmentId: string
+): Promise<ReadingState | null> {
+  if (isTauriEnvironment()) {
+    return await invoke<ReadingState | null>("get_reading_state", { attachmentId });
+  }
+
+  const stored = fallbackReadingStates.get(attachmentId);
+  return stored ? { ...stored } : null;
+}
+
+export async function saveReadingState(
+  input: SaveReadingStateInput
+): Promise<ReadingState> {
+  if (isTauriEnvironment()) {
+    return await invoke<ReadingState>("save_reading_state", { input });
+  }
+
+  const attachmentId = input.attachment_id.trim();
+  if (!attachmentId) throw new Error("Attachment id is required");
+  if (!Number.isInteger(input.page) || input.page < 1) {
+    throw new Error("Reading page must be at least 1");
+  }
+  if (!Number.isFinite(input.zoom) || input.zoom < 0.1 || input.zoom > 10) {
+    throw new Error("Reading zoom must be between 0.1 and 10");
+  }
+  if (!Number.isFinite(input.scroll_top) || input.scroll_top < 0) {
+    throw new Error("Reading scroll position must be a finite non-negative number");
+  }
+  if (!isReaderMode(input.layout)) {
+    throw new Error("Reading layout must be reading, research, or writing");
+  }
+
+  const saved: ReadingState = {
+    attachment_id: attachmentId,
+    page: input.page,
+    zoom: input.zoom,
+    fit_width: Boolean(input.fit_width),
+    scroll_top: input.scroll_top,
+    layout: input.layout,
+    updated_at: new Date().toISOString(),
+  };
+  fallbackReadingStates.set(attachmentId, saved);
+  return { ...saved };
 }

@@ -3,12 +3,44 @@ use std::path::Path;
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 
-use crate::db::Database;
 use super::models::{
-    AttachmentDetails, AttachmentSummary, ImportAttachmentResult,
+    Attachment, AttachmentDetails, AttachmentSummary, ImportAttachmentResult,
+    UpdateAttachmentMetadataInput, title_from_file_name,
 };
+use super::office::{self, OfficeKind};
 use super::repository::AttachmentRepository;
-use super::storage::{infer_mime_type, AttachmentStorage};
+use super::storage::{AttachmentStorage, infer_mime_type};
+use crate::db::Database;
+
+const EXPLICIT_METADATA_MAX_CHARS: usize = 300;
+
+fn import_metadata(file_name: &str, bytes: Option<&[u8]>) -> (String, Option<String>) {
+    let embedded = match (bytes, OfficeKind::from_file_name(file_name)) {
+        (Some(data), Some(_)) => office::extract_metadata(file_name, data),
+        _ => office::OfficeMetadata::default(),
+    };
+    let title = embedded
+        .title
+        .unwrap_or_else(|| title_from_file_name(file_name));
+    (title, embedded.author)
+}
+
+fn path_import_metadata(
+    storage: &AttachmentStorage,
+    stored_relative_path: &str,
+    file_name: &str,
+) -> (String, Option<String>) {
+    const MAX_METADATA_FILE_BYTES: usize = 100 * 1024 * 1024;
+    let bytes = if OfficeKind::from_file_name(file_name).is_some() {
+        storage
+            .read_bytes(stored_relative_path, MAX_METADATA_FILE_BYTES + 1)
+            .ok()
+            .filter(|data| data.len() <= MAX_METADATA_FILE_BYTES)
+    } else {
+        None
+    };
+    import_metadata(file_name, bytes.as_deref())
+}
 
 fn base64_encode(data: &[u8]) -> String {
     const CHARSET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -43,7 +75,12 @@ pub fn pick_and_import_attachment(
     // 1. Invoke native OS file picker
     let file_handle = rfd::FileDialog::new()
         .set_title("Import Document into Dace")
-        .add_filter("Research Documents & Images", &["pdf", "md", "txt", "docx", "pptx", "png", "jpg", "jpeg", "webp", "gif", "svg"])
+        .add_filter(
+            "Research Documents & Images",
+            &[
+                "pdf", "md", "txt", "docx", "pptx", "png", "jpg", "jpeg", "webp", "gif", "svg",
+            ],
+        )
         .add_filter("All Files", &["*"])
         .pick_file();
 
@@ -53,6 +90,38 @@ pub fn pick_and_import_attachment(
 
     let result = import_file_internal(&db, &storage, &source_path, record_id.as_deref())?;
     Ok(Some(result))
+}
+
+#[tauri::command]
+pub fn pick_and_import_attachments(
+    db: State<'_, Database>,
+    storage: State<'_, AttachmentStorage>,
+    record_id: Option<String>,
+) -> Result<Vec<ImportAttachmentResult>, String> {
+    let Some(paths) = rfd::FileDialog::new()
+        .set_title("Import Documents into Dace")
+        .add_filter(
+            "Research Documents & Images",
+            &[
+                "pdf", "md", "txt", "docx", "pptx", "png", "jpg", "jpeg", "webp", "gif", "svg",
+            ],
+        )
+        .add_filter("All Files", &["*"])
+        .pick_files()
+    else {
+        return Ok(Vec::new());
+    };
+
+    let mut results = Vec::with_capacity(paths.len());
+    for source_path in paths {
+        results.push(import_file_internal(
+            &db,
+            &storage,
+            &source_path,
+            record_id.as_deref(),
+        )?);
+    }
+    Ok(results)
 }
 
 #[tauri::command]
@@ -80,13 +149,23 @@ pub fn import_attachment_from_bytes(
     let mut cursor = std::io::Cursor::new(&data);
     let stored = storage.stage_and_store(&mut cursor, &file_name)?;
 
-    let sample_slice = if data.len() >= 16 { Some(&data[..16]) } else { Some(&data[..]) };
+    let sample_slice = if data.len() >= 16 {
+        Some(&data[..16])
+    } else {
+        Some(&data[..])
+    };
     let mime_type = infer_mime_type(&file_name, sample_slice);
+    let (title, author) = import_metadata(&file_name, Some(&data));
 
-    let conn = db.conn.lock().map_err(|e| format!("Mutex lock error: {}", e))?;
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
     let (att, is_duplicate) = AttachmentRepository::create_or_reuse_attachment(
         &conn,
         &file_name,
+        &title,
+        author.as_deref(),
         mime_type,
         stored.file_size as i64,
         &stored.sha256_hash,
@@ -98,6 +177,8 @@ pub fn import_attachment_from_bytes(
         attachment: AttachmentSummary {
             id: att.id,
             file_name: att.file_name,
+            title: att.title,
+            author: att.author,
             mime_type: att.mime_type,
             file_size: att.file_size,
             sha256_hash: att.sha256_hash,
@@ -138,11 +219,17 @@ fn import_file_internal(
     };
 
     let mime_type = infer_mime_type(&original_name, sample);
+    let (title, author) = path_import_metadata(storage, &stored.relative_path, &original_name);
 
-    let conn = db.conn.lock().map_err(|e| format!("Mutex lock error: {}", e))?;
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
     let (att, is_duplicate) = AttachmentRepository::create_or_reuse_attachment(
         &conn,
         &original_name,
+        &title,
+        author.as_deref(),
         mime_type,
         stored.file_size as i64,
         &stored.sha256_hash,
@@ -154,6 +241,8 @@ fn import_file_internal(
         attachment: AttachmentSummary {
             id: att.id,
             file_name: att.file_name,
+            title: att.title,
+            author: att.author,
             mime_type: att.mime_type,
             file_size: att.file_size,
             sha256_hash: att.sha256_hash,
@@ -172,7 +261,10 @@ pub fn get_record_attachments(
     storage: State<'_, AttachmentStorage>,
     record_id: String,
 ) -> Result<Vec<AttachmentSummary>, String> {
-    let conn = db.conn.lock().map_err(|e| format!("Mutex lock error: {}", e))?;
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
     let mut list = AttachmentRepository::list_record_attachments(&conn, &record_id)?;
 
     // Verify file physical presence on disk
@@ -191,7 +283,10 @@ pub fn list_all_attachments(
     db: State<'_, Database>,
     storage: State<'_, AttachmentStorage>,
 ) -> Result<Vec<AttachmentSummary>, String> {
-    let conn = db.conn.lock().map_err(|e| format!("Mutex lock error: {}", e))?;
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
     let mut list = AttachmentRepository::list_all_attachments(&conn)?;
 
     for item in &mut list {
@@ -204,32 +299,99 @@ pub fn list_all_attachments(
     Ok(list)
 }
 
+fn attachment_details_from(
+    conn: &rusqlite::Connection,
+    storage: &AttachmentStorage,
+    att: &Attachment,
+) -> Result<AttachmentDetails, String> {
+    let (file_exists, integrity_ok) = storage.verify_integrity(&att.storage_path, &att.sha256_hash);
+    let associated_records = AttachmentRepository::get_associated_records(conn, &att.id)?;
+
+    Ok(AttachmentDetails {
+        id: att.id.clone(),
+        file_name: att.file_name.clone(),
+        title: att.title.clone(),
+        author: att.author.clone(),
+        mime_type: att.mime_type.clone(),
+        file_size: att.file_size,
+        sha256_hash: att.sha256_hash.clone(),
+        storage_path: att.storage_path.clone(),
+        created_at: att.created_at.clone(),
+        updated_at: att.updated_at.clone(),
+        file_exists,
+        integrity_ok,
+        associated_records,
+    })
+}
+
 #[tauri::command]
 pub fn get_attachment_details(
     db: State<'_, Database>,
     storage: State<'_, AttachmentStorage>,
     attachment_id: String,
 ) -> Result<AttachmentDetails, String> {
-    let conn = db.conn.lock().map_err(|e| format!("Mutex lock error: {}", e))?;
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
     let att = AttachmentRepository::get_attachment(&conn, &attachment_id)?
         .ok_or_else(|| format!("Attachment {} not found", attachment_id))?;
+    attachment_details_from(&conn, &storage, &att)
+}
 
-    let (file_exists, integrity_ok) = storage.verify_integrity(&att.storage_path, &att.sha256_hash);
-    let associated_records = AttachmentRepository::get_associated_records(&conn, &attachment_id)?;
+#[tauri::command]
+pub fn update_attachment_metadata(
+    db: State<'_, Database>,
+    storage: State<'_, AttachmentStorage>,
+    input: UpdateAttachmentMetadataInput,
+) -> Result<AttachmentDetails, String> {
+    let attachment_id = input.attachment_id.trim();
+    if attachment_id.is_empty() {
+        return Err("Attachment id is required".to_string());
+    }
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
+    let existing = AttachmentRepository::get_attachment(&conn, attachment_id)?
+        .ok_or_else(|| format!("Attachment {} not found", attachment_id))?;
 
-    Ok(AttachmentDetails {
-        id: att.id,
-        file_name: att.file_name,
-        mime_type: att.mime_type,
-        file_size: att.file_size,
-        sha256_hash: att.sha256_hash,
-        storage_path: att.storage_path,
-        created_at: att.created_at,
-        updated_at: att.updated_at,
-        file_exists,
-        integrity_ok,
-        associated_records,
-    })
+    let title = input.title.trim();
+    let title = if title.is_empty() {
+        title_from_file_name(&existing.file_name)
+    } else {
+        title.to_string()
+    };
+    if title.chars().count() > EXPLICIT_METADATA_MAX_CHARS {
+        return Err(format!(
+            "Title must be {} characters or fewer",
+            EXPLICIT_METADATA_MAX_CHARS
+        ));
+    }
+
+    let author = input
+        .author
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string);
+    if author
+        .as_deref()
+        .is_some_and(|value| value.chars().count() > EXPLICIT_METADATA_MAX_CHARS)
+    {
+        return Err(format!(
+            "Author must be {} characters or fewer",
+            EXPLICIT_METADATA_MAX_CHARS
+        ));
+    }
+
+    let updated = AttachmentRepository::update_attachment_metadata(
+        &conn,
+        attachment_id,
+        &title,
+        author.as_deref(),
+    )?;
+    attachment_details_from(&conn, &storage, &updated)
 }
 
 #[tauri::command]
@@ -238,7 +400,10 @@ pub fn associate_attachment_with_record(
     record_id: String,
     attachment_id: String,
 ) -> Result<(), String> {
-    let conn = db.conn.lock().map_err(|e| format!("Mutex lock error: {}", e))?;
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
     AttachmentRepository::associate_attachment(&conn, &record_id, &attachment_id)
 }
 
@@ -248,7 +413,10 @@ pub fn disassociate_attachment_from_record(
     record_id: String,
     attachment_id: String,
 ) -> Result<bool, String> {
-    let conn = db.conn.lock().map_err(|e| format!("Mutex lock error: {}", e))?;
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
     AttachmentRepository::disassociate_attachment(&conn, &record_id, &attachment_id)
 }
 
@@ -258,7 +426,10 @@ pub fn delete_attachment(
     storage: State<'_, AttachmentStorage>,
     attachment_id: String,
 ) -> Result<bool, String> {
-    let conn = db.conn.lock().map_err(|e| format!("Mutex lock error: {}", e))?;
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
     // Remove the managed file first so a failed physical delete leaves the
     // library row intact and retryable instead of orphaning the file on disk.
     let (relative_path, can_delete_physical) =
@@ -278,7 +449,10 @@ pub fn read_attachment_text(
     storage: State<'_, AttachmentStorage>,
     attachment_id: String,
 ) -> Result<String, String> {
-    let conn = db.conn.lock().map_err(|e| format!("Mutex lock error: {}", e))?;
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
     let att = AttachmentRepository::get_attachment(&conn, &attachment_id)?
         .ok_or_else(|| format!("Attachment {} not found", attachment_id))?;
 
@@ -295,7 +469,10 @@ pub fn read_attachment_document_text(
     attachment_id: String,
 ) -> Result<String, String> {
     let (file_name, storage_path) = {
-        let conn = db.conn.lock().map_err(|e| format!("Mutex lock error: {}", e))?;
+        let conn = db
+            .conn
+            .lock()
+            .map_err(|e| format!("Mutex lock error: {}", e))?;
         let att = AttachmentRepository::get_attachment(&conn, &attachment_id)?
             .ok_or_else(|| format!("Attachment {} not found", attachment_id))?;
         (att.file_name, att.storage_path)
@@ -317,7 +494,10 @@ pub fn read_attachment_data_url(
     storage: State<'_, AttachmentStorage>,
     attachment_id: String,
 ) -> Result<String, String> {
-    let conn = db.conn.lock().map_err(|e| format!("Mutex lock error: {}", e))?;
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
     let att = AttachmentRepository::get_attachment(&conn, &attachment_id)?
         .ok_or_else(|| format!("Attachment {} not found", attachment_id))?;
 
@@ -327,6 +507,44 @@ pub fn read_attachment_data_url(
     Ok(format!("data:{};base64,{}", att.mime_type, encoded))
 }
 
+pub(super) fn read_raw_attachment_bytes(
+    storage: &AttachmentStorage,
+    storage_path: &str,
+) -> Result<Vec<u8>, String> {
+    const MAX_RAW_BYTES: usize = 500 * 1024 * 1024;
+    let full_path = storage.resolve_path(storage_path)?;
+    let metadata = std::fs::metadata(&full_path).map_err(|e| {
+        if e.kind() == std::io::ErrorKind::NotFound {
+            format!("Managed file does not exist on disk: {}", storage_path)
+        } else {
+            format!("Failed to inspect managed file: {}", e)
+        }
+    })?;
+    if metadata.len() > MAX_RAW_BYTES as u64 {
+        return Err("This file is larger than 500 MB, too large to open in Dace.".to_string());
+    }
+    storage.read_bytes(storage_path, MAX_RAW_BYTES)
+}
+
+#[tauri::command]
+pub fn read_attachment_bytes(
+    db: State<'_, Database>,
+    storage: State<'_, AttachmentStorage>,
+    attachment_id: String,
+) -> Result<tauri::ipc::Response, String> {
+    let storage_path = {
+        let conn = db
+            .conn
+            .lock()
+            .map_err(|e| format!("Mutex lock error: {}", e))?;
+        let att = AttachmentRepository::get_attachment(&conn, &attachment_id)?
+            .ok_or_else(|| format!("Attachment {} not found", attachment_id))?;
+        att.storage_path
+    };
+    let bytes = read_raw_attachment_bytes(&storage, &storage_path)?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
 #[tauri::command]
 pub fn open_attachment_in_system(
     app: AppHandle,
@@ -334,13 +552,19 @@ pub fn open_attachment_in_system(
     storage: State<'_, AttachmentStorage>,
     attachment_id: String,
 ) -> Result<(), String> {
-    let conn = db.conn.lock().map_err(|e| format!("Mutex lock error: {}", e))?;
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
     let att = AttachmentRepository::get_attachment(&conn, &attachment_id)?
         .ok_or_else(|| format!("Attachment {} not found", attachment_id))?;
 
     let full_path = storage.resolve_path(&att.storage_path)?;
     if !full_path.exists() {
-        return Err(format!("Managed file does not exist on disk: {}", att.storage_path));
+        return Err(format!(
+            "Managed file does not exist on disk: {}",
+            att.storage_path
+        ));
     }
 
     let path_str = full_path

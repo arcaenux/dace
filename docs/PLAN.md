@@ -1,0 +1,118 @@
+# Dace Evolution Plan
+
+This document records the working direction for Dace's staged evolution and
+tracks the first stage, **Reading works reliably**. It is a product and
+engineering plan, not a release announcement; version numbers and release
+configuration stay in the existing release files.
+
+---
+
+## Part 2 — Reading works reliably
+
+Reading is the core of Dace. Before adding more workspaces or breadth, the
+existing reading loop has to be trustworthy at real document sizes and across
+real sessions:
+
+- **The window behaves like a desktop window.** Empty top-bar and toolbar areas
+  drag the window, controls and fields opt out, and Focus Space does not turn
+  the toolbar into an accidental drag target. Floating rail overlays close when
+  dismissed or when a workspace is chosen.
+- **Your place in a document survives.** Page, zoom, fit width, scroll position
+  and layout are kept per document on disk, not only in memory or
+  `localStorage`. Updates are debounced per attachment, ordered, retried after
+  a load failure where safe, discarded when a document is permanently deleted,
+  and flushed by the save registry before the window closes.
+- **Large PDFs open.** PDF bytes are read through the backend's managed
+  attachment storage and streamed as raw IPC bytes up to 500 MB, without a
+  base64 data URL or a `dangerouslySetInnerHTML`/`innerHTML` path for user
+  content. Missing or oversized files produce a readable error.
+- **Documents have real details.** Attachments store a title and author. New
+  Word and PowerPoint imports read title/creator from OOXML document properties
+  when present and otherwise derive a readable title from the filename. Both
+  fields can be edited in the Reader's Info tab and in attachment details, with
+  validation, labels, keyboard access and clear errors. Existing documents get
+  filename-derived titles during migration. The original filename stays
+  visible.
+- **Import fits the way people work.** The picker accepts several files, files
+  can be dropped onto the Tauri window, and path import remains available.
+  Notices summarize imported files, duplicates and failures and offer an
+  **Open** action that selects the first imported document in the Reader.
+  Browser fallbacks remain usable for development.
+
+### Data and schema rules for Stage 1
+
+- One additive schema migration, version 6, in a transaction and recorded in
+  `schema_migrations`; `SCHEMA_VERSION` is 6 and the newer-database guard stays.
+- Migration 6 adds `attachments.title`, `attachments.author` and
+  `reading_state` (`attachment_id` key, `page`, `zoom`, `fit_width`,
+  `scroll_top`, `layout`, `updated_at`) and backfills titles from existing
+  filenames. Existing records, tags, relationships, attachments, links,
+  highlights, annotations, settings and files are left unchanged.
+- `.dacebackup` export/restore carries the new columns and reading state.
+  Version 5 backups restore and then migrate, legacy `.ndarchive` backups still
+  restore, and re-running migrations is safe.
+- No app identifier, product name, bundle settings, updater config, release
+  workflow, version number, legacy migration, internal ID, setting key,
+  `localStorage` key, Tauri command name or vault layout is changed.
+- New Rust commands validate their input. Managed file reads go through
+  `AttachmentStorage::resolve_path` / `read_bytes`, and window/webview work is
+  asynchronous. The side browser stays isolated from app commands.
+
+---
+
+## Part 4 — Verification and quality gates
+
+Every stage is expected to keep the existing app intact while improving one
+area end to end. For Stage 1 that means:
+
+- **Behaviour tests, not source-string assertions for new controls.** New
+  frontend suites exercise persistence/debounce/flush ordering, import and
+  fallback paths, metadata validation and title fallback, and bytes/raw
+  normalization. New tests are registered in the `package.json` `test` script.
+- **Backend coverage.** Rust tests cover migration 6 on realistic version 5
+  data, idempotent reopen, reading-state validation/persistence, title/author
+  extraction and editing, raw byte reads for large files, backup round trips,
+  version 5 restore-then-migrate, and legacy restore.
+- **Safety.** Tests never touch a real Dace data folder or vault and never
+  launch the desktop app. File-touching tests use fresh temporary directories
+  and clean them up. Production code changes do not run on real user data
+  during development.
+- **Quality checks.** Run `npm ci`, `npm test`, `npx tsc --noEmit`,
+  `npm run build`, `cargo test --manifest-path src-tauri/Cargo.toml` and
+  `cargo clippy --manifest-path src-tauri/Cargo.toml`. The clippy warning count
+  must not increase above the baseline (26); format only changed Rust files
+  with `rustfmt --edition 2024 <file>`.
+- **Accessible, responsive UI.** New controls have labels/accessible names,
+  keyboard support and visible focus. Text is at least 11px, light and dark
+  themes work, and layouts are checked from 960×600 to 2560×1440.
+- **Documentation travels with the change.** Update `CHANGELOG.md`,
+  `README.md`, `CONTRIBUTING.md`, `SECURITY.md` and this plan. Keep commits in
+  small Conventional Commits on the feature branch and push only that branch.
+
+---
+
+## Stage 1 checklist
+
+- [x] Branch `feat/stage-1-reading-reliability` created from `main`
+- [x] Top-bar and Reader toolbar drag regions with control opt-outs
+- [x] Floating rail overlay closes on outside click, Escape/dismissal and
+      workspace selection
+- [x] Disk-persisted reading state (migration 6 `reading_state`)
+- [x] Debounced per-attachment saves, ordered serialization, failure handling,
+      discard on permanent delete and save-registry flush on close
+- [x] PDF hydration applies saved page, zoom, fit width, scroll and layout,
+      including scroll-only changes after cached render
+- [x] Raw byte backend command with 500 MB limit and managed storage access
+- [x] Title and author columns, OOXML extraction, editing UI and display-title
+      fallback with original filename preserved
+- [x] Multi-file picker, Tauri window drag-and-drop and path import
+- [x] Post-import summary notices with **Open** action
+- [x] Migration 6 test with realistic v5 data and safe rerun
+- [x] Backup round-trip, v5 restore-then-migrate and legacy restore coverage
+- [x] New frontend reliability suite registered in `package.json`
+- [x] Rust tests, frontend tests, type-check and production build green
+- [x] Clippy warnings at or below baseline
+- [x] `CHANGELOG.md`, `README.md`, `CONTRIBUTING.md`, `SECURITY.md` and
+      `docs/PLAN.md` updated
+- [x] Commits pushed to `feat/stage-1-reading-reliability` only
+- [ ] Stage 2 — not started (deliberately deferred)
