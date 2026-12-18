@@ -21,6 +21,7 @@ export interface SimLink {
   sourceId: string;
   targetId: string;
   relationType: string;
+  edgeKind?: "typed" | "note";
   description: string | null;
   sourceNode?: SimNode;
   targetNode?: SimNode;
@@ -96,6 +97,7 @@ export class GraphSimulation {
         sourceId: e.source,
         targetId: e.target,
         relationType: e.relation_type,
+        edgeKind: e.edge_kind,
         description: e.description,
         sourceNode: this.nodeMap.get(e.source),
         targetNode: this.nodeMap.get(e.target),

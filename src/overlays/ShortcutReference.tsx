@@ -91,6 +91,12 @@ export const ShortcutReference: FC<ShortcutReferenceProps> = ({
       status: "active",
     },
     {
+      keyCombo: "Ctrl + Shift + N",
+      description: "Quick capture",
+      context: "Add a line to Inbox without leaving the current workspace",
+      status: "active",
+    },
+    {
       keyCombo: "Ctrl + O",
       description: "Import document",
       context: "Import a PDF, Word, PowerPoint, Markdown or text file into your library",

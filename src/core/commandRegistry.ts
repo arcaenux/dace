@@ -14,7 +14,7 @@ export interface CommandContext {
   enterFocusSpace: () => Promise<void>;
   exitFocusSpace: () => Promise<void>;
   toggleFocusSpace: () => Promise<void>;
-  openOverlay: (overlay: "command-palette" | "shortcut-reference" | "contextual-panel" | "quick-open") => void;
+  openOverlay: (overlay: "command-palette" | "shortcut-reference" | "contextual-panel" | "quick-open" | "quick-capture") => void;
   closeOverlay: () => void;
   setNotice: (message: string) => void;
 }
@@ -93,6 +93,15 @@ export function buildCommandList(ctx: CommandContext): CommandItem[] {
         ctx.requestIntent({ type: "new-record" });
         ctx.closeOverlay();
       },
+    },
+    {
+      id: "knowledge:quick-capture",
+      name: "Quick Capture to Inbox",
+      description: "Add a line to Inbox without leaving the current workspace",
+      category: "Workspace",
+      shortcut: "Ctrl+Shift+N",
+      available: true,
+      execute: () => ctx.openOverlay("quick-capture"),
     },
     {
       id: "attachments:import-document",

@@ -275,6 +275,8 @@ export async function createRecordFromExcerpt(
     created_at: now,
     updated_at: now,
     tags: ["research"],
+    kind: "concept",
+    source_id: null,
   };
 
   fallbackRecordLinks.push({

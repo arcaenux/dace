@@ -22,6 +22,10 @@ export function isBrowserEngineKey(
   return key === "f" || key === "g" || key === "h" || key === "j";
 }
 
+export function isQuickCaptureShortcut(e: KeyLike): boolean {
+  return (e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === "n";
+}
+
 /**
  * Shortcuts that still reach the app while the Terminal has focus. Keys a
  * shell uses (Ctrl+K, Ctrl+R, Ctrl+B, Ctrl+N, Ctrl+O, Ctrl+S, …) stay with
@@ -35,7 +39,7 @@ export function isAppShortcutInTerminal(
   if (e.altKey && !mod && /^Digit[1-6]$/.test(e.code ?? "")) return true;
   if (mod && e.shiftKey && !e.altKey) {
     const key = e.key.toLowerCase();
-    return key === "p" || key === "a" || key === "l" || key === "f" || key === "e";
+    return key === "p" || key === "a" || key === "l" || key === "f" || key === "e" || key === "n";
   }
   return false;
 }

@@ -1,6 +1,6 @@
 import { FC, useState, useEffect, useRef, KeyboardEvent, ReactNode } from "react";
 import { PanelLeftClose, Plus, Search, Trash2, X } from "lucide-react";
-import { KnowledgeRecordSummary, TagItem } from "./types";
+import { KnowledgeRecordSummary, NoteKind, TagItem } from "./types";
 import { stripMarkdownPreview } from "./markdownFormat.ts";
 import { visibleNoteTags } from "../reader/noteSaveState.ts";
 
@@ -50,10 +50,12 @@ export const RecordListPanel: FC<RecordListPanelProps> = ({
   groupTree,
 }) => {
   const [searchQuery, setSearchQuery] = useState("");
+  const [kindFilter, setKindFilter] = useState<NoteKind | "all">("all");
   // Internal reader-note link tags are bookkeeping, not filters people use.
   const filterTags = tags.filter((t) => visibleNoteTags([t.name]).length > 0);
   const [focusedIndex, setFocusedIndex] = useState(-1);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const visibleRecords = kindFilter === "all" ? records : records.filter((record) => record.kind === kindFilter);
 
   // Only an explicit search request steals focus; opening the docked library
   // must never pull the caret out of the page being written.
@@ -72,8 +74,8 @@ export const RecordListPanel: FC<RecordListPanelProps> = ({
   }, [searchQuery, onSearch]);
 
   useEffect(() => {
-    setFocusedIndex((prev) => Math.min(prev, records.length - 1));
-  }, [records.length]);
+    setFocusedIndex((prev) => Math.min(prev, visibleRecords.length - 1));
+  }, [visibleRecords.length]);
 
   const handleKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     const isButton = e.target instanceof HTMLButtonElement;
@@ -84,13 +86,13 @@ export const RecordListPanel: FC<RecordListPanelProps> = ({
       }
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
-      setFocusedIndex((prev) => Math.min(prev + 1, records.length - 1));
+      setFocusedIndex((prev) => Math.min(prev + 1, visibleRecords.length - 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setFocusedIndex((prev) => Math.max(prev - 1, 0));
-    } else if (e.key === "Enter" && !isButton && records[focusedIndex]) {
+    } else if (e.key === "Enter" && !isButton && visibleRecords[focusedIndex]) {
       e.preventDefault();
-      onSelectRecord(records[focusedIndex].id);
+      onSelectRecord(visibleRecords[focusedIndex].id);
     }
   };
 
@@ -148,6 +150,25 @@ export const RecordListPanel: FC<RecordListPanelProps> = ({
             )}
           </label>
 
+          <div className="kd-kind-filter" role="group" aria-label="Filter notes by kind">
+            {([
+              ["all", "All"],
+              ["source_note", "Source notes"],
+              ["concept", "Concepts"],
+              ["inbox", "Inbox"],
+            ] as const).map(([kind, label]) => (
+              <button
+                key={kind}
+                type="button"
+                className={kindFilter === kind ? "is-active" : ""}
+                onClick={() => setKindFilter(kind)}
+                aria-pressed={kindFilter === kind}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
           {filterTags.length > 0 && (
             <div className="kd-tag-filter" role="group" aria-label="Filter by tag">
               <button
@@ -174,12 +195,12 @@ export const RecordListPanel: FC<RecordListPanelProps> = ({
           <div className="kd-library-list" role="listbox" aria-label="Records">
             {isLoading ? (
               <p className="kd-panel-empty">Loading…</p>
-            ) : records.length === 0 ? (
+            ) : visibleRecords.length === 0 ? (
               <p className="kd-panel-empty">
-                {searchQuery || selectedTag ? "No matches." : "No records yet. Press + to start one."}
+                {searchQuery || selectedTag || kindFilter !== "all" ? "No matches." : "No records yet. Press + to start one."}
               </p>
             ) : (
-              records.map((r, idx) => {
+              visibleRecords.map((r, idx) => {
                 const isSelected = r.id === activeRecordId;
                 return (
                   <div

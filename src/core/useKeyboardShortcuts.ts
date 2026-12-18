@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import type { WorkspaceIntentRequest } from "./appIntents.ts";
 import { OverlayType, WorkspaceActivityId } from "./types";
 import { areShortcutsBlocked } from "./useDismissable.ts";
-import { allowsNativeContextMenu, altDigitActivity, isBrowserEngineKey } from "./keyRules.ts";
+import { allowsNativeContextMenu, altDigitActivity, isBrowserEngineKey, isQuickCaptureShortcut } from "./keyRules.ts";
 
 interface KeyboardShortcutsProps {
   activeOverlay: OverlayType;
@@ -154,6 +154,12 @@ export function useKeyboardShortcuts({
 
       // Do not trigger global workspace shortcuts behind an active modal overlay
       if (activeOverlay !== null) {
+        return;
+      }
+
+      if (isQuickCaptureShortcut(e)) {
+        e.preventDefault();
+        openOverlay("quick-capture");
         return;
       }
 

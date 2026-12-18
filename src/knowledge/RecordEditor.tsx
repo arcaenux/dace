@@ -20,7 +20,7 @@ import {
 import { RichTextEditor, type RichTextEditorHandle } from "../editor/RichTextEditor.tsx";
 import { extractDeskOutline } from "./KnowledgeContextPanel.tsx";
 import { visibleNoteTags } from "../reader/noteSaveState.ts";
-import { KnowledgeRecord, SaveStatus } from "./types";
+import { KnowledgeRecord, MentionedInItem, SaveStatus } from "./types";
 import { useDismissable } from "../core/useDismissable";
 import { useSettings } from "../settings/SettingsContext";
 
@@ -47,6 +47,10 @@ export interface RecordEditorProps {
   trailingControls?: ReactNode;
   /** Put the cursor in the title (selected) when the editor opens. */
   autoFocusTitle?: boolean;
+  wikiNotes?: Array<{ id: string; title: string }>;
+  onOpenWikiNote?: (id: string) => void;
+  onCreateWikiNote?: (title: string) => void;
+  mentionedIn?: MentionedInItem[];
 }
 
 const statusLabels: Record<SaveStatus, string> = {
@@ -70,6 +74,10 @@ export const RecordEditor = forwardRef<RecordEditorHandle, RecordEditorProps>(fu
     previousRecordTitle,
     trailingControls,
     autoFocusTitle = false,
+    wikiNotes = [],
+    onOpenWikiNote,
+    onCreateWikiNote,
+    mentionedIn = [],
   },
   ref
 ) {
@@ -561,7 +569,28 @@ export const RecordEditor = forwardRef<RecordEditorHandle, RecordEditorProps>(fu
               placeholder="Start writing… Select text to format it, or type # for a heading"
               spellCheck={settings.editor.spellcheck}
               ariaLabel="Record content"
+              wikiNotes={wikiNotes}
+              onOpenWikiNote={onOpenWikiNote}
+              onCreateWikiNote={onCreateWikiNote}
             />
+            <section className="kd-mentioned-in" aria-label="Mentioned in">
+              <h2>Mentioned in</h2>
+              {mentionedIn.length === 0 ? (
+                <p>No notes link here yet.</p>
+              ) : (
+                <ul>
+                  {mentionedIn.map((mention, index) => (
+                    <li key={`${mention.link_kind}-${mention.id}-${index}`}>
+                      <button type="button" onClick={() => onOpenWikiNote?.(mention.id)} aria-label={`Open ${mention.title}`}>
+                        {mention.title}
+                      </button>
+                      <span>{mention.sentence}</span>
+                      <small>{mention.link_kind === "note" ? "Note link" : "Typed connection"}</small>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           </div>
         </article>
       </div>

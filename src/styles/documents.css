@@ -1,4 +1,4 @@
-/* Dace — Documents panel, Library and Quick Open.
+﻿/* Dace — Documents panel, Library and Quick Open.
    The panel and the Library are the same tree; the Library adds columns. */
 
 .dace-app .docs-panel {
@@ -694,4 +694,68 @@
   .dace-app .docs-chevron svg {
     transition: none;
   }
+}
+
+.dace-app .quick-capture-backdrop {
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.dace-app .quick-capture-dialog {
+  width: min(440px, 100%);
+  padding: 20px;
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-overlay);
+}
+
+.dace-app .quick-capture-heading,
+.dace-app .quick-capture-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dace-app .quick-capture-heading span {
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: 11px;
+  letter-spacing: var(--tracking-upper-label);
+  text-transform: uppercase;
+}
+
+.dace-app .quick-capture-heading h2 {
+  margin: 4px 0 14px;
+  color: var(--text-primary);
+  font-family: var(--font-editorial);
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.dace-app .quick-capture-dialog textarea {
+  display: block;
+  width: 100%;
+  min-height: 86px;
+  padding: 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font-family: var(--font-editorial);
+  font-size: 15px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.dace-app .quick-capture-footer {
+  margin-top: 12px;
+}
+
+.dace-app .quick-capture-footer span {
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: 11px;
 }
