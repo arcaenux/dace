@@ -5,6 +5,8 @@ interface GroupNameDialogProps {
   title: string;
   initialName?: string;
   submitLabel: string;
+  inputLabel?: string;
+  placeholder?: string;
   onSubmit: (name: string) => void;
   onCancel: () => void;
 }
@@ -14,6 +16,8 @@ export const GroupNameDialog: FC<GroupNameDialogProps> = ({
   title,
   initialName = "",
   submitLabel,
+  inputLabel = "Group name",
+  placeholder = "Novels",
   onSubmit,
   onCancel,
 }) => {
@@ -36,8 +40,8 @@ export const GroupNameDialog: FC<GroupNameDialogProps> = ({
           maxLength={80}
           onChange={(event) => setName(event.target.value)}
           onFocus={(event) => event.target.select()}
-          placeholder="Novels"
-          aria-label="Group name"
+          placeholder={placeholder}
+          aria-label={inputLabel}
           data-overlay-initial-focus=""
         />
         <div className="confirm-actions">

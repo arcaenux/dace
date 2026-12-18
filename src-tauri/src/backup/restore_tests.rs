@@ -122,7 +122,6 @@ fn seed_rich_environment(db: &Database, attachments_dir: &Path) -> SeedInfo {
         [],
     )
     .expect("link tag");
-
     conn.execute(
         "INSERT INTO record_relationships (id, source_id, target_id, relation_type, description, created_at)
          VALUES ('rel-1', 'rec-1', 'rec-2', 'supports', 'Primary support', ?1)",
@@ -137,6 +136,11 @@ fn seed_rich_environment(db: &Database, attachments_dir: &Path) -> SeedInfo {
         "document.txt",
         b"Dace restored research document payload",
     );
+    conn.execute(
+        "INSERT INTO attachment_tags (attachment_id, tag_id, created_at) VALUES ('att-1', 'tag-1', ?1)",
+        params![now],
+    )
+    .expect("tag document");
 
     conn.execute(
         "INSERT INTO record_attachments (record_id, attachment_id, created_at) VALUES ('rec-1', 'att-1', ?1)",
@@ -180,6 +184,12 @@ fn seed_rich_environment(db: &Database, attachments_dir: &Path) -> SeedInfo {
         params![now],
     )
     .expect("insert child collection member");
+    conn.execute(
+        "INSERT INTO collection_items (collection_id, item_type, item_id, created_at)
+         VALUES ('col-novels', 'note', 'rec-1', ?1)",
+        params![now],
+    )
+    .expect("insert note group member");
 
     conn.execute(
         "INSERT INTO highlights (id, attachment_id, doc_sha256, page_number, selected_text, anchor_data, highlight_type, color, created_at, updated_at)
@@ -418,6 +428,11 @@ fn test_restore_round_trip_preserves_all_records_relationships_attachments_highl
             )
             .expect("tag link");
         assert_eq!(tag_links, 1);
+        let document_tag: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM attachment_tags WHERE attachment_id='att-1' AND tag_id='tag-1'",
+            [], |row| row.get(0),
+        ).expect("document tag restored");
+        assert_eq!(document_tag, 1);
 
         let record_attachments: i64 = conn
             .query_row(
@@ -508,6 +523,11 @@ fn test_restore_round_trip_preserves_all_records_relationships_attachments_highl
             members,
             vec!["col-favourites".to_string(), "col-novels".to_string()]
         );
+        let note_group: String = conn.query_row(
+            "SELECT collection_id FROM collection_items WHERE item_type='note' AND item_id='rec-1'",
+            [], |row| row.get(0),
+        ).expect("note group restored");
+        assert_eq!(note_group, "col-novels");
     }
     drop(db);
 

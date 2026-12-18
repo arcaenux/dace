@@ -1,10 +1,10 @@
-use rusqlite::{params, Connection, Result};
-use uuid::Uuid;
 use super::models::{
     CreateRecordPayload, CreateRelationshipPayload, GraphEdge, GraphNode, KnowledgeGraphData,
     KnowledgeRecord, KnowledgeRecordSummary, RecordRelationshipItem, RecordRelationshipsResponse,
     TagItem, UpdateRecordPayload,
 };
+use rusqlite::{Connection, Result, params};
+use uuid::Uuid;
 
 pub struct KnowledgeRepository;
 
@@ -17,7 +17,9 @@ impl KnowledgeRepository {
         let record_id = Uuid::new_v4().to_string();
         let now = chrono::Utc::now().to_rfc3339();
 
-        let tx = conn.transaction().map_err(|e| format!("Transaction error: {}", e))?;
+        let tx = conn
+            .transaction()
+            .map_err(|e| format!("Transaction error: {}", e))?;
 
         // 1. Insert Record
         tx.execute(
@@ -54,7 +56,8 @@ impl KnowledgeRepository {
                         tx.execute(
                             "INSERT INTO tags (id, name, created_at) VALUES (?1, ?2, ?3)",
                             params![new_id, tag_name, now],
-                        ).map_err(|e| format!("Failed to insert tag: {}", e))?;
+                        )
+                        .map_err(|e| format!("Failed to insert tag: {}", e))?;
                         new_id
                     }
                 };
@@ -63,7 +66,8 @@ impl KnowledgeRepository {
                 tx.execute(
                     "INSERT OR IGNORE INTO record_tags (record_id, tag_id) VALUES (?1, ?2)",
                     params![record_id, tag_id],
-                ).map_err(|e| format!("Failed to link record and tag: {}", e))?;
+                )
+                .map_err(|e| format!("Failed to link record and tag: {}", e))?;
 
                 if !final_tags.contains(&tag_name) {
                     final_tags.push(tag_name);
@@ -143,18 +147,21 @@ impl KnowledgeRepository {
 
         if let Some(ref tag) = tag_filter {
             let mut stmt = conn.prepare(query).map_err(|e| e.to_string())?;
-            let rows = stmt.query_map(params![tag.to_lowercase(), lim, off], |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, String>(2)?,
-                    row.get::<_, String>(3)?,
-                    row.get::<_, String>(4)?,
-                ))
-            }).map_err(|e| e.to_string())?;
+            let rows = stmt
+                .query_map(params![tag.to_lowercase(), lim, off], |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                        row.get::<_, String>(3)?,
+                        row.get::<_, String>(4)?,
+                    ))
+                })
+                .map_err(|e| e.to_string())?;
 
             for item in rows {
-                let (id, title, content, created_at, updated_at) = item.map_err(|e| e.to_string())?;
+                let (id, title, content, created_at, updated_at) =
+                    item.map_err(|e| e.to_string())?;
                 let preview = Self::make_preview(&content);
                 let tags = Self::get_tags_for_record(conn, &id)?;
                 summaries.push(KnowledgeRecordSummary {
@@ -168,18 +175,21 @@ impl KnowledgeRepository {
             }
         } else {
             let mut stmt = conn.prepare(query).map_err(|e| e.to_string())?;
-            let rows = stmt.query_map(params![lim, off], |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, String>(2)?,
-                    row.get::<_, String>(3)?,
-                    row.get::<_, String>(4)?,
-                ))
-            }).map_err(|e| e.to_string())?;
+            let rows = stmt
+                .query_map(params![lim, off], |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                        row.get::<_, String>(3)?,
+                        row.get::<_, String>(4)?,
+                    ))
+                })
+                .map_err(|e| e.to_string())?;
 
             for item in rows {
-                let (id, title, content, created_at, updated_at) = item.map_err(|e| e.to_string())?;
+                let (id, title, content, created_at, updated_at) =
+                    item.map_err(|e| e.to_string())?;
                 let preview = Self::make_preview(&content);
                 let tags = Self::get_tags_for_record(conn, &id)?;
                 summaries.push(KnowledgeRecordSummary {
@@ -203,7 +213,9 @@ impl KnowledgeRepository {
     ) -> Result<KnowledgeRecord, String> {
         let now = chrono::Utc::now().to_rfc3339();
 
-        let tx = conn.transaction().map_err(|e| format!("Transaction error: {}", e))?;
+        let tx = conn
+            .transaction()
+            .map_err(|e| format!("Transaction error: {}", e))?;
 
         // 1. Verify existence and retrieve created_at
         let created_at: String = match tx.query_row(
@@ -213,7 +225,7 @@ impl KnowledgeRepository {
         ) {
             Ok(ca) => ca,
             Err(rusqlite::Error::QueryReturnedNoRows) => {
-                return Err(format!("Record with id {} does not exist", payload.id))
+                return Err(format!("Record with id {} does not exist", payload.id));
             }
             Err(e) => return Err(format!("Database error: {}", e)),
         };
@@ -222,11 +234,15 @@ impl KnowledgeRepository {
         tx.execute(
             "UPDATE records SET title = ?1, content = ?2, updated_at = ?3 WHERE id = ?4",
             params![payload.title.trim(), payload.content, now, payload.id],
-        ).map_err(|e| format!("Failed to update record: {}", e))?;
+        )
+        .map_err(|e| format!("Failed to update record: {}", e))?;
 
         // 3. Update FTS5 index
         if has_fts5 {
-            let _ = tx.execute("DELETE FROM records_fts WHERE record_id = ?1", params![payload.id]);
+            let _ = tx.execute(
+                "DELETE FROM records_fts WHERE record_id = ?1",
+                params![payload.id],
+            );
             let _ = tx.execute(
                 "INSERT INTO records_fts (record_id, title, content) VALUES (?1, ?2, ?3)",
                 params![payload.id, payload.title.trim(), payload.content],
@@ -240,7 +256,8 @@ impl KnowledgeRepository {
             tx.execute(
                 "DELETE FROM record_tags WHERE record_id = ?1",
                 params![payload.id],
-            ).map_err(|e| format!("Failed to clear existing tags: {}", e))?;
+            )
+            .map_err(|e| format!("Failed to clear existing tags: {}", e))?;
 
             for raw_tag in tags {
                 let tag_name = raw_tag.trim().to_lowercase();
@@ -259,7 +276,8 @@ impl KnowledgeRepository {
                         tx.execute(
                             "INSERT INTO tags (id, name, created_at) VALUES (?1, ?2, ?3)",
                             params![new_id, tag_name, now],
-                        ).map_err(|e| format!("Failed to insert tag: {}", e))?;
+                        )
+                        .map_err(|e| format!("Failed to insert tag: {}", e))?;
                         new_id
                     }
                 };
@@ -267,7 +285,8 @@ impl KnowledgeRepository {
                 tx.execute(
                     "INSERT OR IGNORE INTO record_tags (record_id, tag_id) VALUES (?1, ?2)",
                     params![payload.id, tag_id],
-                ).map_err(|e| format!("Failed to link record and tag: {}", e))?;
+                )
+                .map_err(|e| format!("Failed to link record and tag: {}", e))?;
 
                 if !final_tags.contains(&tag_name) {
                     final_tags.push(tag_name);
@@ -276,7 +295,8 @@ impl KnowledgeRepository {
 
             // Cleanup orphaned tags
             let _ = tx.execute(
-                "DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tag_id FROM record_tags)",
+                "DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tag_id FROM record_tags)
+                 AND id NOT IN (SELECT DISTINCT tag_id FROM attachment_tags)",
                 [],
             );
         } else {
@@ -297,9 +317,17 @@ impl KnowledgeRepository {
     }
 
     pub fn delete_record(conn: &mut Connection, id: &str, has_fts5: bool) -> Result<bool, String> {
-        let tx = conn.transaction().map_err(|e| format!("Transaction error: {}", e))?;
+        let tx = conn
+            .transaction()
+            .map_err(|e| format!("Transaction error: {}", e))?;
 
-        let affected = tx.execute("DELETE FROM records WHERE id = ?1", params![id])
+        tx.execute(
+            "DELETE FROM collection_items WHERE item_type = 'note' AND item_id = ?1",
+            params![id],
+        )
+        .map_err(|e| format!("Failed to remove note from groups: {}", e))?;
+        let affected = tx
+            .execute("DELETE FROM records WHERE id = ?1", params![id])
             .map_err(|e| format!("Failed to delete record: {}", e))?;
 
         if affected == 0 {
@@ -312,7 +340,8 @@ impl KnowledgeRepository {
 
         // Clean up orphan tags
         let _ = tx.execute(
-            "DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tag_id FROM record_tags)",
+            "DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tag_id FROM record_tags)
+             AND id NOT IN (SELECT DISTINCT tag_id FROM attachment_tags)",
             [],
         );
 
@@ -377,23 +406,27 @@ impl KnowledgeRepository {
 
         // 2. Fallback to Parameterized SQL LIKE across title and content
         let like_param = format!("%{}%", clean);
-        let mut stmt = conn.prepare(
-            "SELECT id, title, content, created_at, updated_at
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, title, content, created_at, updated_at
              FROM records
              WHERE title LIKE ?1 OR content LIKE ?1
              ORDER BY updated_at DESC
              LIMIT 100",
-        ).map_err(|e| format!("Prepare error: {}", e))?;
+            )
+            .map_err(|e| format!("Prepare error: {}", e))?;
 
-        let rows = stmt.query_map(params![like_param], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, String>(2)?,
-                row.get::<_, String>(3)?,
-                row.get::<_, String>(4)?,
-            ))
-        }).map_err(|e| format!("Query error: {}", e))?;
+        let rows = stmt
+            .query_map(params![like_param], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, String>(4)?,
+                ))
+            })
+            .map_err(|e| format!("Query error: {}", e))?;
 
         let mut results = Vec::new();
         for item in rows {
@@ -414,21 +447,27 @@ impl KnowledgeRepository {
     }
 
     pub fn list_tags(conn: &Connection) -> Result<Vec<TagItem>, String> {
-        let mut stmt = conn.prepare(
-            "SELECT t.id, t.name, COUNT(rt.record_id) as count
+        let mut stmt = conn
+            .prepare(
+                "SELECT t.id, t.name, COUNT(rt.record_id) as count
              FROM tags t
              LEFT JOIN record_tags rt ON t.id = rt.tag_id
+             WHERE EXISTS (SELECT 1 FROM record_tags used WHERE used.tag_id = t.id)
+                OR EXISTS (SELECT 1 FROM attachment_tags used WHERE used.tag_id = t.id)
              GROUP BY t.id, t.name
              ORDER BY t.name ASC",
-        ).map_err(|e| format!("Prepare error: {}", e))?;
+            )
+            .map_err(|e| format!("Prepare error: {}", e))?;
 
-        let rows = stmt.query_map([], |row| {
-            Ok(TagItem {
-                id: row.get(0)?,
-                name: row.get(1)?,
-                count: row.get(2)?,
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(TagItem {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                    count: row.get(2)?,
+                })
             })
-        }).map_err(|e| format!("Query error: {}", e))?;
+            .map_err(|e| format!("Query error: {}", e))?;
 
         let mut tags = Vec::new();
         for item in rows {
@@ -439,15 +478,18 @@ impl KnowledgeRepository {
     }
 
     fn get_tags_for_record(conn: &Connection, record_id: &str) -> Result<Vec<String>, String> {
-        let mut stmt = conn.prepare(
-            "SELECT t.name
+        let mut stmt = conn
+            .prepare(
+                "SELECT t.name
              FROM tags t
              JOIN record_tags rt ON t.id = rt.tag_id
              WHERE rt.record_id = ?1
              ORDER BY t.name ASC",
-        ).map_err(|e| format!("Prepare error: {}", e))?;
+            )
+            .map_err(|e| format!("Prepare error: {}", e))?;
 
-        let rows = stmt.query_map(params![record_id], |row| row.get::<_, String>(0))
+        let rows = stmt
+            .query_map(params![record_id], |row| row.get::<_, String>(0))
             .map_err(|e| format!("Query error: {}", e))?;
 
         let mut tags = Vec::new();
@@ -476,7 +518,10 @@ impl KnowledgeRepository {
         let source_id = payload.source_id.trim();
         let target_id = payload.target_id.trim();
         let relation_type = payload.relation_type.trim().to_lowercase();
-        let description = payload.description.map(|d| d.trim().to_string()).filter(|d| !d.is_empty());
+        let description = payload
+            .description
+            .map(|d| d.trim().to_string())
+            .filter(|d| !d.is_empty());
 
         if source_id.is_empty() || target_id.is_empty() {
             return Err("Source and target record IDs must not be empty".to_string());
@@ -493,7 +538,9 @@ impl KnowledgeRepository {
         let rel_id = Uuid::new_v4().to_string();
         let now = chrono::Utc::now().to_rfc3339();
 
-        let tx = conn.transaction().map_err(|e| format!("Transaction error: {}", e))?;
+        let tx = conn
+            .transaction()
+            .map_err(|e| format!("Transaction error: {}", e))?;
 
         // 1. Fetch source title and target title to verify existence
         let source_title: String = match tx.query_row(
@@ -503,7 +550,7 @@ impl KnowledgeRepository {
         ) {
             Ok(t) => t,
             Err(rusqlite::Error::QueryReturnedNoRows) => {
-                return Err(format!("Source record {} does not exist", source_id))
+                return Err(format!("Source record {} does not exist", source_id));
             }
             Err(e) => return Err(format!("Database error: {}", e)),
         };
@@ -515,7 +562,7 @@ impl KnowledgeRepository {
         ) {
             Ok(t) => t,
             Err(rusqlite::Error::QueryReturnedNoRows) => {
-                return Err(format!("Target record {} does not exist", target_id))
+                return Err(format!("Target record {} does not exist", target_id));
             }
             Err(e) => return Err(format!("Database error: {}", e)),
         };
@@ -553,10 +600,12 @@ impl KnowledgeRepository {
 
     pub fn delete_relationship(conn: &mut Connection, id: &str) -> Result<bool, String> {
         let clean_id = id.trim();
-        let affected = conn.execute(
-            "DELETE FROM record_relationships WHERE id = ?1",
-            params![clean_id],
-        ).map_err(|e| format!("Failed to delete relationship: {}", e))?;
+        let affected = conn
+            .execute(
+                "DELETE FROM record_relationships WHERE id = ?1",
+                params![clean_id],
+            )
+            .map_err(|e| format!("Failed to delete relationship: {}", e))?;
 
         Ok(affected > 0)
     }
@@ -577,19 +626,21 @@ impl KnowledgeRepository {
              ORDER BY rel.created_at DESC",
         ).map_err(|e| format!("Prepare outgoing error: {}", e))?;
 
-        let outgoing_rows = outgoing_stmt.query_map(params![clean_id], |row| {
-            Ok(RecordRelationshipItem {
-                id: row.get(0)?,
-                source_id: row.get(1)?,
-                source_title: row.get(2)?,
-                target_id: row.get(3)?,
-                target_title: row.get(4)?,
-                relation_type: row.get(5)?,
-                description: row.get(6)?,
-                created_at: row.get(7)?,
-                is_outgoing: true,
+        let outgoing_rows = outgoing_stmt
+            .query_map(params![clean_id], |row| {
+                Ok(RecordRelationshipItem {
+                    id: row.get(0)?,
+                    source_id: row.get(1)?,
+                    source_title: row.get(2)?,
+                    target_id: row.get(3)?,
+                    target_title: row.get(4)?,
+                    relation_type: row.get(5)?,
+                    description: row.get(6)?,
+                    created_at: row.get(7)?,
+                    is_outgoing: true,
+                })
             })
-        }).map_err(|e| format!("Query outgoing error: {}", e))?;
+            .map_err(|e| format!("Query outgoing error: {}", e))?;
 
         let mut outgoing = Vec::new();
         for item in outgoing_rows {
@@ -606,19 +657,21 @@ impl KnowledgeRepository {
              ORDER BY rel.created_at DESC",
         ).map_err(|e| format!("Prepare incoming error: {}", e))?;
 
-        let incoming_rows = incoming_stmt.query_map(params![clean_id], |row| {
-            Ok(RecordRelationshipItem {
-                id: row.get(0)?,
-                source_id: row.get(1)?,
-                source_title: row.get(2)?,
-                target_id: row.get(3)?,
-                target_title: row.get(4)?,
-                relation_type: row.get(5)?,
-                description: row.get(6)?,
-                created_at: row.get(7)?,
-                is_outgoing: false,
+        let incoming_rows = incoming_stmt
+            .query_map(params![clean_id], |row| {
+                Ok(RecordRelationshipItem {
+                    id: row.get(0)?,
+                    source_id: row.get(1)?,
+                    source_title: row.get(2)?,
+                    target_id: row.get(3)?,
+                    target_title: row.get(4)?,
+                    relation_type: row.get(5)?,
+                    description: row.get(6)?,
+                    created_at: row.get(7)?,
+                    is_outgoing: false,
+                })
             })
-        }).map_err(|e| format!("Query incoming error: {}", e))?;
+            .map_err(|e| format!("Query incoming error: {}", e))?;
 
         let mut incoming = Vec::new();
         for item in incoming_rows {
@@ -637,21 +690,24 @@ impl KnowledgeRepository {
              ORDER BY r.updated_at DESC",
         ).map_err(|e| format!("Prepare nodes error: {}", e))?;
 
-        let node_rows = node_stmt.query_map([], |row| {
-            let id: String = row.get(0)?;
-            let title: String = row.get(1)?;
-            let content: String = row.get(2)?;
-            let updated_at: String = row.get(3)?;
-            let connection_count: i64 = row.get(4)?;
-            let preview = Self::make_preview(&content);
-            Ok((id, title, preview, updated_at, connection_count))
-        }).map_err(|e| format!("Query nodes error: {}", e))?;
+        let node_rows = node_stmt
+            .query_map([], |row| {
+                let id: String = row.get(0)?;
+                let title: String = row.get(1)?;
+                let content: String = row.get(2)?;
+                let updated_at: String = row.get(3)?;
+                let connection_count: i64 = row.get(4)?;
+                let preview = Self::make_preview(&content);
+                Ok((id, title, preview, updated_at, connection_count))
+            })
+            .map_err(|e| format!("Query nodes error: {}", e))?;
 
         let mut nodes = Vec::new();
         let mut node_ids = std::collections::HashSet::new();
 
         for item in node_rows {
-            let (id, title, preview, updated_at, connection_count) = item.map_err(|e| e.to_string())?;
+            let (id, title, preview, updated_at, connection_count) =
+                item.map_err(|e| e.to_string())?;
             let tags = Self::get_tags_for_record(conn, &id)?;
             node_ids.insert(id.clone());
             nodes.push(GraphNode {
@@ -665,22 +721,26 @@ impl KnowledgeRepository {
         }
 
         // 2. Fetch all directed edges
-        let mut edge_stmt = conn.prepare(
-            "SELECT id, source_id, target_id, relation_type, description, created_at
+        let mut edge_stmt = conn
+            .prepare(
+                "SELECT id, source_id, target_id, relation_type, description, created_at
              FROM record_relationships
              ORDER BY created_at ASC",
-        ).map_err(|e| format!("Prepare edges error: {}", e))?;
+            )
+            .map_err(|e| format!("Prepare edges error: {}", e))?;
 
-        let edge_rows = edge_stmt.query_map([], |row| {
-            Ok(GraphEdge {
-                id: row.get(0)?,
-                source: row.get(1)?,
-                target: row.get(2)?,
-                relation_type: row.get(3)?,
-                description: row.get(4)?,
-                created_at: row.get(5)?,
+        let edge_rows = edge_stmt
+            .query_map([], |row| {
+                Ok(GraphEdge {
+                    id: row.get(0)?,
+                    source: row.get(1)?,
+                    target: row.get(2)?,
+                    relation_type: row.get(3)?,
+                    description: row.get(4)?,
+                    created_at: row.get(5)?,
+                })
             })
-        }).map_err(|e| format!("Query edges error: {}", e))?;
+            .map_err(|e| format!("Query edges error: {}", e))?;
 
         let mut edges = Vec::new();
         for item in edge_rows {
@@ -751,7 +811,8 @@ mod tests {
                 tags: Some(vec!["epistemology".to_string(), "verification".to_string()]),
             },
             db.has_fts5,
-        ).expect("update failed");
+        )
+        .expect("update failed");
 
         assert_eq!(updated.title, "Epistemic Architecture v2");
         assert_eq!(updated.tags.len(), 2);
@@ -796,11 +857,13 @@ mod tests {
                 &mut conn,
                 CreateRecordPayload {
                     title: "Persistent Research Note".to_string(),
-                    content: "This record must survive process termination and restarts.".to_string(),
+                    content: "This record must survive process termination and restarts."
+                        .to_string(),
                     tags: Some(vec!["persistence".to_string(), "sqlite".to_string()]),
                 },
                 db.has_fts5,
-            ).expect("create failed");
+            )
+            .expect("create failed");
 
             record_id = created.id;
         }
@@ -815,7 +878,10 @@ mod tests {
                 .expect("record missing after restart!");
 
             assert_eq!(loaded.title, "Persistent Research Note");
-            assert_eq!(loaded.content, "This record must survive process termination and restarts.");
+            assert_eq!(
+                loaded.content,
+                "This record must survive process termination and restarts."
+            );
             assert_eq!(loaded.tags.len(), 2);
             assert!(loaded.tags.contains(&"persistence".to_string()));
             assert!(loaded.tags.contains(&"sqlite".to_string()));
@@ -849,11 +915,14 @@ mod tests {
                 &mut conn,
                 CreateRecordPayload {
                     title: "Quantum Computing Foundations".to_string(),
-                    content: "Entanglement and superposition enable exponential state representation.".to_string(),
+                    content:
+                        "Entanglement and superposition enable exponential state representation."
+                            .to_string(),
                     tags: Some(vec!["quantum".to_string(), "physics".to_string()]),
                 },
                 db.has_fts5,
-            ).expect("create rec1 failed");
+            )
+            .expect("create rec1 failed");
             id1 = rec1.id;
 
             let rec2 = KnowledgeRepository::create_record(
@@ -868,12 +937,14 @@ mod tests {
             id2 = rec2.id;
 
             // Search by term in rec1
-            let s1 = KnowledgeRepository::search_records(&conn, "superposition", db.has_fts5).unwrap();
+            let s1 =
+                KnowledgeRepository::search_records(&conn, "superposition", db.has_fts5).unwrap();
             assert_eq!(s1.len(), 1);
             assert_eq!(s1[0].id, id1);
 
             // Search by term in rec2
-            let s2 = KnowledgeRepository::search_records(&conn, "backpropagation", db.has_fts5).unwrap();
+            let s2 =
+                KnowledgeRepository::search_records(&conn, "backpropagation", db.has_fts5).unwrap();
             assert_eq!(s2.len(), 1);
             assert_eq!(s2[0].id, id2);
 
@@ -890,11 +961,13 @@ mod tests {
             ).expect("update rec1 failed");
 
             // Old term should no longer match
-            let s_old = KnowledgeRepository::search_records(&conn, "superposition", db.has_fts5).unwrap();
+            let s_old =
+                KnowledgeRepository::search_records(&conn, "superposition", db.has_fts5).unwrap();
             assert_eq!(s_old.len(), 0, "Old term must not match after update");
 
             // New term must match
-            let s_new = KnowledgeRepository::search_records(&conn, "teleportation", db.has_fts5).unwrap();
+            let s_new =
+                KnowledgeRepository::search_records(&conn, "teleportation", db.has_fts5).unwrap();
             assert_eq!(s_new.len(), 1);
             assert_eq!(s_new[0].id, id1);
         }
@@ -905,11 +978,17 @@ mod tests {
             let mut conn = db.conn.lock().unwrap();
 
             // Search across reopened connection
-            let s_reopen = KnowledgeRepository::search_records(&conn, "teleportation", db.has_fts5).unwrap();
-            assert_eq!(s_reopen.len(), 1, "FTS5 index must persist after reopening database");
+            let s_reopen =
+                KnowledgeRepository::search_records(&conn, "teleportation", db.has_fts5).unwrap();
+            assert_eq!(
+                s_reopen.len(),
+                1,
+                "FTS5 index must persist after reopening database"
+            );
             assert_eq!(s_reopen[0].id, id1);
 
-            let s_rec2 = KnowledgeRepository::search_records(&conn, "Backpropagation", db.has_fts5).unwrap();
+            let s_rec2 =
+                KnowledgeRepository::search_records(&conn, "Backpropagation", db.has_fts5).unwrap();
             assert_eq!(s_rec2.len(), 1);
             assert_eq!(s_rec2[0].id, id2);
 
@@ -917,8 +996,13 @@ mod tests {
             let deleted = KnowledgeRepository::delete_record(&mut conn, &id2, db.has_fts5).unwrap();
             assert!(deleted);
 
-            let s_rec2_after = KnowledgeRepository::search_records(&conn, "Backpropagation", db.has_fts5).unwrap();
-            assert_eq!(s_rec2_after.len(), 0, "Deleted record must be removed from FTS5 index");
+            let s_rec2_after =
+                KnowledgeRepository::search_records(&conn, "Backpropagation", db.has_fts5).unwrap();
+            assert_eq!(
+                s_rec2_after.len(),
+                0,
+                "Deleted record must be removed from FTS5 index"
+            );
         }
 
         let _ = std::fs::remove_dir_all(temp_dir);
@@ -938,7 +1022,8 @@ mod tests {
                 tags: None,
             },
             db.has_fts5,
-        ).unwrap();
+        )
+        .unwrap();
 
         let beta = KnowledgeRepository::create_record(
             &mut conn,
@@ -948,7 +1033,8 @@ mod tests {
                 tags: None,
             },
             db.has_fts5,
-        ).unwrap();
+        )
+        .unwrap();
 
         // 1. Prevent self-relationship
         let self_err = KnowledgeRepository::create_relationship(
@@ -961,7 +1047,11 @@ mod tests {
             },
         );
         assert!(self_err.is_err(), "Self-relationship must be rejected");
-        assert!(self_err.unwrap_err().contains("cannot be related to itself"));
+        assert!(
+            self_err
+                .unwrap_err()
+                .contains("cannot be related to itself")
+        );
 
         // 2. Prevent invalid record references
         let invalid_err = KnowledgeRepository::create_relationship(
@@ -985,7 +1075,8 @@ mod tests {
                 relation_type: "builds_on".to_string(),
                 description: Some("Alpha provides the theoretical foundation for Beta".to_string()),
             },
-        ).expect("create relationship Alpha -> Beta failed");
+        )
+        .expect("create relationship Alpha -> Beta failed");
 
         assert_eq!(rel_ab.source_id, alpha.id);
         assert_eq!(rel_ab.source_title, "Concept Alpha");
@@ -1019,7 +1110,8 @@ mod tests {
                 relation_type: "explains".to_string(),
                 description: Some("Concrete realization illustrating Alpha".to_string()),
             },
-        ).expect("create reciprocal Beta -> Alpha failed");
+        )
+        .expect("create reciprocal Beta -> Alpha failed");
 
         assert_eq!(rel_ba.source_id, beta.id);
         assert_eq!(rel_ba.target_id, alpha.id);
@@ -1028,10 +1120,18 @@ mod tests {
         // 6. Query incoming and outgoing for Alpha
         let alpha_rels = KnowledgeRepository::get_record_relationships(&conn, &alpha.id)
             .expect("get relationships for Alpha failed");
-        assert_eq!(alpha_rels.outgoing.len(), 1, "Alpha must have 1 outgoing relationship");
+        assert_eq!(
+            alpha_rels.outgoing.len(),
+            1,
+            "Alpha must have 1 outgoing relationship"
+        );
         assert_eq!(alpha_rels.outgoing[0].target_id, beta.id);
         assert_eq!(alpha_rels.outgoing[0].relation_type, "builds_on");
-        assert_eq!(alpha_rels.incoming.len(), 1, "Alpha must have 1 incoming relationship");
+        assert_eq!(
+            alpha_rels.incoming.len(),
+            1,
+            "Alpha must have 1 incoming relationship"
+        );
         assert_eq!(alpha_rels.incoming[0].source_id, beta.id);
         assert_eq!(alpha_rels.incoming[0].relation_type, "explains");
 
@@ -1048,15 +1148,26 @@ mod tests {
             .expect("delete relationship failed");
         assert!(del_rel);
 
-        let alpha_after_del = KnowledgeRepository::get_record_relationships(&conn, &alpha.id).unwrap();
-        assert_eq!(alpha_after_del.incoming.len(), 0, "Incoming rel to Alpha should be gone");
-        assert_eq!(alpha_after_del.outgoing.len(), 1, "Outgoing rel from Alpha must remain");
+        let alpha_after_del =
+            KnowledgeRepository::get_record_relationships(&conn, &alpha.id).unwrap();
+        assert_eq!(
+            alpha_after_del.incoming.len(),
+            0,
+            "Incoming rel to Alpha should be gone"
+        );
+        assert_eq!(
+            alpha_after_del.outgoing.len(),
+            1,
+            "Outgoing rel from Alpha must remain"
+        );
 
         // 8. Record deletion and referential cascade
-        let del_beta = KnowledgeRepository::delete_record(&mut conn, &beta.id, db.has_fts5).unwrap();
+        let del_beta =
+            KnowledgeRepository::delete_record(&mut conn, &beta.id, db.has_fts5).unwrap();
         assert!(del_beta);
 
-        let alpha_after_cascade = KnowledgeRepository::get_record_relationships(&conn, &alpha.id).unwrap();
+        let alpha_after_cascade =
+            KnowledgeRepository::get_record_relationships(&conn, &alpha.id).unwrap();
         assert_eq!(
             alpha_after_cascade.outgoing.len(),
             0,
@@ -1086,7 +1197,8 @@ mod tests {
                     tags: None,
                 },
                 db.has_fts5,
-            ).unwrap();
+            )
+            .unwrap();
             id_c = rec_c.id;
 
             let rec_d = KnowledgeRepository::create_record(
@@ -1097,7 +1209,8 @@ mod tests {
                     tags: None,
                 },
                 db.has_fts5,
-            ).unwrap();
+            )
+            .unwrap();
             id_d = rec_d.id;
 
             KnowledgeRepository::create_relationship(
@@ -1108,7 +1221,8 @@ mod tests {
                     relation_type: "depends_on".to_string(),
                     description: Some("Gamma cannot function without Delta".to_string()),
                 },
-            ).expect("create relationship failed");
+            )
+            .expect("create relationship failed");
         }
 
         // Session 2: Reopen database and verify relationships persisted on disk
@@ -1117,7 +1231,11 @@ mod tests {
             let conn = db.conn.lock().unwrap();
 
             let c_rels = KnowledgeRepository::get_record_relationships(&conn, &id_c).unwrap();
-            assert_eq!(c_rels.outgoing.len(), 1, "Outgoing relationship must persist across reopen");
+            assert_eq!(
+                c_rels.outgoing.len(),
+                1,
+                "Outgoing relationship must persist across reopen"
+            );
             assert_eq!(c_rels.outgoing[0].target_id, id_d);
             assert_eq!(c_rels.outgoing[0].target_title, "Concept Delta");
             assert_eq!(c_rels.outgoing[0].relation_type, "depends_on");
@@ -1127,7 +1245,11 @@ mod tests {
             );
 
             let d_rels = KnowledgeRepository::get_record_relationships(&conn, &id_d).unwrap();
-            assert_eq!(d_rels.incoming.len(), 1, "Incoming relationship must persist across reopen");
+            assert_eq!(
+                d_rels.incoming.len(),
+                1,
+                "Incoming relationship must persist across reopen"
+            );
             assert_eq!(d_rels.incoming[0].source_id, id_c);
             assert_eq!(d_rels.incoming[0].source_title, "Concept Gamma");
             assert_eq!(d_rels.incoming[0].relation_type, "depends_on");
@@ -1155,7 +1277,8 @@ mod tests {
                 tags: Some(vec!["isolated".to_string()]),
             },
             db.has_fts5,
-        ).unwrap();
+        )
+        .unwrap();
 
         let solo_graph = KnowledgeRepository::get_knowledge_graph(&conn).unwrap();
         assert_eq!(solo_graph.nodes.len(), 1);
@@ -1173,7 +1296,8 @@ mod tests {
                 tags: None,
             },
             db.has_fts5,
-        ).unwrap();
+        )
+        .unwrap();
 
         let node_b = KnowledgeRepository::create_record(
             &mut conn,
@@ -1183,7 +1307,8 @@ mod tests {
                 tags: None,
             },
             db.has_fts5,
-        ).unwrap();
+        )
+        .unwrap();
 
         let node_c = KnowledgeRepository::create_record(
             &mut conn,
@@ -1193,7 +1318,8 @@ mod tests {
                 tags: None,
             },
             db.has_fts5,
-        ).unwrap();
+        )
+        .unwrap();
 
         // Relate A -> B
         KnowledgeRepository::create_relationship(
@@ -1204,7 +1330,8 @@ mod tests {
                 relation_type: "builds_on".to_string(),
                 description: Some("A to B".to_string()),
             },
-        ).unwrap();
+        )
+        .unwrap();
 
         // Relate B -> C
         KnowledgeRepository::create_relationship(
@@ -1215,7 +1342,8 @@ mod tests {
                 relation_type: "explains".to_string(),
                 description: Some("B to C".to_string()),
             },
-        ).unwrap();
+        )
+        .unwrap();
 
         // Relate C -> A (closes cycle)
         KnowledgeRepository::create_relationship(
@@ -1226,18 +1354,27 @@ mod tests {
                 relation_type: "depends_on".to_string(),
                 description: Some("C back to A".to_string()),
             },
-        ).unwrap();
+        )
+        .unwrap();
 
         let cyclic_graph = KnowledgeRepository::get_knowledge_graph(&conn).unwrap();
         // 4 nodes total (solo, A, B, C)
         assert_eq!(cyclic_graph.nodes.len(), 4);
         assert_eq!(cyclic_graph.edges.len(), 3);
 
-        let a_meta = cyclic_graph.nodes.iter().find(|n| n.id == node_a.id).unwrap();
+        let a_meta = cyclic_graph
+            .nodes
+            .iter()
+            .find(|n| n.id == node_a.id)
+            .unwrap();
         assert_eq!(a_meta.connection_count, 2); // 1 outgoing (A->B) + 1 incoming (C->A)
 
         // Verify directed edges preserved
-        let edge_ab = cyclic_graph.edges.iter().find(|e| e.source == node_a.id && e.target == node_b.id).unwrap();
+        let edge_ab = cyclic_graph
+            .edges
+            .iter()
+            .find(|e| e.source == node_a.id && e.target == node_b.id)
+            .unwrap();
         assert_eq!(edge_ab.relation_type, "builds_on");
         assert_eq!(edge_ab.description, Some("A to B".to_string()));
     }

@@ -16,8 +16,8 @@ folder you can choose. There is no account, no subscription and no telemetry.
 | Area | What it does |
 |------|--------------|
 | **Home** | A clock and date, your most recent note to continue, recent records, and quick ways into each workspace |
-| **Knowledge Desk** | Write and organise notes: a docked library with search and tag filters, a clean writing page, and one side tool at a time (Outline, Connections, Documents, Graph, Info) |
-| **Library and documents panel** | See all your documents with status, progress and highlights, and sort them into groups up to three levels deep. The same list opens beside any workspace (`Ctrl+Shift+E`). Search by title, author, file name or group; select several and drag them onto a group; drop files on a group to import into it |
+| **Knowledge Desk** | Write and organise notes: a docked library with search and tag filters, a clean writing page, and one side tool at a time (Outline, Connections, Documents, Graph, Info). The library shares the document groups tree; notes can be dragged into groups beside documents |
+| **Library and documents panel** | See all your documents with status, progress, highlights and tags, and sort them into groups up to three levels deep. The same list opens beside any workspace (`Ctrl+Shift+E`). Search by title, author, file name, tag or group; filter by tag; select several and drag them onto a group; drop files on a group to import into it |
 | **Reader** | Read PDFs (up to 500 MB), Word (`.docx`) and PowerPoint (`.pptx`) files, Markdown and text files; import several documents at once, including by dropping them on the window; highlight passages by type; write a note beside the document; see passages, the document outline, linked records and file info. The Reader remembers your page, zoom, fit width, scroll position and layout for each document |
 | **Knowledge Graph** | An interactive map of your records and the relationships between them |
 | **Side browser** | Keep ChatGPT, Gemini, Perplexity or any other site open beside your notes or paper, to copy text across (`Ctrl+Shift+A`) |
@@ -53,6 +53,9 @@ folder you can choose. There is no account, no subscription and no telemetry.
   snapshot of your current library. Reading positions and document details
   travel with the library. Backups are not encrypted, so store them
   somewhere you trust. Older `.ndarchive` backups can still be restored.
+- **Tags and groups.** Document tags share the library's tag list with notes.
+  Tags, document group membership and note group membership are stored in the
+  SQLite database and travel with `.dacebackup` exports.
 - **Imported documents** are stored by content hash, so the same file is never
   stored twice and damaged files can be detected. You can import several files
   at once from the picker or by dropping them onto the window. A summary notice
@@ -178,7 +181,7 @@ dace/
 │   ├── knowledge/           Knowledge Desk: library, editor, context panel, relationships
 │   ├── editor/              Rich-text writing editor (shared by Desk and Reader)
 │   ├── library/             Library view and Quick Open
-│   ├── documents/           Documents panel: groups, search, dragging, import
+│   ├── documents/           Shared document and note group tree, search, dragging, import
 │   ├── reader/              Reader: PDF and text viewers, highlights, notes, Speed Read
 │   ├── graph/               Knowledge Graph
 │   ├── assistant/           Side browser panel

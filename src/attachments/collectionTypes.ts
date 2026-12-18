@@ -10,11 +10,14 @@ export interface Collection {
 export interface CollectionWithSources extends Collection {
   source_ids: string[];
   source_count: number;
+  note_ids?: string[];
+  note_count?: number;
 }
 
 export interface CollectionSnapshot {
   collection: Collection;
   source_ids: string[];
+  note_ids?: string[];
   /** Direct subgroups, which move up one level when the group is deleted. */
   child_ids: string[];
 }
@@ -40,10 +43,12 @@ export interface MoveCollectionInput {
 export interface CollectionItemsInput {
   collection_id: string;
   attachment_ids: string[];
+  note_ids?: string[];
 }
 
 export interface CreateCollectionFromSelectionInput extends CreateCollectionInput {
   attachment_ids: string[];
+  note_ids?: string[];
 }
 
 export interface RestoreCollectionInput {

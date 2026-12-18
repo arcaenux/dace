@@ -592,6 +592,9 @@ export const ReaderDrawer: FC<ReaderDrawerProps> = ({
   const [metadataAuthor, setMetadataAuthor] = useState(attachment.author || "");
   const [metadataSaving, setMetadataSaving] = useState(false);
   const [metadataError, setMetadataError] = useState<string | null>(null);
+  const [documentTags, setDocumentTags] = useState<string[]>([]);
+  const [documentTagInput, setDocumentTagInput] = useState("");
+  const [documentTagError, setDocumentTagError] = useState<string | null>(null);
   const contentScrollRef = useRef<HTMLDivElement>(null);
   const onScrollTopChangeRef = useRef(onScrollTopChange);
   onScrollTopChangeRef.current = onScrollTopChange;
@@ -601,6 +604,27 @@ export const ReaderDrawer: FC<ReaderDrawerProps> = ({
     setMetadataAuthor(attachment.author || "");
     setMetadataError(null);
   }, [attachment.id, attachment.title, attachment.author]);
+
+  useEffect(() => {
+    let alive = true;
+    void attachmentsApi.listAttachmentTags(attachment.id)
+      .then((tags) => { if (alive) setDocumentTags(tags); })
+      .catch(() => { if (alive) setDocumentTags([]); });
+    return () => { alive = false; };
+  }, [attachment.id]);
+
+  const handleAddDocumentTag = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const name = documentTagInput.trim();
+    if (!name) return;
+    try {
+      setDocumentTags(await attachmentsApi.addAttachmentTag(attachment.id, name));
+      setDocumentTagInput("");
+      setDocumentTagError(null);
+    } catch (error) {
+      setDocumentTagError(error instanceof Error ? error.message : "Could not add tag");
+    }
+  };
 
   const handleMetadataSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -855,6 +879,25 @@ export const ReaderDrawer: FC<ReaderDrawerProps> = ({
 
         {activeTab === "info" && (
           <div className="rd-info">
+            <section className="rd-document-tags" aria-label="Document tags">
+              <span className="rd-tags-label">Tags</span>
+              <div className="rd-tags-list">
+                {documentTags.map((tag) => (
+                  <span className="rd-tag-chip" key={tag}>
+                    {tag}
+                    <button type="button" className="rd-text-btn" aria-label={`Remove tag ${tag}`} onClick={() => {
+                      void attachmentsApi.removeAttachmentTag(attachment.id, tag).then(setDocumentTags).catch((error) => setDocumentTagError(String(error)));
+                    }}>×</button>
+                  </span>
+                ))}
+              </div>
+              <form onSubmit={(event) => void handleAddDocumentTag(event)}>
+                <label htmlFor="reader-document-tag">Add tag</label>
+                <input id="reader-document-tag" value={documentTagInput} maxLength={80} onChange={(event) => setDocumentTagInput(event.target.value)} />
+                <button type="submit" className="rd-text-btn is-primary" disabled={!documentTagInput.trim()}>Add</button>
+              </form>
+              {documentTagError && <p role="alert">{documentTagError}</p>}
+            </section>
             {onUpdateAttachmentMetadata && (
               <form className="rd-metadata-form" onSubmit={handleMetadataSubmit}>
                 <div className="rd-metadata-field">

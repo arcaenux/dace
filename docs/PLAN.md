@@ -80,7 +80,7 @@ area end to end. For Stage 1 that means:
 - **Quality checks.** Run `npm ci`, `npm test`, `npx tsc --noEmit`,
   `npm run build`, `cargo test --manifest-path src-tauri/Cargo.toml` and
   `cargo clippy --manifest-path src-tauri/Cargo.toml`. The clippy warning count
-  must not increase above the baseline (26); format only changed Rust files
+  must not increase above the measured local-main baseline (25); format only changed Rust files
   with `rustfmt --edition 2024 <file>`.
 - **Accessible, responsive UI.** New controls have labels/accessible names,
   keyboard support and visible focus. Text is at least 11px, light and dark
@@ -115,4 +115,25 @@ area end to end. For Stage 1 that means:
 - [x] `CHANGELOG.md`, `README.md`, `CONTRIBUTING.md`, `SECURITY.md` and
       `docs/PLAN.md` updated
 - [x] Commits pushed to `feat/stage-1-reading-reliability` only
-- [ ] Stage 2 — not started (deliberately deferred)
+- [ ] Stage 2b — documents panel and groups are on `feat/stage-2b-documents-panel`;
+      they are not merged into the local `main` in this checkout
+
+## Stage 3 — Tags and note groups
+
+Stage 3 is being carried on `feat/stage-3-tags-and-note-groups`, which was
+created from the Stage 2b feature branch because Stage 2b was not present in
+the local `main`. This base difference is recorded in the stage report and
+must be resolved before merge.
+
+- [x] Migration 9 adds document tags with cascading attachment deletion
+- [x] Document tags can be managed in Reader Info and the document context menu
+- [x] Document tags appear as chips and can be searched and filtered
+- [x] Notes share document groups in the Knowledge Desk using the existing tree
+- [x] Notes can be selected, dragged and added or removed from group menus
+- [x] New notes join the selected group; deletion removes group membership
+- [x] Backups cover document tags and note group membership
+- [x] The three Stage 2b collapsible-if warnings are fixed
+- [x] `npm ci`, `npm test`, TypeScript, production build, Rust tests and clippy
+- [x] Documentation, architecture map and stage report
+- [x] Stage branch commit created and pushed to origin
+- [ ] Stage 2b merge into an up-to-date `main` remains a prerequisite for merge

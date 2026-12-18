@@ -239,6 +239,15 @@ TypeScript API modules (knowledgeApi.ts, attachmentsApi.ts, readerApi.ts, vaultA
 React components (src/knowledge/, src/reader/, …)
 ```
 
+### Tags and groups
+
+The SQLite `tags` table is shared by notes (`record_tags`) and documents
+(`attachment_tags`). Collection membership uses `collection_items.item_type`
+(`source` or `note`); do not replace it with separate group tables. The
+`DocumentsExplorer` owns the shared group tree and supports both item types.
+Keep persistence calls in named `*Api.ts` wrappers and refresh the relevant
+view after a successful mutation.
+
 ---
 
 ## Reporting Issues

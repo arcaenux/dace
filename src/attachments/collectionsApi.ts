@@ -26,6 +26,8 @@ function emptyGroup(name: string, parentId: string | null = null): CollectionWit
     created_at: new Date().toISOString(),
     source_ids: [],
     source_count: 0,
+    note_ids: [],
+    note_count: 0,
   };
 }
 
@@ -39,7 +41,7 @@ function requireGroup(id: string): CollectionWithSources {
   return group;
 }
 
-function addItems(group: CollectionWithSources, ids: string[]): CollectionWithSources {
+function addItems(group: CollectionWithSources, ids: string[], noteIds: string[] = []): CollectionWithSources {
   const next = new Set(group.source_ids);
   ids.forEach((id) => {
     const trimmed = id.trim();
@@ -47,18 +49,23 @@ function addItems(group: CollectionWithSources, ids: string[]): CollectionWithSo
   });
   group.source_ids = [...next];
   group.source_count = group.source_ids.length;
+  group.note_ids = [...new Set([...(group.note_ids ?? []), ...noteIds])];
+  group.note_count = group.note_ids.length;
   return group;
 }
 
-function removeItems(group: CollectionWithSources, ids: string[]): CollectionWithSources {
+function removeItems(group: CollectionWithSources, ids: string[], noteIds: string[] = []): CollectionWithSources {
   const discard = new Set(ids);
   group.source_ids = group.source_ids.filter((id) => !discard.has(id));
   group.source_count = group.source_ids.length;
+  const discardNotes = new Set(noteIds);
+  group.note_ids = (group.note_ids ?? []).filter((id) => !discardNotes.has(id));
+  group.note_count = group.note_ids.length;
   return group;
 }
 
 function cloneGroup(group: CollectionWithSources): CollectionWithSources {
-  return { ...group, source_ids: [...group.source_ids] };
+  return { ...group, source_ids: [...group.source_ids], note_ids: [...(group.note_ids ?? [])] };
 }
 
 export async function listCollections(): Promise<CollectionWithSources[]> {
@@ -111,25 +118,27 @@ export async function moveCollection(input: MoveCollectionInput): Promise<Collec
 
 export async function deleteCollection(collectionId: string): Promise<CollectionSnapshot> {
   if (!isTauriEnvironment()) {
-    const { source_ids, source_count: _count, ...collection } = cloneGroup(requireGroup(collectionId));
+    const { source_ids, source_count: _count, note_ids = [], note_count: _noteCount, ...collection } = cloneGroup(requireGroup(collectionId));
     const children = fallbackCollections.filter((item) => item.parent_id === collectionId);
     children.forEach((item) => {
       item.parent_id = collection.parent_id;
     });
     fallbackCollections = fallbackCollections.filter((item) => item.id !== collectionId);
-    return { collection, source_ids, child_ids: children.map((item) => item.id) };
+    return { collection, source_ids, note_ids, child_ids: children.map((item) => item.id) };
   }
   return invoke<CollectionSnapshot>("delete_collection", { collectionId });
 }
 
 export async function restoreCollection(snapshot: CollectionSnapshot): Promise<CollectionWithSources> {
   if (!isTauriEnvironment()) {
-    const { collection, source_ids, child_ids } = snapshot;
+    const { collection, source_ids, note_ids = [], child_ids } = snapshot;
     if (!findGroup(collection.id)) {
       fallbackCollections.push({
         ...collection,
         source_ids: [...source_ids],
         source_count: source_ids.length,
+        note_ids: [...note_ids],
+        note_count: note_ids.length,
       });
       child_ids.forEach((id) => {
         const child = findGroup(id);
@@ -143,12 +152,12 @@ export async function restoreCollection(snapshot: CollectionSnapshot): Promise<C
 }
 
 export async function addCollectionItems(input: CollectionItemsInput): Promise<CollectionWithSources> {
-  if (!isTauriEnvironment()) return cloneGroup(addItems(requireGroup(input.collection_id), input.attachment_ids));
+  if (!isTauriEnvironment()) return cloneGroup(addItems(requireGroup(input.collection_id), input.attachment_ids, input.note_ids));
   return invoke<CollectionWithSources>("add_collection_items", { input });
 }
 
 export async function removeCollectionItems(input: CollectionItemsInput): Promise<CollectionWithSources> {
-  if (!isTauriEnvironment()) return cloneGroup(removeItems(requireGroup(input.collection_id), input.attachment_ids));
+  if (!isTauriEnvironment()) return cloneGroup(removeItems(requireGroup(input.collection_id), input.attachment_ids, input.note_ids));
   return invoke<CollectionWithSources>("remove_collection_items", { input });
 }
 
@@ -159,7 +168,7 @@ export async function createCollectionFromSelection(
     const name = input.name.trim();
     if (!name) throw new Error("Group name is required");
     const group = emptyGroup(name, input.parent_id ?? null);
-    addItems(group, input.attachment_ids);
+    addItems(group, input.attachment_ids, input.note_ids);
     fallbackCollections.push(group);
     return cloneGroup(group);
   }

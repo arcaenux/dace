@@ -5,7 +5,7 @@
 //! mutations here preserve documents: deleting a group only removes the
 //! grouping rows, and a snapshot is returned so the UI can offer Undo.
 
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use tauri::State;
@@ -30,12 +30,18 @@ pub struct CollectionWithSources {
     pub collection: Collection,
     pub source_ids: Vec<String>,
     pub source_count: usize,
+    #[serde(default)]
+    pub note_ids: Vec<String>,
+    #[serde(default)]
+    pub note_count: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CollectionSnapshot {
     pub collection: Collection,
     pub source_ids: Vec<String>,
+    #[serde(default)]
+    pub note_ids: Vec<String>,
     /// Direct subgroups, which move up one level when the group is deleted.
     #[serde(default)]
     pub child_ids: Vec<String>,
@@ -65,7 +71,10 @@ pub struct MoveCollectionInput {
 #[derive(Debug, Deserialize)]
 pub struct CollectionItemsInput {
     pub collection_id: String,
+    #[serde(default)]
     pub attachment_ids: Vec<String>,
+    #[serde(default)]
+    pub note_ids: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -73,11 +82,134 @@ pub struct CreateCollectionFromSelectionInput {
     pub name: String,
     pub parent_id: Option<String>,
     pub attachment_ids: Vec<String>,
+    #[serde(default)]
+    pub note_ids: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct RestoreCollectionInput {
     pub snapshot: CollectionSnapshot,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AttachmentTagInput {
+    pub attachment_id: String,
+    pub tag_name: String,
+}
+
+fn attachment_tags_in(conn: &Connection, attachment_id: &str) -> Result<Vec<String>, String> {
+    let id = attachment_id.trim();
+    if id.is_empty() {
+        return Err("Attachment id is required".into());
+    }
+    let mut stmt = conn
+        .prepare(
+            "SELECT t.name FROM attachment_tags at JOIN tags t ON t.id = at.tag_id
+         WHERE at.attachment_id = ?1 ORDER BY t.name COLLATE NOCASE",
+        )
+        .map_err(|e| format!("Failed to query document tags: {}", e))?;
+    stmt.query_map(params![id], |row| row.get(0))
+        .map_err(|e| format!("Failed to read document tags: {}", e))?
+        .collect::<Result<Vec<String>, _>>()
+        .map_err(|e| format!("Failed to collect document tags: {}", e))
+}
+
+#[tauri::command]
+pub fn list_attachment_tags(
+    db: State<'_, Database>,
+    attachment_id: String,
+) -> Result<Vec<String>, String> {
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
+    attachment_tags_in(&conn, &attachment_id)
+}
+
+#[tauri::command]
+pub fn add_attachment_tag(
+    db: State<'_, Database>,
+    input: AttachmentTagInput,
+) -> Result<Vec<String>, String> {
+    let attachment_id = input.attachment_id.trim();
+    let name = input.tag_name.trim();
+    if attachment_id.is_empty() {
+        return Err("Attachment id is required".into());
+    }
+    if name.is_empty() || name.chars().count() > MAX_NAME_CHARS {
+        return Err(format!(
+            "Tag must contain 1 to {} characters",
+            MAX_NAME_CHARS
+        ));
+    }
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
+    let exists: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM attachments WHERE id = ?1)",
+            params![attachment_id],
+            |r| r.get(0),
+        )
+        .map_err(|e| format!("Failed to verify document: {}", e))?;
+    if !exists {
+        return Err(format!("Document {} does not exist", attachment_id));
+    }
+    let tx = conn
+        .unchecked_transaction()
+        .map_err(|e| format!("Failed to start tag update: {}", e))?;
+    let tag_id: Option<String> = tx
+        .query_row(
+            "SELECT id FROM tags WHERE name = ?1 COLLATE NOCASE",
+            params![name],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|e| format!("Failed to find tag: {}", e))?;
+    let tag_id = match tag_id {
+        Some(id) => id,
+        None => {
+            let id = uuid::Uuid::new_v4().to_string();
+            tx.execute(
+                "INSERT INTO tags (id, name, created_at) VALUES (?1, ?2, ?3)",
+                params![id, name, now_rfc3339()],
+            )
+            .map_err(|e| format!("Failed to create tag: {}", e))?;
+            id
+        }
+    };
+    tx.execute("INSERT OR IGNORE INTO attachment_tags (attachment_id, tag_id, created_at) VALUES (?1, ?2, ?3)", params![attachment_id, tag_id, now_rfc3339()])
+        .map_err(|e| format!("Failed to tag document: {}", e))?;
+    tx.commit()
+        .map_err(|e| format!("Failed to commit document tag: {}", e))?;
+    attachment_tags_in(&conn, attachment_id)
+}
+
+#[tauri::command]
+pub fn remove_attachment_tag(
+    db: State<'_, Database>,
+    input: AttachmentTagInput,
+) -> Result<Vec<String>, String> {
+    let attachment_id = input.attachment_id.trim();
+    let name = input.tag_name.trim();
+    if attachment_id.is_empty() || name.is_empty() {
+        return Err("Attachment id and tag name are required".into());
+    }
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
+    let tx = conn
+        .unchecked_transaction()
+        .map_err(|e| format!("Failed to start tag update: {}", e))?;
+    tx.execute(
+        "DELETE FROM attachment_tags WHERE attachment_id = ?1 AND tag_id IN (SELECT id FROM tags WHERE name = ?2 COLLATE NOCASE)",
+        params![attachment_id, name],
+    ).map_err(|e| format!("Failed to remove document tag: {}", e))?;
+    tx.commit()
+        .map_err(|e| format!("Failed to commit document tag removal: {}", e))?;
+    attachment_tags_in(&conn, attachment_id)
 }
 
 fn now_rfc3339() -> String {
@@ -227,13 +359,35 @@ fn source_ids_for(conn: &Connection, id: &str) -> Result<Vec<String>, String> {
     Ok(ids)
 }
 
-fn with_sources(conn: &Connection, collection: Collection) -> Result<CollectionWithSources, String> {
+fn note_ids_for(conn: &Connection, id: &str) -> Result<Vec<String>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT ci.item_id FROM collection_items ci
+         JOIN records r ON r.id = ci.item_id
+         WHERE ci.collection_id = ?1 AND ci.item_type = 'note'
+         ORDER BY ci.created_at, ci.item_id",
+        )
+        .map_err(|e| format!("Failed to query group notes: {}", e))?;
+    stmt.query_map(params![id], |row| row.get(0))
+        .map_err(|e| format!("Failed to read group notes: {}", e))?
+        .collect::<Result<Vec<String>, _>>()
+        .map_err(|e| format!("Failed to collect group notes: {}", e))
+}
+
+fn with_sources(
+    conn: &Connection,
+    collection: Collection,
+) -> Result<CollectionWithSources, String> {
     let source_ids = source_ids_for(conn, &collection.id)?;
     let source_count = source_ids.len();
+    let note_ids = note_ids_for(conn, &collection.id)?;
+    let note_count = note_ids.len();
     Ok(CollectionWithSources {
         collection,
         source_ids,
         source_count,
+        note_ids,
+        note_count,
     })
 }
 
@@ -257,7 +411,10 @@ fn list_all(conn: &Connection) -> Result<Vec<CollectionWithSources>, String> {
         .map_err(|e| format!("Failed to read collections: {}", e))?;
     let mut list = Vec::new();
     for row in rows {
-        list.push(with_sources(conn, row.map_err(|e| format!("Row error: {}", e))?)?);
+        list.push(with_sources(
+            conn,
+            row.map_err(|e| format!("Row error: {}", e))?,
+        )?);
     }
     Ok(list)
 }
@@ -298,15 +455,31 @@ fn create_in(
         params![id, name, parent_id, order, created_at],
     )
     .map_err(|e| format!("Failed to create group: {}", e))?;
-    get_collection(conn, &id)?
-        .ok_or_else(|| "Group disappeared after creation".to_string())
+    get_collection(conn, &id)?.ok_or_else(|| "Group disappeared after creation".to_string())
 }
 
-fn add_items_in(conn: &Connection, collection_id: &str, attachment_ids: &[String]) -> Result<(), String> {
+fn add_items_in(
+    conn: &Connection,
+    collection_id: &str,
+    attachment_ids: &[String],
+    note_ids: &[String],
+) -> Result<(), String> {
     if get_collection(conn, collection_id)?.is_none() {
         return Err(format!("Group {} does not exist", collection_id));
     }
     verify_attachments(conn, attachment_ids)?;
+    for id in note_ids {
+        let exists: bool = conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM records WHERE id = ?1)",
+                params![id.trim()],
+                |r| r.get(0),
+            )
+            .map_err(|e| format!("Failed to verify note: {}", e))?;
+        if !exists {
+            return Err(format!("Note {} does not exist", id));
+        }
+    }
     let created_at = now_rfc3339();
     for id in attachment_ids {
         conn.execute(
@@ -315,6 +488,14 @@ fn add_items_in(conn: &Connection, collection_id: &str, attachment_ids: &[String
             params![collection_id, id.trim(), created_at],
         )
         .map_err(|e| format!("Failed to add document to group: {}", e))?;
+    }
+    for id in note_ids {
+        conn.execute(
+            "INSERT OR IGNORE INTO collection_items (collection_id, item_type, item_id, created_at)
+             VALUES (?1, 'note', ?2, ?3)",
+            params![collection_id, id.trim(), created_at],
+        )
+        .map_err(|e| format!("Failed to add note to group: {}", e))?;
     }
     Ok(())
 }
@@ -349,10 +530,10 @@ fn move_in(
     if parent == Some(id) {
         return Err("A group cannot be its own parent".to_string());
     }
-    if let Some(parent_id) = parent {
-        if descendant_ids(conn, id)?.contains(parent_id) {
-            return Err("A group cannot be moved inside itself".to_string());
-        }
+    if let Some(parent_id) = parent
+        && descendant_ids(conn, id)?.contains(parent_id)
+    {
+        return Err("A group cannot be moved inside itself".to_string());
     }
     if parent_depth(conn, parent)? + subtree_height(conn, id)? > MAX_DEPTH {
         return Err("Groups can be nested up to 3 levels deep".to_string());
@@ -390,6 +571,7 @@ fn delete_in(conn: &Connection, id: &str) -> Result<CollectionSnapshot, String> 
         get_collection(conn, id)?.ok_or_else(|| format!("Group {} does not exist", id))?;
     let snapshot = CollectionSnapshot {
         source_ids: source_ids_for(conn, id)?,
+        note_ids: note_ids_for(conn, id)?,
         child_ids: child_ids_of(conn, Some(id))?,
         collection,
     };
@@ -432,7 +614,13 @@ fn restore_in(conn: &Connection, snapshot: &CollectionSnapshot) -> Result<(), St
     tx.execute(
         "INSERT INTO collections (id, name, parent_id, sort_order, created_at)
          VALUES (?1, ?2, ?3, ?4, ?5)",
-        params![group.id, group.name, parent_id, group.sort_order, group.created_at],
+        params![
+            group.id,
+            group.name,
+            parent_id,
+            group.sort_order,
+            group.created_at
+        ],
     )
     .map_err(|e| format!("Failed to restore group: {}", e))?;
     let restored_at = now_rfc3339();
@@ -445,13 +633,22 @@ fn restore_in(conn: &Connection, snapshot: &CollectionSnapshot) -> Result<(), St
         )
         .map_err(|e| format!("Failed to restore group members: {}", e))?;
     }
+    for note_id in &snapshot.note_ids {
+        tx.execute(
+            "INSERT OR IGNORE INTO collection_items (collection_id, item_type, item_id, created_at)
+             SELECT ?1, 'note', id, ?3 FROM records WHERE id = ?2",
+            params![group.id, note_id, restored_at],
+        )
+        .map_err(|e| format!("Failed to restore group notes: {}", e))?;
+    }
     let depth = depth_of(&tx, &group.id)?;
     for child_id in &snapshot.child_ids {
         let Some(child) = get_collection(&tx, child_id)? else {
             continue;
         };
         // Leave subgroups alone if they were moved somewhere else since.
-        if child.parent_id != group.parent_id || depth + subtree_height(&tx, child_id)? > MAX_DEPTH {
+        if child.parent_id != group.parent_id || depth + subtree_height(&tx, child_id)? > MAX_DEPTH
+        {
             continue;
         }
         tx.execute(
@@ -468,6 +665,7 @@ fn remove_items_in(
     conn: &Connection,
     collection_id: &str,
     attachment_ids: &[String],
+    note_ids: &[String],
 ) -> Result<(), String> {
     let tx = conn
         .unchecked_transaction()
@@ -479,6 +677,12 @@ fn remove_items_in(
             params![collection_id, id.trim()],
         )
         .map_err(|e| format!("Failed to remove document from group: {}", e))?;
+    }
+    for id in note_ids {
+        tx.execute(
+            "DELETE FROM collection_items WHERE collection_id = ?1 AND item_type = 'note' AND item_id = ?2",
+            params![collection_id, id.trim()],
+        ).map_err(|e| format!("Failed to remove note from group: {}", e))?;
     }
     tx.commit()
         .map_err(|e| format!("Failed to commit update: {}", e))
@@ -502,7 +706,12 @@ pub fn create_collection(
         .conn
         .lock()
         .map_err(|e| format!("Mutex lock error: {}", e))?;
-    let collection = create_in(&conn, &input.name, input.parent_id.as_deref(), input.sort_order)?;
+    let collection = create_in(
+        &conn,
+        &input.name,
+        input.parent_id.as_deref(),
+        input.sort_order,
+    )?;
     with_sources(&conn, collection)
 }
 
@@ -591,7 +800,12 @@ pub fn add_collection_items(
     let tx = conn
         .unchecked_transaction()
         .map_err(|e| format!("Failed to start update: {}", e))?;
-    add_items_in(&tx, &input.collection_id, &input.attachment_ids)?;
+    add_items_in(
+        &tx,
+        &input.collection_id,
+        &input.attachment_ids,
+        &input.note_ids,
+    )?;
     tx.commit()
         .map_err(|e| format!("Failed to commit update: {}", e))?;
     with_sources(
@@ -610,7 +824,12 @@ pub fn remove_collection_items(
         .conn
         .lock()
         .map_err(|e| format!("Mutex lock error: {}", e))?;
-    remove_items_in(&conn, &input.collection_id, &input.attachment_ids)?;
+    remove_items_in(
+        &conn,
+        &input.collection_id,
+        &input.attachment_ids,
+        &input.note_ids,
+    )?;
     with_sources(
         &conn,
         get_collection(&conn, &input.collection_id)?
@@ -630,13 +849,8 @@ pub fn create_collection_from_selection(
     let tx = conn
         .unchecked_transaction()
         .map_err(|e| format!("Failed to start create: {}", e))?;
-    let collection = create_in(
-        &tx,
-        &input.name,
-        input.parent_id.as_deref(),
-        None,
-    )?;
-    add_items_in(&tx, &collection.id, &input.attachment_ids)?;
+    let collection = create_in(&tx, &input.name, input.parent_id.as_deref(), None)?;
+    add_items_in(&tx, &collection.id, &input.attachment_ids, &input.note_ids)?;
     let result = with_sources(&tx, collection)?;
     tx.commit()
         .map_err(|e| format!("Failed to commit create: {}", e))?;
@@ -686,15 +900,28 @@ mod tests {
         );
         assert!(create_in(&conn, "   ", None, None).is_err());
 
-        add_items_in(&conn, &novels.id, &["novel-1".into(), "novel-2".into()]).unwrap();
-        add_items_in(&conn, &novels.id, &["novel-1".into()]).expect("adding twice is harmless");
-        add_items_in(&conn, &favourites.id, &["novel-1".into()]).unwrap();
+        add_items_in(
+            &conn,
+            &novels.id,
+            &["novel-1".into(), "novel-2".into()],
+            &[],
+        )
+        .unwrap();
+        add_items_in(&conn, &novels.id, &["novel-1".into()], &[])
+            .expect("adding twice is harmless");
+        add_items_in(&conn, &favourites.id, &["novel-1".into()], &[]).unwrap();
         assert_eq!(source_ids_for(&conn, &novels.id).unwrap().len(), 2);
-        assert_eq!(source_ids_for(&conn, &favourites.id).unwrap(), vec!["novel-1"]);
+        assert_eq!(
+            source_ids_for(&conn, &favourites.id).unwrap(),
+            vec!["novel-1"]
+        );
 
-        remove_items_in(&conn, &novels.id, &["novel-1".into()]).unwrap();
+        remove_items_in(&conn, &novels.id, &["novel-1".into()], &[]).unwrap();
         assert_eq!(source_ids_for(&conn, &novels.id).unwrap(), vec!["novel-2"]);
-        assert_eq!(source_ids_for(&conn, &favourites.id).unwrap(), vec!["novel-1"]);
+        assert_eq!(
+            source_ids_for(&conn, &favourites.id).unwrap(),
+            vec!["novel-1"]
+        );
     }
 
     #[test]
@@ -714,7 +941,10 @@ mod tests {
         move_in(&conn, &c.id, Some(&b.id), None).unwrap();
         assert_eq!(depth_of(&conn, &c.id).unwrap(), 3);
         assert!(move_in(&conn, &a.id, Some(&c.id), None).is_err(), "cycle");
-        assert!(move_in(&conn, &a.id, Some(&a.id), None).is_err(), "own parent");
+        assert!(
+            move_in(&conn, &a.id, Some(&a.id), None).is_err(),
+            "own parent"
+        );
 
         let d = create_in(&conn, "D", None, None).unwrap();
         assert!(
@@ -733,14 +963,24 @@ mod tests {
         let books = create_in(&conn, "Books", None, None).unwrap();
         let novels = create_in(&conn, "Novels", Some(&books.id), None).unwrap();
         create_in(&conn, "African", Some(&novels.id), None).unwrap();
-        add_items_in(&conn, &novels.id, &["novel-1".into(), "novel-2".into()]).unwrap();
+        add_items_in(
+            &conn,
+            &novels.id,
+            &["novel-1".into(), "novel-2".into()],
+            &[],
+        )
+        .unwrap();
 
         let snapshot = delete_in(&conn, &novels.id).expect("delete group");
         let documents: i64 = conn
             .query_row("SELECT COUNT(*) FROM attachments", [], |r| r.get(0))
             .unwrap();
         assert_eq!(documents, 2, "documents are never removed");
-        assert_eq!(names(&conn, Some(&books.id)), vec!["African"], "subgroups move up");
+        assert_eq!(
+            names(&conn, Some(&books.id)),
+            vec!["African"],
+            "subgroups move up"
+        );
 
         // A document deleted before Undo must not come back as a ghost member.
         AttachmentRepository::delete_attachment(&conn, "novel-2").unwrap();
@@ -757,12 +997,41 @@ mod tests {
         let conn = db.conn.lock().expect("lock database");
         seed_document(&conn, "novel-1");
         let novels = create_in(&conn, "Novels", None, None).unwrap();
-        add_items_in(&conn, &novels.id, &["novel-1".into()]).unwrap();
+        add_items_in(&conn, &novels.id, &["novel-1".into()], &[]).unwrap();
         AttachmentRepository::delete_attachment(&conn, "novel-1").unwrap();
         let members: i64 = conn
             .query_row("SELECT COUNT(*) FROM collection_items", [], |r| r.get(0))
             .unwrap();
         assert_eq!(members, 0);
         assert_eq!(list_all(&conn).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn notes_join_groups_restore_after_undo_and_leave_no_membership_after_delete() {
+        let db = Database::init_in_memory().expect("init database");
+        let mut conn = db.conn.lock().expect("lock database");
+        let now = now_rfc3339();
+        conn.execute("INSERT INTO records (id,title,content,created_at,updated_at) VALUES ('note-1','Note','Body',?1,?1)", params![now]).unwrap();
+        let group = create_in(&conn, "Study", None, None).unwrap();
+        add_items_in(&conn, &group.id, &[], &["note-1".into()]).unwrap();
+        assert_eq!(note_ids_for(&conn, &group.id).unwrap(), vec!["note-1"]);
+
+        let snapshot = delete_in(&conn, &group.id).unwrap();
+        assert_eq!(snapshot.note_ids, vec!["note-1"]);
+        restore_in(&conn, &snapshot).unwrap();
+        assert_eq!(
+            with_sources(&conn, get_collection(&conn, &group.id).unwrap().unwrap())
+                .unwrap()
+                .note_count,
+            1
+        );
+
+        crate::knowledge::repository::KnowledgeRepository::delete_record(
+            &mut conn,
+            "note-1",
+            db.has_fts5,
+        )
+        .unwrap();
+        assert!(note_ids_for(&conn, &group.id).unwrap().is_empty());
     }
 }
