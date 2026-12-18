@@ -203,7 +203,7 @@ test("8. Layout switching keeps both panes mounted and scrolling independent", (
   assert.match(reader, /style=\{\{ display: showDocument \? undefined : "none" \}\}/);
   assert.match(reader, /style=\{\{ display: showWriting \? undefined : "none" \}\}/);
   assert.match(reader, /onAnnotationRequested/);
-  assert.match(reader, /Research note is already saved/);
+  assert.match(reader, /Note is already saved/);
 
   const drawer = fs.readFileSync(path.resolve("src/reader/ReaderDrawer.tsx"), "utf-8");
   assert.match(drawer, /onJumpToPage\(excerpt\.page, excerpt\.attachmentId\)/);

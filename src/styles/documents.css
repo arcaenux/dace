@@ -1,0 +1,597 @@
+/* Dace — Documents panel, Library and Quick Open.
+   The panel and the Library are the same tree; the Library adds columns. */
+
+.dace-app .docs-panel {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  max-width: 45vw;
+  height: 100%;
+  min-height: 0;
+  border-right: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+/* Start to the right of the rail's curve. The page beside the panel is then
+   clear of the rail already and doesn't need to leave room for it again. */
+.dace-app.rail-visible .docs-panel {
+  margin-left: calc(var(--rail-safe-left) * 2.4);
+  border-left: 1px solid var(--border-subtle);
+}
+
+.dace-app .docs-panel ~ .workspace-stage {
+  --rail-safe-left: 0px;
+}
+
+.dace-app .docs-panel-head {
+  display: flex;
+  flex: 0 0 40px;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px 0 14px;
+}
+
+.dace-app .docs-panel-title {
+  flex: 1;
+  color: var(--text-primary);
+  font-family: var(--font-interface);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dace-app .docs-panel-resize {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  z-index: 2;
+  width: 6px;
+  cursor: col-resize;
+}
+
+.dace-app .docs-panel-resize:hover {
+  background: linear-gradient(to right, transparent 2px, var(--border-medium) 2px, var(--border-medium) 4px, transparent 4px);
+}
+
+.dace-app .docs-explorer {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  color: var(--text-secondary);
+  font-family: var(--font-interface);
+  font-size: 13px;
+}
+
+.dace-app .docs-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px 8px;
+}
+
+.dace-app .docs-search {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-app);
+  color: var(--text-muted);
+}
+
+.dace-app .docs-search:focus-within {
+  border-color: var(--border-focus);
+}
+
+/* The box around it shows the focus; the app-wide ring is also !important. */
+.dace-app .docs-toolbar .docs-search input:focus-visible,
+.dace-app .quick-open-dialog .quick-open-search input:focus-visible {
+  outline: 0 !important;
+}
+
+.dace-app .docs-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.dace-app .docs-icon-btn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.dace-app .docs-icon-btn:hover {
+  background: var(--state-hover);
+  color: var(--text-primary);
+}
+
+.dace-app .docs-sort {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 8px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.dace-app .docs-sort select,
+.dace-app .docs-status {
+  height: 26px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.dace-app .docs-sort select,
+.dace-app .docs-status:hover {
+  border-color: var(--border-subtle);
+}
+
+.dace-app .docs-sort option,
+.dace-app .docs-status option {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+/* Tree rows ---------------------------------------------------------------- */
+
+.dace-app .docs-tree {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 6px 24px;
+  overflow: hidden auto;
+  scrollbar-gutter: stable;
+  user-select: none;
+}
+
+.dace-app .docs-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding-right: 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.dace-app .docs-row:hover {
+  background: var(--state-hover);
+}
+
+.dace-app .docs-row:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: -2px;
+}
+
+.dace-app .docs-row.is-selected {
+  background: var(--state-selected);
+  color: var(--text-primary);
+}
+
+.dace-app .docs-row.is-active .docs-name {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.dace-app .docs-row.is-missing {
+  opacity: 0.6;
+}
+
+.dace-app .docs-group {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.dace-app .docs-group.is-automatic {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.dace-app .docs-row.is-drop-into,
+.dace-app .docs-tray-item.is-drop-into {
+  background: var(--accent-subtle);
+  box-shadow: inset 0 0 0 1px var(--accent-primary);
+  color: var(--text-primary);
+}
+
+.dace-app .docs-row.is-drop-before {
+  box-shadow: 0 -2px 0 var(--accent-primary);
+}
+
+.dace-app .docs-row.is-drop-after {
+  box-shadow: 0 2px 0 var(--accent-primary);
+}
+
+.dace-app .docs-chevron {
+  display: grid;
+  flex: 0 0 18px;
+  place-items: center;
+  width: 18px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.dace-app .docs-chevron svg {
+  transition: transform 120ms ease;
+}
+
+.dace-app .docs-chevron.is-open svg {
+  transform: rotate(90deg);
+}
+
+.dace-app .docs-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dace-app .docs-detail {
+  margin-left: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.dace-app .docs-count,
+.dace-app .docs-type {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dace-app .docs-empty {
+  margin: 0;
+  padding: 16px 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.dace-app .docs-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px 4px 14px;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* Dragging ----------------------------------------------------------------- */
+
+.dace-app .docs-drop-tray {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  max-height: 50%;
+  padding: 6px;
+  overflow-y: auto;
+  border-top: 1px solid var(--border-medium);
+  background: var(--bg-surface-elevated);
+  box-shadow: var(--shadow-elevated);
+}
+
+.dace-app .docs-tray-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+}
+
+.dace-app .docs-drag-ghost {
+  position: fixed;
+  z-index: var(--z-toast);
+  max-width: 260px;
+  padding: 5px 10px;
+  overflow: hidden;
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-elevated);
+  box-shadow: var(--shadow-elevated);
+  color: var(--text-primary);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Menus and dialogs -------------------------------------------------------- */
+
+.dace-app .docs-menu {
+  position: fixed;
+  z-index: var(--z-toast);
+  width: 248px;
+  padding: 5px;
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-elevated);
+  box-shadow: var(--shadow-elevated);
+}
+
+.dace-app .docs-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dace-app .docs-menu-item:hover:not(:disabled),
+.dace-app .docs-menu-item:focus-visible {
+  outline: 0;
+  background: var(--state-hover);
+  color: var(--text-primary);
+}
+
+.dace-app .docs-menu-item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.dace-app .docs-menu-item.is-danger {
+  color: var(--status-danger);
+}
+
+.dace-app .docs-menu-icon {
+  display: inline-flex;
+  flex: 0 0 14px;
+}
+
+.dace-app .docs-menu-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dace-app .docs-menu-title,
+.dace-app .docs-menu-empty {
+  padding: 4px 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.dace-app .docs-menu-groups {
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.dace-app .docs-menu-divider {
+  height: 1px;
+  margin: 5px 0;
+  background: var(--border-subtle);
+}
+
+.dace-app .docs-name-input {
+  width: 100%;
+  height: 36px;
+  margin: 12px 0 20px;
+  padding: 0 10px;
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-sm);
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+/* Library ------------------------------------------------------------------ */
+
+.dace-app .library-view {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 24px clamp(16px, 3vw, 40px) 0;
+  padding-left: calc(var(--rail-safe-left) * 2.4 + 16px);
+}
+
+.dace-app .library-header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding-left: 14px;
+}
+
+.dace-app .library-title {
+  margin: 0;
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: var(--font-weight-display);
+  line-height: 1.2;
+}
+
+.dace-app .library-count {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.dace-app .docs-explorer.is-full .docs-columns,
+.dace-app .docs-explorer.is-full .docs-document {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) 84px 92px 140px 108px 76px;
+  align-items: center;
+  gap: 8px;
+}
+
+.dace-app .docs-explorer.is-full .docs-document {
+  min-height: 32px;
+}
+
+.dace-app .docs-columns {
+  padding: 6px 22px 6px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.dace-app .docs-cell {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dace-app .docs-explorer .is-number {
+  text-align: right;
+}
+
+@media (max-width: 980px) {
+  .dace-app .docs-explorer.is-full .docs-columns,
+  .dace-app .docs-explorer.is-full .docs-document {
+    grid-template-columns: minmax(120px, 1fr) 60px 88px 120px 90px 66px;
+  }
+}
+
+/* Reader Info tab ----------------------------------------------------------- */
+
+.dace-app .rd-groups-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Quick Open ---------------------------------------------------------------- */
+
+.dace-app .quick-open-dialog {
+  align-self: flex-start;
+  width: min(640px, calc(100vw - 48px));
+  margin: 10vh auto 0;
+  overflow: hidden;
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-elevated);
+}
+
+.dace-app .quick-open-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+}
+
+.dace-app .quick-open-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-primary);
+  font-family: var(--font-interface);
+  font-size: 14px;
+}
+
+.dace-app .quick-open-list {
+  max-height: min(52vh, 420px);
+  padding: 6px;
+  overflow-y: auto;
+}
+
+.dace-app .quick-open-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-family: var(--font-interface);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dace-app .quick-open-item.active {
+  background: var(--state-selected);
+}
+
+.dace-app .quick-open-item-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dace-app .quick-open-group-path {
+  color: var(--text-muted);
+}
+
+.dace-app .quick-open-item-meta {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 12px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.dace-app .quick-open-empty {
+  padding: 20px 16px;
+  color: var(--text-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dace-app .docs-chevron svg {
+    transition: none;
+  }
+}

@@ -6,6 +6,8 @@ import {
   type AttachmentDetails,
   type AttachmentSummary,
   type ImportAttachmentResult,
+  type LibrarySource,
+  type SourceStatus,
   type UpdateAttachmentMetadataInput,
 } from "./types.ts";
 
@@ -336,7 +338,7 @@ export async function readAttachmentText(attachmentId: string): Promise<string> 
     return await invoke<string>("read_attachment_text", { attachmentId });
   }
 
-  return "# Sample Markdown Research Note\n\nThis is a fallback document reading surface in Dace.";
+  return "# Sample Markdown note\n\nThis is a fallback document reading surface in Dace.";
 }
 
 /** Word (.docx) and PowerPoint (.pptx) files as Markdown-style text. */
@@ -381,3 +383,45 @@ export async function openAttachmentInSystem(attachmentId: string): Promise<void
 
 // Keep the display helper reachable for fallback consumers/tests.
 export { attachmentDisplayTitle };
+
+type FallbackLibraryState = Pick<LibrarySource, "status" | "page_count" | "last_opened_at">;
+const fallbackLibraryState = new Map<string, FallbackLibraryState>();
+const NEW_LIBRARY_STATE: FallbackLibraryState = {
+  status: "to_read",
+  page_count: null,
+  last_opened_at: null,
+};
+
+export async function listLibrarySources(): Promise<LibrarySource[]> {
+  if (isTauriEnvironment()) {
+    return await invoke<LibrarySource[]>("list_library_sources");
+  }
+  return fallbackAttachments.map((details) => ({
+    ...summaryFromDetails(details),
+    ...(fallbackLibraryState.get(details.id) ?? NEW_LIBRARY_STATE),
+    last_page: null,
+    progress_percent: null,
+    highlight_count: 0,
+  }));
+}
+
+export async function updateSourceLibraryState(input: {
+  attachment_id: string;
+  status?: SourceStatus;
+  /** Set when merely opening a document, so a finished one stays Done. */
+  keep_done?: boolean;
+  page_count?: number;
+  last_opened_at?: string;
+}): Promise<void> {
+  if (isTauriEnvironment()) {
+    await invoke<void>("update_source_library_state", { input });
+    return;
+  }
+  const current = fallbackLibraryState.get(input.attachment_id) ?? NEW_LIBRARY_STATE;
+  const keepStatus = input.keep_done && current.status === "done";
+  fallbackLibraryState.set(input.attachment_id, {
+    status: keepStatus ? current.status : input.status ?? current.status,
+    page_count: input.page_count ?? current.page_count,
+    last_opened_at: input.last_opened_at ?? current.last_opened_at,
+  });
+}

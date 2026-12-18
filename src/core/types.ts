@@ -1,5 +1,6 @@
 export type WorkspaceActivityId =
   | "workspace"
+  | "library"
   | "knowledge-desk"
   | "reader"
   | "knowledge-graph"
@@ -14,7 +15,7 @@ export interface WorkspaceActivity {
   plannedMilestone?: string;
 }
 
-export type OverlayType = "command-palette" | "shortcut-reference" | "contextual-panel" | null;
+export type OverlayType = "command-palette" | "shortcut-reference" | "contextual-panel" | "quick-open" | null;
 
 export interface CommandItem {
   id: string;

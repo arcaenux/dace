@@ -18,6 +18,7 @@ interface KeyboardShortcutsProps {
   onToggleNav?: () => void;
   onToggleColorMode?: () => void;
   onToggleAssistant?: () => void;
+  onToggleDocuments?: () => void;
 }
 
 /** Hides the browser engine's right-click menu outside text (see keyRules). */
@@ -49,6 +50,7 @@ export function useKeyboardShortcuts({
   onToggleNav,
   onToggleColorMode,
   onToggleAssistant,
+  onToggleDocuments,
 }: KeyboardShortcutsProps) {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -92,6 +94,17 @@ export function useKeyboardShortcuts({
           void exitFocusSpace();
           setNotice("Exited Focus Space");
           return;
+        }
+        return;
+      }
+
+      // Ctrl+P (or Cmd+P): Quick open a document by title (also blocks browser print)
+      if (modifier && (e.key === "p" || e.key === "P") && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        if (activeOverlay === "quick-open") {
+          closeOverlay();
+        } else {
+          openOverlay("quick-open");
         }
         return;
       }
@@ -144,6 +157,13 @@ export function useKeyboardShortcuts({
         return;
       }
 
+      // Ctrl+Shift+E: documents panel, beside any workspace
+      if (modifier && e.shiftKey && (e.key === "e" || e.key === "E") && !e.altKey) {
+        e.preventDefault();
+        onToggleDocuments?.();
+        return;
+      }
+
       // 5. Ctrl+S: Save Active Document
       if (modifier && (e.key === "s" || e.key === "S") && !e.shiftKey && !e.altKey) {
         e.preventDefault();
@@ -162,7 +182,7 @@ export function useKeyboardShortcuts({
         return;
       }
 
-      // 6.1. Ctrl+O: Import Research Document (prevent browser open file)
+      // 6.1. Ctrl+O: Import documents (prevent browser open file)
       if (modifier && (e.key === "o" || e.key === "O") && !e.shiftKey && !e.altKey) {
         e.preventDefault();
         requestIntent({ type: "import-attachment" });
@@ -232,5 +252,6 @@ export function useKeyboardShortcuts({
     onToggleNav,
     onToggleColorMode,
     onToggleAssistant,
+    onToggleDocuments,
   ]);
 }

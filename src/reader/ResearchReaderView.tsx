@@ -9,6 +9,9 @@ import {
 } from "../attachments/types.ts";
 import * as attApi from "../attachments/attachmentsApi.ts";
 import { summarizeImportResults } from "../attachments/importFlow.ts";
+import type { CollectionWithSources } from "../attachments/collectionTypes.ts";
+import { collectionPathsForSource } from "../documents/documentTree.ts";
+import { notifyDocumentsChanged } from "../documents/useDocumentTreeState.ts";
 import type { ShowNotice } from "../core/notices.ts";
 import * as readerApi from "./readerApi.ts";
 import { Highlight, OutlineItem } from "./types.ts";
@@ -40,8 +43,17 @@ import type { ResearchReaderIntent } from "../core/appIntents.ts";
 import type { SaveParticipantRegistry } from "../core/saveRegistry.ts";
 
 interface ResearchReaderViewProps {
+  documents: AttachmentSummary[];
+  collections: CollectionWithSources[];
   initialAttachmentId?: string | null;
   initialPage?: number | null;
+  /** Changes with every open request, even for the same document. */
+  openRequestId: number;
+  documentsLoading: boolean;
+  isDocumentsPanelOpen: boolean;
+  onActiveDocumentChange?: (attachmentId: string | null) => void;
+  onToggleDocuments: () => void;
+  onDocumentsChanged: () => Promise<void>;
   intent?: ResearchReaderIntent | null;
   onConsumeIntent?: (intentId: string) => void;
   saveRegistry: SaveParticipantRegistry;
@@ -101,8 +113,16 @@ function outlineFromText(content: string): OutlineItem[] {
 }
 
 export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
+  documents,
+  collections,
   initialAttachmentId,
-  initialPage = 1,
+  initialPage,
+  openRequestId,
+  documentsLoading,
+  isDocumentsPanelOpen,
+  onActiveDocumentChange,
+  onToggleDocuments,
+  onDocumentsChanged,
   intent,
   onConsumeIntent,
   saveRegistry,
@@ -112,11 +132,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
   onToggleFocus,
   onChromeChange,
 }) => {
-  const [documents, setDocuments] = useState<AttachmentSummary[]>([]);
   const [activeAttachment, setActiveAttachment] = useState<AttachmentSummary | null>(null);
-  const [isDocPickerOpen, setIsDocPickerOpen] = useState<boolean>(false);
-  const docPickerRef = useRef<HTMLDivElement>(null);
-  const docPickerTriggerRef = useRef<HTMLButtonElement>(null);
 
   const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
   const [textContent, setTextContent] = useState<string | null>(null);
@@ -138,6 +154,9 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
   const [fitWidth, setFitWidth] = useState<boolean>(true);
   const [annotationType, setAnnotationType] = useState<Highlight["highlight_type"] | null>(null);
 
+  const handledTargetRef = useRef<number | null>(null);
+  const openTargetRef = useRef({ attachmentId: initialAttachmentId, page: initialPage });
+  openTargetRef.current = { attachmentId: initialAttachmentId, page: initialPage };
   const hydratedAttachmentRef = useRef<string | null>(null);
   const diskHydratedIdsRef = useRef<Set<string>>(new Set());
   const sessionHydratedIdRef = useRef<string | null>(null);
@@ -213,25 +232,27 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
     [viewerType, outline, textContent]
   );
 
-  const loadDocuments = useCallback(async () => {
-    try {
-      const list = await attApi.listAllAttachments();
-      setDocuments(list);
-      setActiveAttachment((current) => {
-        if (initialAttachmentId) return list.find((doc) => doc.id === initialAttachmentId) || list[0] || null;
-        return current || list[0] || null;
-      });
-      if (list.length === 0) setIsLoading(false);
-    } catch (err) {
-      console.error("Failed to list library attachments:", err);
-      onShowNotice("Could not load document library");
-      setIsLoading(false);
-    }
-  }, [initialAttachmentId, onShowNotice]);
+  // Documents come from the one shared library owned by WorkspaceShell. Each
+  // open request is applied once: later library reloads must not pull the
+  // Reader back after it moved on to another document by itself.
+  useEffect(() => {
+    if (documentsLoading) return;
+    const isNewTarget =
+      Boolean(initialAttachmentId) && handledTargetRef.current !== openRequestId;
+    const target = isNewTarget
+      ? documents.find((doc) => doc.id === initialAttachmentId)
+      : undefined;
+    if (isNewTarget) handledTargetRef.current = openRequestId;
+    setActiveAttachment((current) => {
+      if (target) return target;
+      return documents.find((doc) => doc.id === current?.id) ?? documents[0] ?? null;
+    });
+    if (documents.length === 0) setIsLoading(false);
+  }, [initialAttachmentId, openRequestId, documents, documentsLoading]);
 
   useEffect(() => {
-    void loadDocuments();
-  }, [loadDocuments]);
+    onActiveDocumentChange?.(activeAttachment?.id ?? null);
+  }, [activeAttachment?.id, onActiveDocumentChange]);
 
   // Restore a per-document session from memory immediately, then hydrate the
   // disk-persisted reading_state row once per document. Saving stays gated
@@ -242,8 +263,11 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
     hydratedAttachmentRef.current = attachmentId;
 
     const cached = normalizeReaderSession(getReaderSession(attachmentId));
+    const openTarget = openTargetRef.current;
     const deepLinkPage =
-      initialAttachmentId === attachmentId && initialPage && initialPage > 0 ? initialPage : null;
+      openTarget.attachmentId === attachmentId && openTarget.page && openTarget.page > 0
+        ? openTarget.page
+        : null;
     const pendingJumpPage = pendingJumpPagesRef.current.get(attachmentId);
     const targetPage = pendingJumpPage || deepLinkPage;
 
@@ -333,7 +357,15 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [activeAttachment?.id, initialAttachmentId, initialPage]);
+  }, [activeAttachment?.id]);
+
+  // A link to another page of the document that is already open.
+  useEffect(() => {
+    const { attachmentId, page } = openTargetRef.current;
+    if (attachmentId && page && page > 0 && attachmentId === activeAttachmentIdRef.current) {
+      setCurrentPage(page);
+    }
+  }, [openRequestId]);
 
   useEffect(() => {
     const attachmentId = activeAttachment?.id;
@@ -397,7 +429,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
           const bytes = await attApi.readAttachmentBytes(attachment.id);
           if (isMounted) setPdfBytes(bytes);
         } else {
-          if (isMounted) setLoadError("This attachment type cannot be shown in the Research Reader.");
+          if (isMounted) setLoadError("This attachment type cannot be shown in the Reader.");
         }
         const savedHighlights = await readerApi.getAttachmentHighlights(attachment.id);
         if (isMounted) setHighlights(savedHighlights);
@@ -421,9 +453,9 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
 
   const handleSaveNote = useCallback(async () => {
     const result = await note.flushSave();
-    if (result === "saved") onShowNotice("Research note saved");
-    else if (result === "skipped") onShowNotice("Research note is already saved");
-    else onShowNotice("Research note save failed — see the save status in the notes pane");
+    if (result === "saved") onShowNotice("Note saved");
+    else if (result === "skipped") onShowNotice("Note is already saved");
+    else onShowNotice("Note save failed — see the save status in the notes pane");
   }, [note.flushSave, onShowNotice]);
 
   useEffect(() => {
@@ -450,17 +482,15 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
       const summary = summarizeImportResults(results);
       if (!summary?.first) return;
       const first = summary.first.attachment;
-      await loadDocuments();
+      await onDocumentsChanged();
       // Never clobber a session for an already-imported document.
       ensureReaderSession(first.id);
       setActiveAttachment(first);
-      setIsDocPickerOpen(false);
       onShowNotice(summary.message, 7000, {
         label: "Open",
         onClick: () => {
           ensureReaderSession(first.id);
           setActiveAttachment(first);
-          setIsDocPickerOpen(false);
         },
       });
     } catch (err: any) {
@@ -471,12 +501,6 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
 
   const handleImportRef = useRef(handleImport);
   handleImportRef.current = handleImport;
-
-  const handlePickDocument = (document: AttachmentSummary) => {
-    // The hydration effect restores this document's own page/zoom/scroll
-    // session. Writing page 1 here would destroy it before it can be read.
-    setActiveAttachment(document);
-  };
 
   const revealWriting = useCallback(() => {
     setDrawerTab("highlights");
@@ -523,6 +547,19 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
     },
     [activeAttachmentId]
   );
+
+  useEffect(() => {
+    if (!activeAttachmentId) return;
+    void attApi.updateSourceLibraryState({
+      attachment_id: activeAttachmentId,
+      status: "reading",
+      keep_done: true,
+      last_opened_at: new Date().toISOString(),
+    })
+      .then(notifyDocumentsChanged)
+      .catch((error) => console.error("[ResearchReaderView] Could not record opening:", error));
+  }, [activeAttachmentId]);
+
   const handleHighlightDeleted = useCallback((id: string) => {
     setHighlights((current) => current.filter((item) => item.id !== id));
     note.removeExcerpt(id);
@@ -546,21 +583,21 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
           diskHydratedIdsRef.current.delete(attachmentId);
         }
         window.dispatchEvent(new CustomEvent("dace:attachment-deleted", { detail: attachmentId }));
-        await loadDocuments();
+        await onDocumentsChanged();
         onShowNotice("Document permanently deleted from library");
         return true;
       } catch (err: any) {
         console.error("Failed to delete document:", err);
-        await loadDocuments();
+        await onDocumentsChanged();
         onShowNotice(`Delete failed: ${err?.message || err}`);
         return false;
       }
     },
-    [activeAttachment?.id, loadDocuments, onShowNotice]
+    [activeAttachment?.id, onDocumentsChanged, onShowNotice]
   );
   const handleDeleteNote = useCallback(async (): Promise<boolean> => {
     const deleted = await note.deleteNote();
-    if (deleted) onShowNotice("Research note deleted");
+    if (deleted) onShowNotice("Note deleted");
     return deleted;
   }, [note.deleteNote, onShowNotice]);
   const handleHighlightUpdated = useCallback((updated: Highlight) => {
@@ -616,6 +653,13 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
   const handleTotalPagesDetected = useCallback((total: number) => {
     setTotalPages(total);
     setCurrentPage((page) => Math.min(Math.max(1, page), Math.max(1, total)));
+    // Recorded here, not from totalPages, which still describes the previous
+    // document while the next one loads.
+    const attachmentId = activeAttachmentIdRef.current;
+    if (!attachmentId || total < 1) return;
+    void attApi
+      .updateSourceLibraryState({ attachment_id: attachmentId, page_count: total })
+      .catch((error) => console.error("[ResearchReaderView] Could not record page count:", error));
   }, []);
 
   const handlePageChange = useCallback(
@@ -715,22 +759,21 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
       const next = base
         ? { ...base, title: updated.title, author: updated.author }
         : null;
-      setDocuments((current) =>
-        current.map((document) =>
-          document.id === attachmentId
-            ? { ...document, title: updated.title, author: updated.author }
-            : document
-        )
-      );
       setActiveAttachment((current) =>
         current && current.id === attachmentId
           ? { ...current, title: updated.title, author: updated.author }
           : current
       );
+      await onDocumentsChanged();
       onShowNotice("Document title and author saved");
       return next;
     },
-    [activeAttachment, documents, onShowNotice]
+    [activeAttachment, documents, onDocumentsChanged, onShowNotice]
+  );
+
+  const activeCollectionPaths = useMemo(
+    () => (activeAttachment ? collectionPathsForSource(collections, activeAttachment.id) : []),
+    [collections, activeAttachment?.id]
   );
 
   const showDocument = layout.mode !== "writing";
@@ -754,14 +797,9 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
       >
         <div className={isFocusSpace ? "reader-toolbar-focus-wrap" : "reader-toolbar-wrap"}>
           <ReaderToolbar
-            documents={documents}
-            activeAttachment={activeAttachment}
-            isDocPickerOpen={isDocPickerOpen}
-            docPickerRef={docPickerRef}
-            docPickerTriggerRef={docPickerTriggerRef}
-            onDocPickerToggle={() => setIsDocPickerOpen((current) => !current)}
-            onPickDocument={handlePickDocument}
-            onImport={handleImport}
+            hasDocument={activeAttachment !== null}
+            isDocumentsPanelOpen={isDocumentsPanelOpen}
+            onToggleDocuments={onToggleDocuments}
             mode={layout.mode}
             onModeChange={layout.setMode}
             currentPage={currentPage}
@@ -783,7 +821,6 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
             onSaveNote={() => void handleSaveNote()}
             onSpeedRead={() => handleSpeedRead()}
             isNarrow={layout.isNarrow}
-            onDeleteDocument={handleDeleteDocument}
           />
         </div>
 
@@ -857,7 +894,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
               />
             ) : (
               <div className="reader-surface-state">
-                This attachment cannot be displayed in the Research Reader.
+                This attachment cannot be displayed in the Reader.
               </div>
             )}
           </div>
@@ -901,6 +938,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
                 highlights={highlights}
                 outline={effectiveOutline}
                 attachment={activeAttachment}
+                collectionPaths={activeCollectionPaths}
                 selectedHighlightId={selectedHighlightId}
                 onSelectHighlight={setSelectedHighlightId}
                 onJumpToPage={handleJumpToPage}

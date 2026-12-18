@@ -2,6 +2,7 @@ import type { WorkspaceActivityId } from "../core/types";
 
 export const WORKSPACE_ACTIVITIES: readonly WorkspaceActivityId[] = [
   "workspace",
+  "library",
   "knowledge-desk",
   "reader",
   "knowledge-graph",
@@ -15,8 +16,9 @@ export function isWorkspaceActivity(value: unknown): value is WorkspaceActivityI
 
 export const ACTIVITY_NAMES: Record<WorkspaceActivityId, string> = {
   workspace: "Home",
+  library: "Library",
   "knowledge-desk": "Knowledge Desk",
-  reader: "Research Reader",
+  reader: "Reader",
   "knowledge-graph": "Knowledge Graph",
   terminal: "Terminal",
   settings: "Settings",

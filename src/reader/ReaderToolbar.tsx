@@ -1,49 +1,37 @@
 import {
   FC,
   KeyboardEvent as ReactKeyboardEvent,
-  RefObject,
   useEffect,
   useRef,
   useState,
 } from "react";
 import {
   BookOpen,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Columns2,
   FileText,
+  FolderTree,
   Focus,
   Gauge,
   MoreHorizontal,
   PanelLeft,
-  Plus,
   RotateCcw,
   Save,
-  Trash2,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
 import logoDarkUrl from "../assets/brand/logo.png";
 import logoLightUrl from "../assets/brand/logo-light.png";
-import {
-  attachmentDisplayTitle,
-  AttachmentSummary,
-} from "../attachments/types.ts";
 import { useDismissable } from "../core/useDismissable";
 import { useSettings } from "../settings/SettingsContext";
 import { ReaderMode } from "./readerLayout";
 import { HighlightType } from "./types.ts";
 
 interface ReaderToolbarProps {
-  documents: AttachmentSummary[];
-  activeAttachment: AttachmentSummary | null;
-  isDocPickerOpen: boolean;
-  docPickerRef: RefObject<HTMLDivElement | null>;
-  docPickerTriggerRef: RefObject<HTMLButtonElement | null>;
-  onDocPickerToggle: () => void;
-  onPickDocument: (document: AttachmentSummary) => void;
-  onImport: () => void;
+  hasDocument: boolean;
+  isDocumentsPanelOpen: boolean;
+  onToggleDocuments: () => void;
   mode: ReaderMode;
   onModeChange: (mode: ReaderMode) => void;
   currentPage: number;
@@ -62,8 +50,6 @@ interface ReaderToolbarProps {
   onSaveNote: () => void;
   onSpeedRead: () => void;
   isNarrow: boolean;
-  /** Permanently delete an imported document (and its highlights). */
-  onDeleteDocument?: (attachmentId: string) => Promise<boolean>;
 }
 
 const HIGHLIGHT_TYPES: { value: HighlightType; label: string }[] = [
@@ -74,14 +60,9 @@ const HIGHLIGHT_TYPES: { value: HighlightType; label: string }[] = [
 ];
 
 export const ReaderToolbar: FC<ReaderToolbarProps> = ({
-  documents,
-  activeAttachment,
-  isDocPickerOpen,
-  docPickerRef,
-  docPickerTriggerRef,
-  onDocPickerToggle,
-  onPickDocument,
-  onImport,
+  hasDocument,
+  isDocumentsPanelOpen,
+  onToggleDocuments,
   mode,
   onModeChange,
   currentPage,
@@ -100,25 +81,14 @@ export const ReaderToolbar: FC<ReaderToolbarProps> = ({
   onSaveNote,
   onSpeedRead,
   isNarrow,
-  onDeleteDocument,
 }) => {
   const { settings } = useSettings();
   const logoSrc = settings.appearance.colorMode === "light" ? logoLightUrl : logoDarkUrl;
   const [isOverflowOpen, setIsOverflowOpen] = useState(false);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [isDeletingDocument, setIsDeletingDocument] = useState(false);
-
-  useEffect(() => {
-    if (!isDocPickerOpen) setConfirmDeleteId(null);
-  }, [isDocPickerOpen]);
   const [pageDraft, setPageDraft] = useState(String(currentPage));
   const overflowRef = useRef<HTMLDivElement>(null);
   const overflowTriggerRef = useRef<HTMLButtonElement>(null);
 
-  useDismissable(isDocPickerOpen, onDocPickerToggle, docPickerRef, {
-    triggerRef: docPickerTriggerRef,
-    group: "reader-popover",
-  });
   useDismissable(isOverflowOpen, () => setIsOverflowOpen(false), overflowRef, {
     triggerRef: overflowTriggerRef,
     group: "reader-popover",
@@ -151,7 +121,7 @@ export const ReaderToolbar: FC<ReaderToolbarProps> = ({
   return (
     <header
       className="reader-toolbar"
-      aria-label="Research Reader controls"
+      aria-label="Reader controls"
       data-tauri-drag-region={!isFocusSpace ? "deep" : "false"}
     >
       <div className="reader-toolbar-group reader-toolbar-start" data-tauri-drag-region="false">
@@ -169,100 +139,18 @@ export const ReaderToolbar: FC<ReaderToolbarProps> = ({
           </span>
         )}
 
-        <div className="reader-toolbar-picker" ref={docPickerRef} data-tauri-drag-region="false">
-          <button
-            ref={docPickerTriggerRef}
-            className="reader-compact-btn reader-doc-trigger"
-            onClick={onDocPickerToggle}
-            aria-expanded={isDocPickerOpen}
-            aria-haspopup="listbox"
-            title="Switch research document"
-            data-dismiss-ignore
-            data-tauri-drag-region="false"
-          >
-            <FileText size={13} strokeWidth={1.8} />
-            <span>
-              {activeAttachment ? attachmentDisplayTitle(activeAttachment) : "No document"}
-            </span>
-            <ChevronDown size={12} strokeWidth={1.8} />
-          </button>
-
-          {isDocPickerOpen && (
-            <div className="reader-popover reader-doc-popover" role="listbox">
-              <button
-                className="reader-popover-action"
-                onClick={() => {
-                  onImport();
-                  onDocPickerToggle();
-                }}
-              >
-                <Plus size={13} /> Import document
-              </button>
-              {documents.length === 0 ? (
-                <div className="reader-popover-empty">No documents in library</div>
-              ) : (
-                documents.map((document) =>
-                  confirmDeleteId === document.id ? (
-                    <div key={document.id} className="reader-doc-confirm" role="group" aria-label="Confirm delete">
-                      <span>
-                        Delete “{attachmentDisplayTitle(document)}” and its highlights?
-                      </span>
-                      <div className="reader-doc-confirm-actions">
-                        <button type="button" onClick={() => setConfirmDeleteId(null)}>
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          className="is-danger"
-                          disabled={isDeletingDocument}
-                          onClick={async () => {
-                            if (!onDeleteDocument) return;
-                            setIsDeletingDocument(true);
-                            try {
-                              const deleted = await onDeleteDocument(document.id);
-                              if (deleted) setConfirmDeleteId(null);
-                            } finally {
-                              setIsDeletingDocument(false);
-                            }
-                          }}
-                        >
-                          {isDeletingDocument ? "Deleting…" : "Delete"}
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div key={document.id} className="reader-doc-row">
-                      <button
-                        type="button"
-                        className={`reader-popover-item ${
-                          document.id === activeAttachment?.id ? "active" : ""
-                        }`}
-                        onClick={() => {
-                          onPickDocument(document);
-                          onDocPickerToggle();
-                        }}
-                        title={attachmentDisplayTitle(document)}
-                      >
-                        <span>{attachmentDisplayTitle(document)}</span>
-                      </button>
-                      {onDeleteDocument && (
-                        <button
-                          type="button"
-                          className="reader-doc-delete"
-                          onClick={() => setConfirmDeleteId(document.id)}
-                          title={`Delete ${attachmentDisplayTitle(document)}`}
-                          aria-label={`Delete ${attachmentDisplayTitle(document)}`}
-                        >
-                          <Trash2 size={12} strokeWidth={1.8} aria-hidden="true" />
-                        </button>
-                      )}
-                    </div>
-                  )
-                )
-              )}
-            </div>
-          )}
-        </div>
+        <button
+          type="button"
+          className={`reader-compact-btn reader-documents-btn ${isDocumentsPanelOpen ? "active" : ""}`}
+          onClick={onToggleDocuments}
+          title="Documents panel (Ctrl+Shift+E)"
+          aria-label="Documents panel"
+          aria-pressed={isDocumentsPanelOpen}
+          data-tauri-drag-region="false"
+        >
+          <FolderTree size={13} strokeWidth={1.8} />
+          {!isNarrow && <span>Documents</span>}
+        </button>
       </div>
 
       <nav className="reader-mode-switch" aria-label="Reader layout" data-tauri-drag-region="false">
@@ -270,39 +158,39 @@ export const ReaderToolbar: FC<ReaderToolbarProps> = ({
           className={`reader-mode-btn ${mode === "reading" ? "active" : ""}`}
           onClick={() => onModeChange("reading")}
           data-reader-mode="reading"
-          title="Reading layout (Alt+Shift+1)"
+          title="Read layout (Alt+Shift+1)"
           aria-pressed={mode === "reading"}
           data-tauri-drag-region="false"
         >
           <BookOpen size={13} strokeWidth={1.8} />
-          {!isNarrow && <span>Reading</span>}
+          {!isNarrow && <span>Read</span>}
         </button>
         <button
           className={`reader-mode-btn ${mode === "research" ? "active" : ""}`}
           onClick={() => onModeChange("research")}
           data-reader-mode="research"
-          title="Research layout (Alt+Shift+2)"
+          title="Study layout (Alt+Shift+2)"
           aria-pressed={mode === "research"}
           data-tauri-drag-region="false"
         >
           <Columns2 size={13} strokeWidth={1.8} />
-          {!isNarrow && <span>Research</span>}
+          {!isNarrow && <span>Study</span>}
         </button>
         <button
           className={`reader-mode-btn ${mode === "writing" ? "active" : ""}`}
           onClick={() => onModeChange("writing")}
           data-reader-mode="writing"
-          title="Writing layout (Alt+Shift+3)"
+          title="Write layout (Alt+Shift+3)"
           aria-pressed={mode === "writing"}
           data-tauri-drag-region="false"
         >
           <FileText size={13} strokeWidth={1.8} />
-          {!isNarrow && <span>Writing</span>}
+          {!isNarrow && <span>Write</span>}
         </button>
       </nav>
 
       <div className="reader-toolbar-group reader-toolbar-end" data-tauri-drag-region="false">
-        {activeAttachment && (
+        {hasDocument && (
           <>
             <div className="reader-page-nav" aria-label="Page navigation">
               <button
@@ -371,7 +259,7 @@ export const ReaderToolbar: FC<ReaderToolbarProps> = ({
           <Focus size={14} />
         </button>
 
-        {activeAttachment && (
+        {hasDocument && (
           <div className="reader-toolbar-popover-wrap" ref={overflowRef} data-tauri-drag-region="false">
             <button
               ref={overflowTriggerRef}

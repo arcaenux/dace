@@ -30,7 +30,7 @@ function makeCommandContext(
   };
 }
 
-test("1. Command registry has unique IDs and a single available Research Reader command", () => {
+test("1. Command registry has unique IDs and a single available Reader command", () => {
   const commands = buildCommandList(makeCommandContext());
   const ids = commands.map((c) => c.id);
   const uniqueIds = new Set(ids);
@@ -45,8 +45,8 @@ test("1. Command registry has unique IDs and a single available Research Reader 
   assert.strictEqual(readerCommands.length, 1, "Exactly one nav:reader command should exist");
 
   const reader = readerCommands[0];
-  assert.strictEqual(reader.available, true, "Research Reader command must remain available");
-  assert.strictEqual(reader.name, "Open Research Reader");
+  assert.strictEqual(reader.available, true, "Reader command must remain available");
+  assert.strictEqual(reader.name, "Open Reader");
   assert.strictEqual(reader.shortcut, "Alt+4");
   assert.match(reader.description || "", /read|highlight|annotation/i);
 });
@@ -252,8 +252,8 @@ test("10. Focus Space removes window chrome and top bar drag handles", () => {
   assert.match(topBar, /className="topbar-meta" data-tauri-drag-region="false"/);
   assert.equal(
     (topBar.match(/data-tauri-drag-region="false"/g) ?? []).length,
-    6,
-    "Top bar action area and all five buttons (incl. the side browser) must opt out of window dragging"
+    7,
+    "Top bar action area and all six buttons (incl. the documents panel) must opt out of window dragging"
   );
   assert.match(focus, /data-tauri-drag-region="false"/);
 });

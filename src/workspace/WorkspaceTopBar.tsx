@@ -1,5 +1,5 @@
 import { FC, RefObject } from "react";
-import { Command, Keyboard, MessagesSquare, Moon, Search, Sun } from "lucide-react";
+import { Command, FolderTree, Keyboard, MessagesSquare, Moon, Search, Sun } from "lucide-react";
 import logoDarkUrl from "../assets/brand/logo.png";
 import logoLightUrl from "../assets/brand/logo-light.png";
 import { WorkspaceActivityId } from "../core/types.ts";
@@ -19,6 +19,8 @@ interface WorkspaceTopBarProps {
   shortcutsTriggerRef?: RefObject<HTMLButtonElement | null>;
   isAssistantOpen?: boolean;
   onToggleAssistant?: () => void;
+  isDocumentsPanelOpen: boolean;
+  onToggleDocuments: () => void;
 }
 
 const activityNames = ACTIVITY_NAMES;
@@ -36,6 +38,8 @@ export const WorkspaceTopBar: FC<WorkspaceTopBarProps> = ({
   shortcutsTriggerRef,
   isAssistantOpen = false,
   onToggleAssistant,
+  isDocumentsPanelOpen,
+  onToggleDocuments,
 }) => {
   const logoSrc = colorMode === "light" ? logoLightUrl : logoDarkUrl;
 
@@ -56,12 +60,25 @@ export const WorkspaceTopBar: FC<WorkspaceTopBarProps> = ({
             )}
           </div>
           {activeActivity === "workspace" && (
-            <span className="topbar-brand-descriptor">Research workspace</span>
+            <span className="topbar-brand-descriptor">A space for learning</span>
           )}
         </div>
       </div>
 
       <div className="topbar-meta" data-tauri-drag-region="false">
+        <button
+          type="button"
+          className={`topbar-icon-btn topbar-icon-btn-quiet ${isDocumentsPanelOpen ? "is-active" : ""}`}
+          onClick={onToggleDocuments}
+          aria-label="Documents panel"
+          aria-pressed={isDocumentsPanelOpen}
+          title="Documents panel (Ctrl+Shift+E)"
+          data-dismiss-ignore
+          data-tauri-drag-region="false"
+        >
+          <FolderTree size={14} strokeWidth={1.6} aria-hidden="true" />
+        </button>
+
         <button
           type="button"
           className="topbar-icon-btn topbar-icon-btn-quiet"

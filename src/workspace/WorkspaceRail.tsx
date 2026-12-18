@@ -1,5 +1,5 @@
 import { CSSProperties, FC, RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, ChevronLeft, ChevronRight, FileText, Home, Network, PanelRight, Settings2, SquareTerminal } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, FileText, Home, Library, Network, PanelRight, Settings2, SquareTerminal } from "lucide-react";
 import { WorkspaceActivityId } from "../core/types";
 import { railScale } from "./workspaceNavigation";
 
@@ -35,11 +35,12 @@ interface OrbitNode {
  */
 const navItems: OrbitNode[] = [
   { id: "workspace", label: "Home", code: "01", icon: Home, x: 45, y: 112 },
-  { id: "knowledge-desk", label: "Knowledge Desk", code: "02", icon: BookOpen, x: 77, y: 190 },
-  { id: "reader", label: "Research Reader", code: "03", icon: FileText, x: 93, y: 272 },
-  { id: "knowledge-graph", label: "Knowledge Graph", code: "04", icon: Network, x: 93, y: 368 },
-  { id: "terminal", label: "Terminal", code: "05", icon: SquareTerminal, x: 77, y: 450 },
-  { id: "settings", label: "Settings", code: "06", icon: Settings2, x: 45, y: 528 },
+  { id: "library", label: "Library", code: "02", icon: Library, x: 74, y: 181 },
+  { id: "knowledge-desk", label: "Knowledge Desk", code: "03", icon: BookOpen, x: 90, y: 251 },
+  { id: "reader", label: "Reader", code: "04", icon: FileText, x: 94, y: 320 },
+  { id: "knowledge-graph", label: "Knowledge Graph", code: "05", icon: Network, x: 90, y: 389 },
+  { id: "terminal", label: "Terminal", code: "06", icon: SquareTerminal, x: 74, y: 459 },
+  { id: "settings", label: "Settings", code: "07", icon: Settings2, x: 45, y: 528 },
 ];
 
 export const WorkspaceRail: FC<WorkspaceRailProps> = ({

@@ -11,16 +11,18 @@ import { ACTIVITY_NAMES, railScale } from "../src/workspace/workspaceNavigation.
 const key = (k: string, o: Partial<KeyboardEvent> = {}) =>
   ({ key: k, code: "", ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...o }) as KeyboardEvent;
 
-test("1. Browser-engine keys that would reload, print or search are claimed", () => {
+test("1. Browser-engine keys that would reload, find or search are claimed", () => {
   for (const k of ["F5", "F7", "F3"]) assert.ok(isBrowserEngineKey(key(k), "workspace"), k);
-  for (const k of ["r", "p", "f", "g", "h", "j"]) {
+  for (const k of ["r", "f", "g", "h", "j"]) {
     assert.ok(isBrowserEngineKey(key(k, { ctrlKey: true }), "knowledge-desk"), `Ctrl+${k}`);
   }
+  // Ctrl+P is now an app shortcut for quick open (and still blocks print there).
+  assert.ok(!isBrowserEngineKey(key("p", { ctrlKey: true }), "workspace"));
   // Ctrl+Shift+R hard-reloads everywhere except the Reader, where it is Speed Read.
   assert.ok(isBrowserEngineKey(key("R", { ctrlKey: true, shiftKey: true }), "workspace"));
   assert.ok(!isBrowserEngineKey(key("R", { ctrlKey: true, shiftKey: true }), "reader"));
   // App shortcuts are left alone.
-  for (const k of ["k", "n", "o", "s", "b"]) {
+  for (const k of ["k", "n", "o", "s", "b", "p"]) {
     assert.ok(!isBrowserEngineKey(key(k, { ctrlKey: true }), "workspace"), `Ctrl+${k}`);
   }
   assert.ok(!isBrowserEngineKey(key("F", { ctrlKey: true, shiftKey: true }), "workspace"));

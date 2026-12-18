@@ -39,6 +39,18 @@ export interface ImportAttachmentResult {
   associated_record_id?: string | null;
 }
 
+export type SourceStatus = "to_read" | "reading" | "done";
+
+/** A document as the Library and the documents panel show it. */
+export interface LibrarySource extends AttachmentSummary {
+  status: SourceStatus;
+  page_count: number | null;
+  last_opened_at: string | null;
+  last_page: number | null;
+  progress_percent: number | null;
+  highlight_count: number;
+}
+
 export type SupportedViewerType =
   | "pdf"
   | "markdown"
