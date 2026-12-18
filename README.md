@@ -1,6 +1,6 @@
 # Dace
 
-**A research workspace for reading, highlighting and writing.**
+**A space for learning: reading, highlighting and writing.**
 
 Dace is a desktop app for people who read deeply and write about what they
 read. Import papers and documents, highlight passages, write notes beside the
@@ -17,7 +17,8 @@ folder you can choose. There is no account, no subscription and no telemetry.
 |------|--------------|
 | **Home** | A clock and date, your most recent note to continue, recent records, and quick ways into each workspace |
 | **Knowledge Desk** | Write and organise notes: a docked library with search and tag filters, a clean writing page, and one side tool at a time (Outline, Connections, Documents, Graph, Info) |
-| **Research Reader** | Read PDFs (up to 500 MB), Word (`.docx`) and PowerPoint (`.pptx`) files, Markdown and text files; import several documents at once, including by dropping them on the window; highlight passages by type; write a note beside the document; see passages, the document outline, linked records and file info. The Reader remembers your page, zoom, fit width, scroll position and layout for each document |
+| **Library and documents panel** | See all your documents with status, progress and highlights, and sort them into groups up to three levels deep. The same list opens beside any workspace (`Ctrl+Shift+E`). Search by title, author, file name or group; select several and drag them onto a group; drop files on a group to import into it |
+| **Reader** | Read PDFs (up to 500 MB), Word (`.docx`) and PowerPoint (`.pptx`) files, Markdown and text files; import several documents at once, including by dropping them on the window; highlight passages by type; write a note beside the document; see passages, the document outline, linked records and file info. The Reader remembers your page, zoom, fit width, scroll position and layout for each document |
 | **Knowledge Graph** | An interactive map of your records and the relationships between them |
 | **Side browser** | Keep ChatGPT, Gemini, Perplexity or any other site open beside your notes or paper, to copy text across (`Ctrl+Shift+A`) |
 | **Terminal** | A shell inside the app |
@@ -47,7 +48,7 @@ folder you can choose. There is no account, no subscription and no telemetry.
   filename is always kept alongside them. Existing documents get a readable
   title from their filename when the library is upgraded.
 - **Backups.** **Settings → Backup & recovery** exports your whole library
-  (database and documents) to a single `.dacebackup` file, checked with SHA-256
+  (database, groups and documents) to a single `.dacebackup` file, checked with SHA-256
   fingerprints. Restoring validates the file first and keeps a recovery
   snapshot of your current library. Reading positions and document details
   travel with the library. Backups are not encrypted, so store them
@@ -90,6 +91,8 @@ Dace works offline. It only goes online to:
 | `Ctrl+N` | New record |
 | `Ctrl+S` | Save the open record or note now |
 | `Ctrl+O` | Import a document |
+| `Ctrl+P` | Open a document by name |
+| `Ctrl+Shift+E` | Show or hide the documents panel |
 | `Ctrl+Shift+F` | Search records |
 | `Ctrl+Shift+A` | Show or hide the side browser |
 | `Ctrl+Shift+L` | Switch light / dark mode |
@@ -98,7 +101,7 @@ Dace works offline. It only goes online to:
 | `Ctrl+B` / `Ctrl+I` / `Ctrl+U` | Bold / italic / underline (while writing) |
 | `F11` | Focus Space |
 | `Alt+1` … `Alt+6` | Home, Knowledge Desk, Knowledge Graph, Reader, Settings, Terminal |
-| `Alt+Shift+1` … `Alt+Shift+3` | Reader layout: Reading, Research, Writing |
+| `Alt+Shift+1` … `Alt+Shift+3` | Reader layout: Read, Study, Write |
 | `Esc` | Close the open overlay, or leave Focus Space |
 
 Shortcuts don't reach Dace while you are typing inside the side browser
@@ -174,7 +177,9 @@ dace/
 │   ├── workspace/           App shell, navigation rail, top bar, home screen
 │   ├── knowledge/           Knowledge Desk: library, editor, context panel, relationships
 │   ├── editor/              Rich-text writing editor (shared by Desk and Reader)
-│   ├── reader/              Research Reader: PDF and text viewers, highlights, notes, Speed Read
+│   ├── library/             Library view and Quick Open
+│   ├── documents/           Documents panel: groups, search, dragging, import
+│   ├── reader/              Reader: PDF and text viewers, highlights, notes, Speed Read
 │   ├── graph/               Knowledge Graph
 │   ├── assistant/           Side browser panel
 │   ├── attachments/         Document storage API and previews
