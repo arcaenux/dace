@@ -248,6 +248,10 @@ The SQLite `tags` table is shared by notes (`record_tags`) and documents
 Keep persistence calls in named `*Api.ts` wrappers and refresh the relevant
 view after a successful mutation.
 
+### Note links and kinds
+
+`records.kind` distinguishes ordinary notes, Reader source notes, excerpt concepts and Inbox. `source_id` points a source note to its attachment; retain the `reader-note:<attachment id>` tag for compatibility until the planned follow-up release. `note_links` stores links parsed from Markdown `[[title]]` text and remains separate from typed `record_relationships`. Rebuild wiki links whenever a record's content is saved, and use API wrappers for persistence.
+
 ---
 
 ## Reporting Issues

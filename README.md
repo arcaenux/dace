@@ -16,7 +16,7 @@ folder you can choose. There is no account, no subscription and no telemetry.
 | Area | What it does |
 |------|--------------|
 | **Home** | A clock and date, your most recent note to continue, recent records, and quick ways into each workspace |
-| **Knowledge Desk** | Write and organise notes: a docked library with search and tag filters, a clean writing page, and one side tool at a time (Outline, Connections, Documents, Graph, Info). The library shares the document groups tree; notes can be dragged into groups beside documents |
+| **Knowledge Desk** | Write and organise notes: a docked library with search, tag and note-kind filters, a clean writing page, and one side tool at a time (Outline, Connections, Documents, Graph, Info). Link notes with `[[title]]`, see incoming mentions, and share the document groups tree |
 | **Library and documents panel** | See all your documents with status, progress, highlights and tags, and sort them into groups up to three levels deep. The same list opens beside any workspace (`Ctrl+Shift+E`). Search by title, author, file name, tag or group; filter by tag; select several and drag them onto a group; drop files on a group to import into it |
 | **Reader** | Read PDFs (up to 500 MB), Word (`.docx`) and PowerPoint (`.pptx`) files, Markdown and text files; import several documents at once, including by dropping them on the window; highlight passages by type; write a note beside the document; see passages, the document outline, linked records and file info. The Reader remembers your page, zoom, fit width, scroll position and layout for each document |
 | **Knowledge Graph** | An interactive map of your records and the relationships between them |
@@ -34,6 +34,9 @@ folder you can choose. There is no account, no subscription and no telemetry.
   list and `> ` a quote, while `**bold**`, `*italic*` and `==highlight==`
   turn into formatting as soon as they are closed.
 - Notes are saved automatically and stored as Markdown.
+- Type `[[` while writing to find another note and create a readable `[[Note title]]` link. Linked notes appear under **Mentioned in**, and the Graph shows these links alongside typed connections.
+- Use **All**, **Source notes**, **Concepts** or **Inbox** to filter the notes list. Reader notes keep their document link, and notes made from excerpts are concepts.
+- Press `Ctrl+Shift+N` (or `Cmd+Shift+N` on macOS) from anywhere to add a line to **Inbox** without leaving the current workspace.
 
 ### Your data
 
@@ -97,6 +100,7 @@ Dace works offline. It only goes online to:
 | `Ctrl+P` | Open a document by name |
 | `Ctrl+Shift+E` | Show or hide the documents panel |
 | `Ctrl+Shift+F` | Search records |
+| `Ctrl+Shift+N` or `Cmd+Shift+N` | Quick capture a line to Inbox |
 | `Ctrl+Shift+A` | Show or hide the side browser |
 | `Ctrl+Shift+L` | Switch light / dark mode |
 | `Ctrl+Shift+R` | Speed Read (in the Reader) |
@@ -178,7 +182,7 @@ releases are built by GitHub Actions; see [RELEASING.md](RELEASING.md).
 dace/
 ├── src/                     React + TypeScript frontend
 │   ├── workspace/           App shell, navigation rail, top bar, home screen
-│   ├── knowledge/           Knowledge Desk: library, editor, context panel, relationships
+│   ├── knowledge/           Knowledge Desk, note kinds, wiki links and Inbox capture
 │   ├── editor/              Rich-text writing editor (shared by Desk and Reader)
 │   ├── library/             Library view and Quick Open
 │   ├── documents/           Shared document and note group tree, search, dragging, import

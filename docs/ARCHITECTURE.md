@@ -28,6 +28,11 @@ Cross-view actions travel through intents in `src/core/appIntents.ts`. The
 save registry in `src/core/saveRegistry.ts` coordinates pending writes before
 the app closes.
 
+The Knowledge Desk filters by note kind. `QuickCaptureDialog` is a shell
+overlay opened by the global shortcut and appends to the Inbox without
+changing the active view. `RichTextEditor` completes and opens `[[title]]`
+links; `RecordEditor` shows incoming mentions.
+
 ## Stored data
 
 `SCHEMA_VERSION` in `src-tauri/src/db.rs` is the highest supported database
@@ -43,6 +48,10 @@ version. Migrations are additive and recorded in `schema_migrations`.
   Desk.
 - `record_relationships`, `record_attachments`, `highlights`, `annotations`
   and `highlight_records` store connections between notes and documents.
+- `records.kind` labels notes as `note`, `source_note`, `concept` or `inbox`;
+  `records.source_id` links Reader notes to attachments while their legacy
+  `reader-note:<id>` tags remain for compatibility. `note_links` stores parsed
+  `[[title]]` links separately from typed `record_relationships`.
 - `reading_state` stores the Reader position; `app_settings` stores backed-up
   application settings.
 

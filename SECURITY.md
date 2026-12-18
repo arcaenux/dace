@@ -30,8 +30,9 @@ You should get an acknowledgement within 72 hours and a status update within
 
 ## How Dace handles your data
 
-- **Local storage.** Notes, note and document tags, groups, highlights,
-  relationships, document titles/authors and reading positions are kept in a
+- **Local storage.** Notes, note kinds, source document links, wiki links,
+  note and document tags, groups, highlights, relationships, document
+  titles/authors and reading positions are kept in a
   SQLite database in Dace's data folder
   (`%APPDATA%\com.dace.app` on Windows,
   `~/.local/share/com.dace.app` on Linux). Imported documents are kept there
