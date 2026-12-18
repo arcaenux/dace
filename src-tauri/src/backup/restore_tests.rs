@@ -157,6 +157,31 @@ fn seed_rich_environment(db: &Database, attachments_dir: &Path) -> SeedInfo {
     .expect("insert reading state");
 
     conn.execute(
+        "INSERT INTO collections (id, name, parent_id, sort_order, created_at)
+         VALUES ('col-novels', 'Novels', NULL, 0, ?1)",
+        params![now],
+    )
+    .expect("insert collection");
+    conn.execute(
+        "INSERT INTO collections (id, name, parent_id, sort_order, created_at)
+         VALUES ('col-favourites', 'Favourites', 'col-novels', 1, ?1)",
+        params![now],
+    )
+    .expect("insert child collection");
+    conn.execute(
+        "INSERT INTO collection_items (collection_id, item_type, item_id, created_at)
+         VALUES ('col-novels', 'source', 'att-1', ?1)",
+        params![now],
+    )
+    .expect("insert collection member");
+    conn.execute(
+        "INSERT INTO collection_items (collection_id, item_type, item_id, created_at)
+         VALUES ('col-favourites', 'source', 'att-1', ?1)",
+        params![now],
+    )
+    .expect("insert child collection member");
+
+    conn.execute(
         "INSERT INTO highlights (id, attachment_id, doc_sha256, page_number, selected_text, anchor_data, highlight_type, color, created_at, updated_at)
          VALUES ('hl-1', 'att-1', ?1, 1, 'selected passage', '{\"page\":1}', 'important', '#ffee55', ?2, ?2)",
         params![seed.hash, now],
@@ -455,6 +480,34 @@ fn test_restore_round_trip_preserves_all_records_relationships_attachments_highl
             .expect("attachment metadata");
         assert_eq!(attachment_title, "document");
         assert_eq!(attachment_author.as_deref(), Some("Ada Lovelace"));
+
+        let collection: (String, Option<String>, i64) = conn
+            .query_row(
+                "SELECT name, parent_id, sort_order FROM collections WHERE id='col-favourites'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .expect("collection restored");
+        assert_eq!(
+            collection,
+            ("Favourites".to_string(), Some("col-novels".to_string()), 1)
+        );
+        let members: Vec<String> = {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT collection_id FROM collection_items
+                     WHERE item_type='source' AND item_id='att-1' ORDER BY collection_id",
+                )
+                .expect("prepare collection members");
+            stmt.query_map([], |row| row.get(0))
+                .expect("query collection members")
+                .collect::<Result<Vec<_>, _>>()
+                .expect("collect collection members")
+        };
+        assert_eq!(
+            members,
+            vec!["col-favourites".to_string(), "col-novels".to_string()]
+        );
     }
     drop(db);
 
