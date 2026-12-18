@@ -1,22 +1,29 @@
-import { FC, useState, useEffect, useRef } from "react";
-import { AttachmentDetails, formatFileSize } from "./types";
+import { FC, FormEvent, useState, useEffect, useRef } from "react";
+import { attachmentDisplayTitle, AttachmentDetails, formatFileSize } from "./types";
 import * as api from "./attachmentsApi";
 import { useDismissable } from "../core/useDismissable";
+import type { ShowNotice } from "../core/notices";
 
 interface AttachmentDetailsModalProps {
   attachmentId: string;
   onClose: () => void;
-  onShowNotice: (msg: string) => void;
+  onShowNotice: ShowNotice;
+  onUpdated?: () => void;
 }
 
 export const AttachmentDetailsModal: FC<AttachmentDetailsModalProps> = ({
   attachmentId,
   onClose,
   onShowNotice,
+  onUpdated,
 }) => {
   const [details, setDetails] = useState<AttachmentDetails | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [copiedHash, setCopiedHash] = useState<boolean>(false);
+  const [metadataTitle, setMetadataTitle] = useState("");
+  const [metadataAuthor, setMetadataAuthor] = useState("");
+  const [isSavingMetadata, setIsSavingMetadata] = useState(false);
+  const [metadataError, setMetadataError] = useState<string | null>(null);
   const modalRef = useRef<HTMLDivElement>(null);
 
   useDismissable(true, onClose, modalRef, {
@@ -24,6 +31,43 @@ export const AttachmentDetailsModal: FC<AttachmentDetailsModalProps> = ({
     autoFocus: true,
     restoreFocus: true,
   });
+
+  useEffect(() => {
+    setMetadataTitle(details ? attachmentDisplayTitle(details) : "");
+    setMetadataAuthor(details?.author || "");
+    setMetadataError(null);
+  }, [details?.id, details?.title, details?.author]);
+
+  const handleMetadataSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!details || isSavingMetadata) return;
+    const title = metadataTitle.trim();
+    const author = metadataAuthor.trim();
+    if ([...title].length > 300) {
+      setMetadataError("Title must be 300 characters or fewer");
+      return;
+    }
+    if ([...author].length > 300) {
+      setMetadataError("Author must be 300 characters or fewer");
+      return;
+    }
+    setIsSavingMetadata(true);
+    setMetadataError(null);
+    try {
+      const updated = await api.updateAttachmentMetadata(details.id, title, author || null);
+      setDetails(updated);
+      onUpdated?.();
+      onShowNotice("Document title and author saved");
+    } catch (error) {
+      setMetadataError(
+        error instanceof Error && error.message
+          ? error.message
+          : "Could not save document details"
+      );
+    } finally {
+      setIsSavingMetadata(false);
+    }
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -73,6 +117,55 @@ export const AttachmentDetailsModal: FC<AttachmentDetailsModalProps> = ({
           <div className="details-loading">Verifying cryptographic hash on disk...</div>
         ) : details ? (
           <div className="details-body">
+            <div className="details-field">
+              <span className="details-label">Title</span>
+              <span className="details-value-strong">{attachmentDisplayTitle(details)}</span>
+            </div>
+
+            <div className="details-field">
+              <span className="details-label">Author</span>
+              <span className="details-value">{details.author?.trim() || "Not specified"}</span>
+            </div>
+
+            <form className="details-metadata-form" onSubmit={handleMetadataSubmit}>
+              <div className="details-metadata-field">
+                <label htmlFor="details-metadata-title">Edit title</label>
+                <input
+                  id="details-metadata-title"
+                  type="text"
+                  value={metadataTitle}
+                  onChange={(event) => setMetadataTitle(event.target.value)}
+                  maxLength={300}
+                  placeholder="Leave blank to use the filename"
+                  disabled={isSavingMetadata}
+                />
+              </div>
+              <div className="details-metadata-field">
+                <label htmlFor="details-metadata-author">Edit author</label>
+                <input
+                  id="details-metadata-author"
+                  type="text"
+                  value={metadataAuthor}
+                  onChange={(event) => setMetadataAuthor(event.target.value)}
+                  maxLength={300}
+                  placeholder="Author or creator"
+                  disabled={isSavingMetadata}
+                />
+              </div>
+              {metadataError && (
+                <p className="details-metadata-error" role="alert">
+                  {metadataError}
+                </p>
+              )}
+              <button
+                type="submit"
+                className="desk-btn"
+                disabled={isSavingMetadata}
+              >
+                {isSavingMetadata ? "Saving…" : "Save details"}
+              </button>
+            </form>
+
             <div className="details-field">
               <span className="details-label">Original Filename</span>
               <span className="details-value-strong">{details.file_name}</span>

@@ -1,5 +1,6 @@
 import {
   FC,
+  FormEvent,
   RefObject,
   memo,
   useEffect,
@@ -25,7 +26,8 @@ import {
 import { useDismissable } from "../core/useDismissable";
 import { RichTextEditor, type RichTextEditorHandle } from "../editor/RichTextEditor.tsx";
 import { Highlight, OutlineItem } from "./types.ts";
-import { AttachmentSummary } from "../attachments/types.ts";
+import { attachmentDisplayTitle, AttachmentSummary } from "../attachments/types.ts";
+import type { ShowNotice } from "../core/notices.ts";
 import * as readerApi from "./readerApi.ts";
 import * as attachmentsApi from "../attachments/attachmentsApi.ts";
 import * as knowledgeApi from "../knowledge/knowledgeApi.ts";
@@ -50,7 +52,7 @@ interface ReaderDrawerProps {
   onHighlightDeleted: (id: string) => void;
   onHighlightUpdated: (updated: Highlight) => void;
   onNavigateToRecord?: (recordId: string) => void;
-  onShowNotice: (msg: string) => void;
+  onShowNotice: ShowNotice;
   hasNote: boolean;
   noteTitle: string;
   noteContent: string;
@@ -70,6 +72,11 @@ interface ReaderDrawerProps {
   onDeleteNote: () => Promise<boolean>;
   onInsertMarkdown: (prefix: string, suffix?: string) => void;
   onDeleteDocument: (attachmentId: string) => Promise<boolean>;
+  onUpdateAttachmentMetadata?: (
+    attachmentId: string,
+    title: string,
+    author: string | null
+  ) => Promise<AttachmentSummary | null>;
 }
 
 interface NoteEditorProps {
@@ -573,13 +580,52 @@ export const ReaderDrawer: FC<ReaderDrawerProps> = ({
   onDeleteNote,
   onInsertMarkdown,
   onDeleteDocument,
+  onUpdateAttachmentMetadata,
 }) => {
   const [linkedRecords, setLinkedRecords] = useState<Array<{ id: string; title: string }>>([]);
   const [isConfirmingDocumentDelete, setIsConfirmingDocumentDelete] = useState(false);
   const [isLoadingLinkedRecords, setIsLoadingLinkedRecords] = useState(false);
+  const [metadataTitle, setMetadataTitle] = useState(attachmentDisplayTitle(attachment));
+  const [metadataAuthor, setMetadataAuthor] = useState(attachment.author || "");
+  const [metadataSaving, setMetadataSaving] = useState(false);
+  const [metadataError, setMetadataError] = useState<string | null>(null);
   const contentScrollRef = useRef<HTMLDivElement>(null);
   const onScrollTopChangeRef = useRef(onScrollTopChange);
   onScrollTopChangeRef.current = onScrollTopChange;
+
+  useEffect(() => {
+    setMetadataTitle(attachmentDisplayTitle(attachment));
+    setMetadataAuthor(attachment.author || "");
+    setMetadataError(null);
+  }, [attachment.id, attachment.title, attachment.author]);
+
+  const handleMetadataSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!onUpdateAttachmentMetadata || metadataSaving) return;
+    const title = metadataTitle.trim();
+    const author = metadataAuthor.trim();
+    if ([...title].length > 300) {
+      setMetadataError("Title must be 300 characters or fewer");
+      return;
+    }
+    if ([...author].length > 300) {
+      setMetadataError("Author must be 300 characters or fewer");
+      return;
+    }
+    setMetadataSaving(true);
+    setMetadataError(null);
+    try {
+      await onUpdateAttachmentMetadata(attachment.id, title, author || null);
+    } catch (error) {
+      setMetadataError(
+        error instanceof Error && error.message
+          ? error.message
+          : "Could not save document details"
+      );
+    } finally {
+      setMetadataSaving(false);
+    }
+  };
 
   useEffect(() => {
     const element = contentScrollRef.current;
@@ -806,7 +852,51 @@ export const ReaderDrawer: FC<ReaderDrawerProps> = ({
 
         {activeTab === "info" && (
           <div className="rd-info">
+            {onUpdateAttachmentMetadata && (
+              <form className="rd-metadata-form" onSubmit={handleMetadataSubmit}>
+                <div className="rd-metadata-field">
+                  <label htmlFor="reader-metadata-title">Title</label>
+                  <input
+                    id="reader-metadata-title"
+                    type="text"
+                    value={metadataTitle}
+                    onChange={(event) => setMetadataTitle(event.target.value)}
+                    maxLength={300}
+                    placeholder="Leave blank to use the filename"
+                    disabled={metadataSaving}
+                  />
+                </div>
+                <div className="rd-metadata-field">
+                  <label htmlFor="reader-metadata-author">Author</label>
+                  <input
+                    id="reader-metadata-author"
+                    type="text"
+                    value={metadataAuthor}
+                    onChange={(event) => setMetadataAuthor(event.target.value)}
+                    maxLength={300}
+                    placeholder="Author or creator"
+                    disabled={metadataSaving}
+                  />
+                </div>
+                {metadataError && (
+                  <p className="rd-metadata-error" role="alert">
+                    {metadataError}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  className="rd-text-btn is-primary"
+                  disabled={metadataSaving}
+                >
+                  {metadataSaving ? "Saving…" : "Save details"}
+                </button>
+              </form>
+            )}
             <dl>
+              <dt>Title</dt>
+              <dd>{attachmentDisplayTitle(attachment)}</dd>
+              <dt>Author</dt>
+              <dd>{attachment.author?.trim() || "Not specified"}</dd>
               <dt>File</dt>
               <dd>{attachment.file_name}</dd>
               <dt>Format</dt>

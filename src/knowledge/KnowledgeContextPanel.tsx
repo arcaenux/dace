@@ -15,6 +15,7 @@ import { RecordAttachmentsPanel } from "../attachments/RecordAttachmentsPanel";
 import { RecordExcerptsSection } from "../reader/RecordExcerptsSection";
 import { KnowledgeGraphView } from "../graph/KnowledgeGraphView";
 import { visibleNoteTags } from "../reader/noteSaveState.ts";
+import type { ShowNotice } from "../core/notices.ts";
 
 export interface DeskOutlineItem {
   level: number;
@@ -63,7 +64,7 @@ interface KnowledgeContextPanelProps {
   view: DeskPanelView | null;
   wordCount?: number;
   onNavigateToRecord: (targetId: string) => void;
-  onShowNotice: (msg: string) => void;
+  onShowNotice: ShowNotice;
   onOpenExcerptInReader?: (attachmentId: string, pageNumber: number) => void;
   onJumpToLine: (line: number) => void;
   onOpenFullGraph?: () => void;

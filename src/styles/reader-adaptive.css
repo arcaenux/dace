@@ -1222,6 +1222,57 @@ body.reader-is-resizing .dace-app * {
   font-family: var(--font-mono);
   font-size: 11px;
 }
+.dace-app .reader-shell .rd-metadata-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 2px 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--reader-border);
+}
+.dace-app .reader-shell .rd-metadata-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dace-app .reader-shell .rd-metadata-field label {
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: 11px;
+  font-weight: 500;
+}
+.dace-app .reader-shell .rd-metadata-field input {
+  width: 100%;
+  min-height: 30px;
+  padding: 5px 8px;
+  border: 1px solid var(--reader-border);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--reader-surface);
+  color: var(--text-primary);
+  font-family: var(--font-interface);
+  font-size: 12px;
+}
+.dace-app .reader-shell .rd-metadata-field input::placeholder {
+  color: var(--text-dim);
+}
+.dace-app .reader-shell .rd-metadata-field input:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.dace-app .reader-shell .rd-metadata-error {
+  margin: 0;
+  color: var(--status-danger);
+  font-family: var(--font-interface);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.dace-app .reader-shell .rd-metadata-form .rd-text-btn {
+  align-self: flex-start;
+}
+.dace-app .reader-shell .rd-metadata-form .rd-text-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
 .dace-app .reader-shell .rd-danger-zone {
   margin-top: 22px;
   padding-top: 14px;

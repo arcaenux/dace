@@ -1,7 +1,8 @@
 import { FC, useState, useEffect, useCallback, useRef } from "react";
 import { KnowledgeRecord, KnowledgeRecordSummary, TagItem } from "./types";
 import * as api from "./knowledgeApi";
-import { pickAndImportAttachment } from "../attachments/attachmentsApi";
+import { pickAndImportAttachments } from "../attachments/attachmentsApi";
+import { summarizeImportResults } from "../attachments/importFlow";
 import { RecordEditor, RecordEditorHandle } from "./RecordEditor";
 import { RecordListPanel } from "./RecordListPanel";
 import {
@@ -16,6 +17,7 @@ import { useDismissable } from "../core/useDismissable";
 import { useSettings } from "../settings/SettingsContext";
 import type { KnowledgeDeskIntent } from "../core/appIntents.ts";
 import type { SaveParticipantRegistry } from "../core/saveRegistry.ts";
+import type { ShowNotice } from "../core/notices.ts";
 
 const LIBRARY_OPEN_KEY = "dace.desk.libraryOpen";
 
@@ -25,7 +27,7 @@ const countWords = (text: string): number => {
 };
 
 interface KnowledgeDeskProps {
-  onShowNotice: (msg: string) => void;
+  onShowNotice: ShowNotice;
   initialRecordId?: string | null;
   intent?: KnowledgeDeskIntent | null;
   onConsumeIntent?: (intentId: string) => void;
@@ -415,12 +417,19 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
 
     void (async () => {
       try {
-        const res = await pickAndImportAttachment(activeRecord?.id);
-        if (res) {
-          onShowNotice(`Imported "${res.attachment.file_name}" into managed storage.`);
-          if (settings.documents.openImportedDocuments) {
-            onOpenInReader?.(res.attachment.id, 1);
-          }
+        const results = await pickAndImportAttachments(activeRecord?.id);
+        const summary = summarizeImportResults(results);
+        if (!summary?.first) return;
+        const first = summary.first.attachment;
+        onShowNotice(
+          summary.message,
+          7000,
+          onOpenInReader
+            ? { label: "Open", onClick: () => onOpenInReader(first.id, 1) }
+            : undefined
+        );
+        if (settings.documents.openImportedDocuments) {
+          onOpenInReader?.(first.id, 1);
         }
       } catch (err: any) {
         onShowNotice(`Import failed: ${err?.message || err}`);

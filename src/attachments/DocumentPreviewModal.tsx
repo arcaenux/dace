@@ -1,5 +1,6 @@
 import { FC, useState, useEffect, useRef } from "react";
 import {
+  attachmentDisplayTitle,
   AttachmentSummary,
   getViewerType,
   formatFileSize,
@@ -8,11 +9,12 @@ import {
 } from "./types";
 import * as api from "./attachmentsApi";
 import { useDismissable } from "../core/useDismissable";
+import type { ShowNotice } from "../core/notices";
 
 interface DocumentPreviewModalProps {
   attachment: AttachmentSummary;
   onClose: () => void;
-  onShowNotice: (msg: string) => void;
+  onShowNotice: ShowNotice;
 }
 
 /** Turn a base64 data: URL into a revocable blob: URL (no network fetch). */
@@ -57,6 +59,8 @@ export const DocumentPreviewModal: FC<DocumentPreviewModalProps> = ({
   });
 
   const viewerType = getViewerType(attachment.mime_type, attachment.file_name);
+  const displayTitle = attachmentDisplayTitle(attachment);
+  const author = attachment.author?.trim();
 
   useEffect(() => {
     let isMounted = true;
@@ -116,7 +120,7 @@ export const DocumentPreviewModal: FC<DocumentPreviewModalProps> = ({
       className="overlay-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label={`Preview: ${attachment.file_name}`}
+      aria-label={`Preview: ${displayTitle}`}
     >
       <div ref={modalRef} className="preview-modal-container">
         {/* Modal Header */}
@@ -125,8 +129,11 @@ export const DocumentPreviewModal: FC<DocumentPreviewModalProps> = ({
             <span className={`preview-badge type-${viewerType}`}>
               {viewerTypeLabel(viewerType)}
             </span>
-            <h2 className="preview-filename">{attachment.file_name}</h2>
-            <span className="preview-meta-size">{formatFileSize(attachment.file_size)}</span>
+            <h2 className="preview-filename">{displayTitle}</h2>
+            <div className="preview-meta-row">
+              {author && <span className="preview-meta-author">{author}</span>}
+              <span className="preview-meta-size">{formatFileSize(attachment.file_size)}</span>
+            </div>
           </div>
 
           <div className="preview-header-actions">
@@ -181,7 +188,7 @@ export const DocumentPreviewModal: FC<DocumentPreviewModalProps> = ({
                   {dataUrl ? (
                     <iframe
                       src={dataUrl}
-                      title={attachment.file_name}
+                      title={displayTitle}
                       className="pdf-iframe-surface"
                     />
                   ) : (
@@ -226,7 +233,7 @@ export const DocumentPreviewModal: FC<DocumentPreviewModalProps> = ({
                   {dataUrl ? (
                     <img
                       src={dataUrl}
-                      alt={attachment.file_name}
+                      alt={displayTitle}
                       className="image-preview-target"
                     />
                   ) : (
@@ -239,7 +246,7 @@ export const DocumentPreviewModal: FC<DocumentPreviewModalProps> = ({
               {viewerType === "generic" && (
                 <div className="generic-format-card">
                   <div className="generic-format-icon">📁</div>
-                  <h3 className="generic-filename">{attachment.file_name}</h3>
+                  <h3 className="generic-filename">{displayTitle}</h3>
                   <div className="generic-meta-row">
                     <span>MIME: {attachment.mime_type}</span>
                     <span>Size: {formatFileSize(attachment.file_size)}</span>

@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { AttachmentSummary } from "../attachments/types.ts";
+import { attachmentDisplayTitle, AttachmentSummary } from "../attachments/types.ts";
 import * as knowledgeApi from "../knowledge/knowledgeApi.ts";
 import type { KnowledgeRecord } from "../knowledge/types.ts";
 import { useSettings } from "../settings/SettingsContext";
@@ -299,7 +299,7 @@ export function useReaderNote(
     const promise = (async () => {
       try {
         const record = await knowledgeApi.createRecord({
-          title: `Notes — ${attachment.file_name}`,
+          title: `Notes — ${attachmentDisplayTitle(attachment)}`,
           content: "",
           tags: ["reader-note", readerNoteTag(attachmentId)],
         });
