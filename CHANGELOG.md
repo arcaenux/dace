@@ -10,6 +10,14 @@ and Dace uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **Optional Extras.** Terminal, Side browser and Speed Read can be switched
+  on in Settings → Extras. They start off and load their interface only when
+  enabled; older Terminal and Side browser preferences are carried forward.
+- **A smaller Reader panel.** The side panel now has Notes, Highlights and
+  Outline. Open document details from the toolbar menu, and follow linked notes
+  from the note itself.
+- **Clearer note connections.** Notes side tools are Outline, Links and Info.
+  Open Connections centred on the note you are working on.
 - **Note types.** Filter notes by All, Source notes, Concepts or Inbox. Reader notes stay connected to their source document, and notes made from excerpts are marked as concepts.
 - **Wiki links.** Type `[[` in a note to find and link another note. Click a link to open its note; missing links can create a note. Rename a note and choose to update matching links. Linked notes appear in **Mentioned in** and the Knowledge Graph.
 - **Quick capture.** Press `Ctrl+Shift+N` anywhere to add a line to Inbox without leaving the current view.
@@ -54,6 +62,10 @@ and Dace uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   duplicates, with an **Open** action for the first imported document
 
 ### Changed
+- The workspaces are now named **Notes** and **Connections**. Alt+1 through
+  Alt+6 follow Home, Library, Reader, Notes, Connections and Settings.
+- The rail shows Home, Library, Reader, Notes and Connections, with Settings
+  at the bottom; Terminal is available through Extras and the command palette.
 - The Reader's document list is replaced by the documents panel
 - Reader layouts are now called **Read**, **Study** and **Write**, and Dace is
   described as a space for learning. Saved layouts are kept

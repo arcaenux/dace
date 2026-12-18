@@ -48,7 +48,7 @@ You should get an acknowledgement within 72 hours and a status update within
   - *Updates:* Dace checks GitHub Releases for new versions. Every update is
     signed, and the updater rejects any package whose signature does not
     match the public key built into the app.
-  - *Side browser:* sites you open (ChatGPT, Gemini, …) load in a separate
+  - *Side browser extra:* when enabled, sites you choose (ChatGPT, Gemini, …) load in a separate
     browser view. Remote pages get no access to Dace's commands, so they
     cannot read your notes or files. The view shares the app's browser
     profile, so sign-ins persist.
@@ -63,8 +63,9 @@ You should get an acknowledgement within 72 hours and a status update within
 - **File system.** Dace reads only the files you choose to import and writes
   only to its data folder, your vault folder and the backup locations you
   pick.
-- **Terminal.** The embedded terminal runs a shell you start yourself; Dace
-  never runs commands on its own.
+- **Optional extras.** Terminal, Side browser and Speed Read are off by
+  default and their interface code loads only while enabled. The Terminal
+  extra runs a shell you start yourself; Dace never runs commands on its own.
 - **App commands.** The frontend can only call commands that are registered
   explicitly in the Rust backend.
 

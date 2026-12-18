@@ -195,15 +195,24 @@ Before marking your PR ready for review, confirm:
 
 ```
 WorkspaceShell          # Root React component: owns activity, intents, overlays
-  ├── WorkspaceTopBar   # Breadcrumb, search, commands, shortcuts, side browser, theme
+  ├── WorkspaceTopBar   # Breadcrumb, search, commands, Extras, theme
   ├── WorkspaceRail     # Workspace navigation
-  ├── <Activity>        # One of: WorkspaceIntro (Home), KnowledgeDesk, KnowledgeGraphView,
-  │                     #         ResearchReaderView, SettingsView, TerminalView
-  ├── AssistantPanel    # Side browser (a native child webview over a reserved slot)
+  ├── <Activity>        # Home, Notes, Connections, Library, Reader and Settings
+  ├── Extras            # Terminal, Side browser and Speed Read (loaded only when enabled)
   ├── CommandPalette    # Ctrl+K overlay
   ├── ShortcutReference # Ctrl+Shift+P overlay
   └── ContextualPanel   # Slide-in workspace details
 ```
+
+### Optional extras
+
+Optional tools live under `src/extras/<name>/`. The core imports their
+manifests, which declare commands, note blocks, views and setting keys; their
+implementation code is loaded through dynamic imports only while enabled.
+Use the existing typed service callbacks and named `*Api.ts` modules rather
+than reaching into another view's state. Add settings conversion and behavior
+tests when upgrading a saved preference. See [docs/EXTRAS.md](docs/EXTRAS.md)
+for the API and a complete implementation guide.
 
 ### Intent system
 

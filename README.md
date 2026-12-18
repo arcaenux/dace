@@ -15,14 +15,13 @@ folder you can choose. There is no account, no subscription and no telemetry.
 
 | Area | What it does |
 |------|--------------|
-| **Home** | A clock and date, your most recent note to continue, recent records, and quick ways into each workspace |
-| **Knowledge Desk** | Write and organise notes: a docked library with search, tag and note-kind filters, a clean writing page, and one side tool at a time (Outline, Connections, Documents, Graph, Info). Link notes with `[[title]]`, see incoming mentions, and share the document groups tree |
+| **Home** | A clock and date, your most recent note to continue, recent notes, and quick ways into each workspace |
+| **Notes** | Write and organise notes: a docked library with search, tag and note-kind filters, a clean writing page, and side tools for Outline, Links and Info. Link notes with `[[title]]`, see incoming mentions, and share the document groups tree |
 | **Library and documents panel** | See all your documents with status, progress, highlights and tags, and sort them into groups up to three levels deep. The same list opens beside any workspace (`Ctrl+Shift+E`). Search by title, author, file name, tag or group; filter by tag; select several and drag them onto a group; drop files on a group to import into it |
-| **Reader** | Read PDFs (up to 500 MB), Word (`.docx`) and PowerPoint (`.pptx`) files, Markdown and text files; import several documents at once, including by dropping them on the window; highlight passages by type; write a note beside the document; see passages, the document outline, linked records and file info. The Reader remembers your page, zoom, fit width, scroll position and layout for each document |
-| **Knowledge Graph** | An interactive map of your records and the relationships between them |
-| **Side browser** | Keep ChatGPT, Gemini, Perplexity or any other site open beside your notes or paper, to copy text across (`Ctrl+Shift+A`) |
-| **Terminal** | A shell inside the app |
-| **Settings** | Appearance, fonts, startup, editor, documents and storage (including the vault folder), backup and recovery, updates |
+| **Reader** | Read PDFs (up to 500 MB), Word (`.docx`) and PowerPoint (`.pptx`) files, Markdown and text files; import several documents at once, including by dropping them on the window; highlight passages by type; write a note beside the document; see Highlights, Outline and links to notes. The Reader remembers your page, zoom, fit width, scroll position and layout for each document |
+| **Connections** | An interactive map of your notes and the relationships between them |
+| **Extras** | Enable optional Terminal, Side browser and Speed Read tools in Settings. All start off, and load only when enabled |
+| **Settings** | Appearance, fonts, startup, editor, Extras, documents and storage (including the vault folder), backup and recovery, updates |
 
 ### Writing
 
@@ -34,9 +33,11 @@ folder you can choose. There is no account, no subscription and no telemetry.
   list and `> ` a quote, while `**bold**`, `*italic*` and `==highlight==`
   turn into formatting as soon as they are closed.
 - Notes are saved automatically and stored as Markdown.
-- Type `[[` while writing to find another note and create a readable `[[Note title]]` link. Linked notes appear under **Mentioned in**, and the Graph shows these links alongside typed connections.
+- Type `[[` while writing to find another note and create a readable `[[Note title]]` link. Linked notes appear under **Mentioned in**, and **Connections** shows these links alongside typed connections.
 - Use **All**, **Source notes**, **Concepts** or **Inbox** to filter the notes list. Reader notes keep their document link, and notes made from excerpts are concepts.
 - Press `Ctrl+Shift+N` (or `Cmd+Shift+N` on macOS) from anywhere to add a line to **Inbox** without leaving the current workspace.
+- Reader tools are **Notes**, **Highlights** and **Outline**. Document details are in the toolbar menu; notes link back to other notes. Notes side tools show **Outline**, **Links** and **Info**, with a button to open **Connections** on the current note.
+- Optional tools live in **Settings → Extras**. Terminal, Side browser and Speed Read start off and load only after you switch them on.
 
 ### Your data
 
@@ -94,26 +95,26 @@ Dace works offline. It only goes online to:
 |----------|--------|
 | `Ctrl+K` | Command palette |
 | `Ctrl+Shift+P` or `?` | Keyboard shortcut reference (`?` outside text fields) |
-| `Ctrl+N` | New record |
-| `Ctrl+S` | Save the open record or note now |
+| `Ctrl+N` | New note |
+| `Ctrl+S` | Save the open note now |
 | `Ctrl+O` | Import a document |
 | `Ctrl+P` | Open a document by name |
 | `Ctrl+Shift+E` | Show or hide the documents panel |
-| `Ctrl+Shift+F` | Search records |
+| `Ctrl+Shift+F` | Search notes |
 | `Ctrl+Shift+N` or `Cmd+Shift+N` | Quick capture a line to Inbox |
-| `Ctrl+Shift+A` | Show or hide the side browser |
+| `Ctrl+Shift+A` | Show or hide the Side browser (when enabled) |
 | `Ctrl+Shift+L` | Switch light / dark mode |
-| `Ctrl+Shift+R` | Speed Read (in the Reader) |
+| `Ctrl+Shift+R` | Speed Read (in the Reader, when enabled) |
 | `Ctrl+B` | Hide or show the navigation rail (outside the writing area) |
 | `Ctrl+B` / `Ctrl+I` / `Ctrl+U` | Bold / italic / underline (while writing) |
 | `F11` | Focus Space |
-| `Alt+1` … `Alt+6` | Home, Knowledge Desk, Knowledge Graph, Reader, Settings, Terminal |
+| `Alt+1` … `Alt+6` | Home, Library, Reader, Notes, Connections, Settings |
 | `Alt+Shift+1` … `Alt+Shift+3` | Reader layout: Read, Study, Write |
 | `Esc` | Close the open overlay, or leave Focus Space |
 
-Shortcuts don't reach Dace while you are typing inside the side browser
+Shortcuts don't reach Dace while you are typing inside the Side browser
 (click anywhere in Dace first). In the Terminal, `Ctrl+K`, `Ctrl+B`, `Ctrl+N`,
-`Ctrl+O`, `Ctrl+R` and `Ctrl+S` go to the shell. See
+`Ctrl+O`, `Ctrl+R` and `Ctrl+S` go to the shell when the Terminal extra is on. See
 [docs/QUALITY-PASS.md](docs/QUALITY-PASS.md) for what has been tested on each
 platform.
 
@@ -182,17 +183,18 @@ releases are built by GitHub Actions; see [RELEASING.md](RELEASING.md).
 dace/
 ├── src/                     React + TypeScript frontend
 │   ├── workspace/           App shell, navigation rail, top bar, home screen
-│   ├── knowledge/           Knowledge Desk, note kinds, wiki links and Inbox capture
+│   ├── knowledge/           Notes workspace, note kinds, wiki links and Inbox capture
+│   ├── extras/              Optional tool manifests and dynamically loaded views
 │   ├── editor/              Rich-text writing editor (shared by Desk and Reader)
 │   ├── library/             Library view and Quick Open
 │   ├── documents/           Shared document and note group tree, search, dragging, import
-│   ├── reader/              Reader: PDF and text viewers, highlights, notes, Speed Read
-│   ├── graph/               Knowledge Graph
-│   ├── assistant/           Side browser panel
+│   ├── reader/              Reader: PDF and text viewers, highlights and notes
+│   ├── graph/               Connections view
+│   ├── assistant/           Side browser service API
 │   ├── attachments/         Document storage API and previews
 │   ├── backup/              Backup and restore dialogs
 │   ├── settings/            Settings view, vault, updates, fonts
-│   ├── terminal/            Embedded terminal
+│   ├── terminal/            Terminal session API
 │   ├── overlays/            Command palette, shortcut reference
 │   ├── focus/               Focus Space
 │   ├── core/                Intents, commands, keyboard shortcuts, save coordination

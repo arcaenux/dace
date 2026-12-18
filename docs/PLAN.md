@@ -152,3 +152,21 @@ origin for review.
 
 Follow-up: stop writing `reader-note:<attachment id>` tags one release after
 Stage 4a ships; keep reading them for older backups and note files.
+
+## Stage 4b - A simpler app and optional extras
+
+- [x] Stage 4a merge is in the base (`b160d15` on local `main`)
+- [x] Reader side panel reduced to Notes, Highlights and Outline; document info
+      moved to a toolbar menu and note links moved into the note
+- [x] Notes side tools reduced to Outline, Links and Info; Connections opens
+      with the current note centred
+- [x] User-facing workspace names and rail order updated; stored IDs retained
+- [x] Alt+number shortcuts and shortcut reference follow the rail order
+- [x] Extras manifests declare commands, note blocks, views and settings
+- [x] Terminal, Side browser and Speed Read are opt-in and lazy-loaded
+- [x] Legacy Terminal, Side browser and saved Speed Read preferences are converted
+- [x] Extras guide, app docs and architecture map updated
+- [x] `npm ci`, `npm test` (172), TypeScript, production build, Rust tests (91)
+      and Clippy (25 warnings; main baseline 25)
+- [x] Stage report and final quality checks recorded
+- [x] Stage branch committed and pushed

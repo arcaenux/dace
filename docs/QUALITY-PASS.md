@@ -72,7 +72,7 @@ Ctrl+Shift+F never reached the app.
 uses stay with the shell: Ctrl+K, Ctrl+R, Ctrl+B, Ctrl+N, Ctrl+O, Ctrl+S, plus
 Ctrl+Shift+C and Ctrl+Shift+V for copy and paste.
 *Files:* `src/core/keyRules.ts` (`isAppShortcutInTerminal`),
-`src/terminal/TerminalView.tsx`.
+`src/extras/terminal/TerminalView.tsx`.
 
 **7. After Ctrl+N, typing went nowhere.**
 A new record opened, but nothing had focus, so you had to click before typing.

@@ -10,19 +10,24 @@ of truth for persisted state; React calls it through named API modules.
 WorkspaceShell
   ├── WorkspaceRail and WorkspaceTopBar
   ├── Home
-  ├── KnowledgeDesk
+  ├── Notes (KnowledgeDesk; saved activity ID stays `knowledge-desk`)
   │     ├── RecordListPanel
   │     │     └── DocumentsExplorer (shared document and note group tree)
   │     ├── RecordEditor
-  │     └── KnowledgeContextPanel
+  │     └── KnowledgeContextPanel (Outline, Links, Info)
   ├── LibraryView
   │     └── DocumentsExplorer (same tree, full-size columns)
   ├── ResearchReaderView
-  │     └── ReaderDrawer (including document Info and tags)
-  ├── KnowledgeGraphView
+  │     └── ReaderDrawer (Notes, Highlights, Outline; document Info is a toolbar modal)
+  ├── Connections (KnowledgeGraphView; saved activity ID stays `knowledge-graph`)
   ├── SettingsView
-  └── TerminalView
+  └── Terminal extra (dynamic import when enabled; never a rail item)
 ```
+
+The rail order is Home, Library, Reader, Notes, Connections and Settings.
+Alt+1 through Alt+6 follow that order. The top bar opens Settings → Extras.
+Side browser and Speed Read are also optional extras and load only when
+enabled.
 
 Cross-view actions travel through intents in `src/core/appIntents.ts`. The
 save registry in `src/core/saveRegistry.ts` coordinates pending writes before
@@ -55,6 +60,12 @@ version. Migrations are additive and recorded in `schema_migrations`.
 - `reading_state` stores the Reader position; `app_settings` stores backed-up
   application settings.
 
+`app_settings` also stores the `extras` switches in its existing JSON settings
+object; this does not add a database migration. `lastActiveActivity` accepts
+`terminal` so older installations that last used it can enable the Terminal
+extra during conversion. The old `dace.assistant.open` browser key is read
+when the new side-browser setting is absent.
+
 `.dacebackup` contains a consistent SQLite snapshot and verified managed
 document files. Restore validates the archive in a staging area and then
 upgrades older database schemas on startup. Legacy `.ndarchive` restore remains
@@ -67,3 +78,10 @@ Frontend persistence wrappers live in `src/knowledge/knowledgeApi.ts`,
 other named `*Api.ts` modules. Rust commands validate inputs and return
 `Result<T, String>`. Managed file paths are resolved through
 `AttachmentStorage::resolve_path`.
+
+## Extras
+
+`src/extras/<name>/manifest.ts` declares an extra's commands, note blocks,
+views and settings. `src/extras/registry.ts` imports manifests only; individual
+views use lazy `import()` calls after their setting is enabled. The built-ins
+are documented in [EXTRAS.md](EXTRAS.md).
