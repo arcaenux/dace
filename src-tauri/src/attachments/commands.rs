@@ -635,15 +635,15 @@ pub(super) fn update_source_library_state_in(
     if attachment_id.is_empty() {
         return Err("Attachment id is required".to_string());
     }
-    if let Some(status) = input.status.as_deref() {
-        if !matches!(status, "to_read" | "reading" | "done") {
-            return Err("Status must be to_read, reading, or done".to_string());
-        }
+    if let Some(status) = input.status.as_deref()
+        && !matches!(status, "to_read" | "reading" | "done")
+    {
+        return Err("Status must be to_read, reading, or done".to_string());
     }
-    if let Some(page_count) = input.page_count {
-        if page_count < 1 {
-            return Err("Page count must be at least 1".to_string());
-        }
+    if let Some(page_count) = input.page_count
+        && page_count < 1
+    {
+        return Err("Page count must be at least 1".to_string());
     }
 
     let exists: bool = conn
@@ -680,7 +680,11 @@ pub(super) fn update_source_library_state_in(
     if let Some(last_opened_at) = input.last_opened_at.as_deref() {
         conn.execute(
             "UPDATE attachments SET last_opened_at = ?1, updated_at = ?2 WHERE id = ?3",
-            rusqlite::params![last_opened_at, chrono::Utc::now().to_rfc3339(), attachment_id],
+            rusqlite::params![
+                last_opened_at,
+                chrono::Utc::now().to_rfc3339(),
+                attachment_id
+            ],
         )
         .map_err(|e| format!("Failed to update last opened time: {}", e))?;
     }

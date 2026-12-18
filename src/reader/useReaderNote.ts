@@ -202,25 +202,25 @@ export function useReaderNote(
       applyState({ ...emptyState(), saveStatus: "saved" });
 
       try {
-        let recordId = window.localStorage.getItem(noteKey(attachmentId));
-        let record: KnowledgeRecord | null = recordId ? await knowledgeApi.getRecord(recordId) : null;
-
-        if ((!recordId || !record) && recordId) {
-          window.localStorage.removeItem(noteKey(attachmentId));
-          recordId = null;
-        }
+        let record: KnowledgeRecord | null = await knowledgeApi.findSourceNote(attachmentId);
 
         if (!record) {
           // The tag is stored in SQLite and therefore survives in backups even
           // when webview localStorage does not.
           const tag = readerNoteTag(attachmentId);
           const summaries = await knowledgeApi.listRecords(tag);
-          const match = summaries.find((candidate) => candidate.tags?.includes(tag)) || summaries[0];
+          const match = summaries.find((candidate) => candidate.tags?.includes(tag));
           record = match ? await knowledgeApi.getRecord(match.id) : null;
-          if (record) window.localStorage.setItem(noteKey(attachmentId), record.id);
+        }
+
+        if (!record) {
+          const recordId = window.localStorage.getItem(noteKey(attachmentId));
+          record = recordId ? await knowledgeApi.getRecord(recordId) : null;
+          if (recordId && !record) window.localStorage.removeItem(noteKey(attachmentId));
         }
 
         if (isCancelled() || !record) return;
+        window.localStorage.setItem(noteKey(attachmentId), record.id);
         trackerRef.current.markClean();
         applyState({
           recordId: record.id,
@@ -302,6 +302,8 @@ export function useReaderNote(
           title: `Notes — ${attachmentDisplayTitle(attachment)}`,
           content: "",
           tags: ["reader-note", readerNoteTag(attachmentId)],
+          kind: "source_note",
+          source_id: attachmentId,
         });
         window.localStorage.setItem(noteKey(attachmentId), record.id);
         noteAttachmentRef.current = attachmentId;

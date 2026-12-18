@@ -3,6 +3,7 @@ export interface AttachmentSummary {
   file_name: string;
   title: string;
   author: string | null;
+  tags?: string[];
   mime_type: string;
   file_size: number;
   sha256_hash: string;

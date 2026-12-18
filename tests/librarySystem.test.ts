@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import type { CollectionWithSources } from "../src/attachments/collectionTypes.ts";
 import type { LibrarySource } from "../src/attachments/types.ts";
 import * as collectionsApi from "../src/attachments/collectionsApi.ts";
-import { importAttachmentFromBytes, listLibrarySources, updateSourceLibraryState } from "../src/attachments/attachmentsApi.ts";
+import { addAttachmentTag, importAttachmentFromBytes, listAttachmentTags, listLibrarySources, removeAttachmentTag, updateSourceLibraryState } from "../src/attachments/attachmentsApi.ts";
 import { buildCommandList, type CommandContext } from "../src/core/commandRegistry.ts";
 import { isAppShortcutInTerminal } from "../src/core/keyRules.ts";
 import { compactProgress, progressText } from "../src/documents/documentFormat.ts";
@@ -16,6 +16,7 @@ import {
   flattenTree,
   groupDropDestination,
   matchesText,
+  matchesDocument,
   opensByDefault,
   type DocumentTreeNode,
 } from "../src/documents/documentTree.ts";
@@ -138,6 +139,17 @@ test("4. Search ignores case and accents and keeps documents in their groups", (
   assert.deepEqual(find(byGroup, "group:course")?.sourceIds, ["slides", "notes"], "a matching group keeps everything");
 });
 
+test("document tags are searchable and mixed groups expose labelled document and note sections", () => {
+  const tagged = doc("exam-doc", { title: "Practice paper", tags: ["exam"] });
+  assert.equal(matchesDocument(tagged, "EXAM"), true);
+  const note = { id: "note-1", title: "Revision note", preview: "", created_at: "", updated_at: "", tags: [] };
+  const groupWithBoth = group("study", "Study", [tagged.id], { note_ids: [note.id] });
+  const tree = buildDocumentTree([tagged], [groupWithBoth], "", NOW, [note]);
+  const rows = flattenTree(tree, [tagged], (node) => node.id === "group:study", "title", [note]);
+  assert.deepEqual(rows.filter((row) => row.type === "section").map((row) => row.label), ["Documents", "Notes"]);
+  assert.equal(rows.some((row) => row.type === "note" && row.note.id === note.id), true);
+});
+
 test("5. Every search result is visible without opening anything", () => {
   for (const query of ["thi", "caf", "loo", "wee"]) {
     const tree = buildDocumentTree(sources, collections, query, NOW);
@@ -187,6 +199,23 @@ test("9. Opening a finished document keeps it Done", async () => {
   assert.equal(await status(), "done");
   await updateSourceLibraryState({ attachment_id: attachment.id, status: "reading" });
   assert.equal(await status(), "reading");
+});
+
+test("document tags persist in the library list and note memberships survive group Undo", async () => {
+  const { attachment } = await importAttachmentFromBytes("tagged.pdf", new Uint8Array([1]));
+  assert.deepEqual(await addAttachmentTag(attachment.id, "exam"), ["exam"]);
+  assert.deepEqual(await listAttachmentTags(attachment.id), ["exam"]);
+  assert.deepEqual((await listLibrarySources()).find((item) => item.id === attachment.id)?.tags, ["exam"]);
+  assert.deepEqual(await removeAttachmentTag(attachment.id, "exam"), []);
+
+  const collection = await collectionsApi.createCollection({ name: "Revision" });
+  await collectionsApi.addCollectionItems({ collection_id: collection.id, attachment_ids: [], note_ids: ["note-a", "note-b"] });
+  const before = (await collectionsApi.listCollections()).find((item) => item.id === collection.id);
+  assert.deepEqual(before?.note_ids, ["note-a", "note-b"]);
+  const snapshot = await collectionsApi.deleteCollection(collection.id);
+  assert.deepEqual(snapshot.note_ids, ["note-a", "note-b"]);
+  await collectionsApi.restoreCollection(snapshot);
+  assert.deepEqual((await collectionsApi.listCollections()).find((item) => item.id === collection.id)?.note_ids, ["note-a", "note-b"]);
 });
 
 test("10. Progress shows pages only for documents that have them", () => {

@@ -5,6 +5,8 @@ export interface KnowledgeRecord {
   created_at: string;
   updated_at: string;
   tags: string[];
+  kind: NoteKind;
+  source_id: string | null;
 }
 
 export interface KnowledgeRecordSummary {
@@ -14,12 +16,18 @@ export interface KnowledgeRecordSummary {
   created_at: string;
   updated_at: string;
   tags: string[];
+  kind: NoteKind;
+  source_id: string | null;
 }
+
+export type NoteKind = "note" | "source_note" | "concept" | "inbox";
 
 export interface CreateRecordPayload {
   title: string;
   content: string;
   tags?: string[];
+  kind?: NoteKind;
+  source_id?: string | null;
 }
 
 export interface UpdateRecordPayload {
@@ -87,6 +95,14 @@ export interface GraphEdge {
   relation_type: string;
   description: string | null;
   created_at: string;
+  edge_kind?: "typed" | "note";
+}
+
+export interface MentionedInItem {
+  id: string;
+  title: string;
+  sentence: string;
+  link_kind: "note" | "typed";
 }
 
 export interface KnowledgeGraphData {

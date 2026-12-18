@@ -10,6 +10,16 @@ and Dace uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **Note types.** Filter notes by All, Source notes, Concepts or Inbox. Reader notes stay connected to their source document, and notes made from excerpts are marked as concepts.
+- **Wiki links.** Type `[[` in a note to find and link another note. Click a link to open its note; missing links can create a note. Rename a note and choose to update matching links. Linked notes appear in **Mentioned in** and the Knowledge Graph.
+- **Quick capture.** Press `Ctrl+Shift+N` anywhere to add a line to Inbox without leaving the current view.
+- **Document tags.** Add tags from the Reader's Info panel or a document's
+  right-click menu. Tags appear on document rows, can be searched by name and
+  filter the documents panel and Library.
+- **Notes in groups.** The Knowledge Desk shows the same groups as the Library.
+  Drag notes into a group or right-click to add them; a group keeps its
+  documents and notes together in labelled sections. New notes join the
+  selected group.
 - **Documents panel.** Press `Ctrl+Shift+E`, or the button in the top bar, to
   open your documents beside any workspace, including the Reader. Clicking a
   document opens it where you stopped reading, and the panel stays open

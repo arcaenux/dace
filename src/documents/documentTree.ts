@@ -1,5 +1,6 @@
 import { getViewerType, type LibrarySource } from "../attachments/types.ts";
 import type { CollectionWithSources } from "../attachments/collectionTypes.ts";
+import type { KnowledgeRecordSummary } from "../knowledge/types.ts";
 
 export const MAX_GROUP_DEPTH = 3;
 const RECENT_DAYS = 14;
@@ -26,6 +27,7 @@ export interface DocumentTreeNode {
   /** Database id for a stored group, null for an automatic one. */
   collectionId: string | null;
   sourceIds: string[];
+  noteIds: string[];
   children: DocumentTreeNode[];
   /** Documents here and in subgroups, each counted once. */
   count: number;
@@ -42,7 +44,9 @@ export type DocumentRow =
       source: LibrarySource;
       collectionId: string | null;
       depth: number;
-    };
+    }
+  | { key: string; type: "note"; note: KnowledgeRecordSummary; collectionId: string | null; depth: number }
+  | { key: string; type: "section"; label: "Documents" | "Notes"; depth: number };
 
 /** Case- and accent-insensitive search key. */
 export function normalizeSearchText(value: string): string {
@@ -62,7 +66,7 @@ export function matchesText(text: string, query: string): boolean {
 }
 
 export function matchesDocument(source: LibrarySource, query: string): boolean {
-  return matchesText(`${source.title} ${source.author ?? ""} ${source.file_name}`, query);
+  return matchesText(`${source.title} ${source.author ?? ""} ${source.file_name} ${(source.tags ?? []).join(" ")}`, query);
 }
 
 /** Group names from the top level down, e.g. `["Novels", "African"]`. */
@@ -126,7 +130,8 @@ export function buildDocumentTree(
   sources: LibrarySource[],
   collections: CollectionWithSources[],
   query = "",
-  now: Date = new Date()
+  now: Date = new Date(),
+  notes: KnowledgeRecordSummary[] = []
 ): DocumentTreeNode[] {
   const searching = normalizeSearchText(query) !== "";
   const known = new Set(sources.map((source) => source.id));
@@ -135,6 +140,10 @@ export function buildDocumentTree(
       ? sources.filter((source) => matchesDocument(source, query)).map((source) => source.id)
       : known
   );
+  const knownNotes = new Set(notes.map((note) => note.id));
+  const matchingNotes = new Set(searching
+    ? notes.filter((note) => matchesText(`${note.title} ${note.preview}`, query)).map((note) => note.id)
+    : knownNotes);
 
   const makeNode = (
     id: string,
@@ -148,12 +157,16 @@ export function buildDocumentTree(
     const nameMatches = searching && matchesText(name, query);
     const keepAll = inheritedMatch || nameMatches;
     const sourceIds = ids.filter((sourceId) => known.has(sourceId) && (keepAll || matching.has(sourceId)));
+    const collectionNotes = collectionId ? collections.find((item) => item.id === collectionId)?.note_ids ?? [] : [];
+    const noteIds = collectionNotes.filter((id) => knownNotes.has(id) && (keepAll || matchingNotes.has(id)));
     const children = buildChildren(keepAll).filter(
       (child) => !searching || child.count > 0 || child.nameMatches
     );
     const all = new Set(sourceIds);
+    noteIds.forEach((id) => all.add(`note:${id}`));
     const collect = (node: DocumentTreeNode) => {
       node.sourceIds.forEach((sourceId) => all.add(sourceId));
+      node.noteIds.forEach((noteId) => all.add(`note:${noteId}`));
       node.children.forEach(collect);
     };
     children.forEach(collect);
@@ -163,6 +176,7 @@ export function buildDocumentTree(
       kind: collectionId ? "collection" : "automatic",
       collectionId,
       sourceIds,
+      noteIds,
       children,
       count: all.size,
       depth,
@@ -265,9 +279,11 @@ export function flattenTree(
   tree: DocumentTreeNode[],
   sources: LibrarySource[],
   isOpen: (node: DocumentTreeNode) => boolean,
-  sortBy: DocumentSortKey
+  sortBy: DocumentSortKey,
+  notes: KnowledgeRecordSummary[] = []
 ): DocumentRow[] {
   const byId = new Map(sources.map((source) => [source.id, source]));
+  const notesById = new Map(notes.map((note) => [note.id, note]));
   const rows: DocumentRow[] = [];
   const walk = (node: DocumentTreeNode) => {
     const open = isOpen(node);
@@ -279,6 +295,7 @@ export function flattenTree(
     const documents = node.sourceIds
       .map((id) => byId.get(id))
       .filter((source): source is LibrarySource => Boolean(source));
+    if (node.noteIds.length) rows.push({ key: `${node.id}/section-documents`, type: "section", label: "Documents", depth: node.depth + 1 });
     sortDocuments(documents, nodeSort).forEach((source) =>
       rows.push({
         key: `${node.id}/${source.id}`,
@@ -288,6 +305,12 @@ export function flattenTree(
         depth: node.depth + 1,
       })
     );
+    if (node.noteIds.length) {
+      rows.push({ key: `${node.id}/section-notes`, type: "section", label: "Notes", depth: node.depth + 1 });
+      node.noteIds.map((id) => notesById.get(id)).filter((note): note is KnowledgeRecordSummary => Boolean(note))
+        .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }))
+        .forEach((note) => rows.push({ key: `${node.id}/note:${note.id}`, type: "note", note, collectionId: node.collectionId, depth: node.depth + 1 }));
+    }
   };
   tree.forEach(walk);
   return rows;

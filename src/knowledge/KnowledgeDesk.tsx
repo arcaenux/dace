@@ -1,7 +1,12 @@
-import { FC, useState, useEffect, useCallback, useRef } from "react";
-import { KnowledgeRecord, KnowledgeRecordSummary, TagItem } from "./types";
+import { FC, useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { KnowledgeRecord, KnowledgeRecordSummary, MentionedInItem, TagItem } from "./types";
 import * as api from "./knowledgeApi";
 import { pickAndImportAttachments } from "../attachments/attachmentsApi";
+import { listLibrarySources } from "../attachments/attachmentsApi.ts";
+import { addCollectionItems, listCollections } from "../attachments/collectionsApi.ts";
+import type { CollectionWithSources } from "../attachments/collectionTypes.ts";
+import type { LibrarySource } from "../attachments/types.ts";
+import { DocumentsExplorer } from "../documents/DocumentsExplorer.tsx";
 import { summarizeImportResults } from "../attachments/importFlow";
 import { RecordEditor, RecordEditorHandle } from "./RecordEditor";
 import { RecordListPanel } from "./RecordListPanel";
@@ -48,8 +53,14 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
   onRecordDeleted,
 }) => {
   const [records, setRecords] = useState<KnowledgeRecordSummary[]>([]);
+  const [allRecords, setAllRecords] = useState<KnowledgeRecordSummary[]>([]);
   const [activeRecord, setActiveRecord] = useState<KnowledgeRecord | null>(null);
+  const [mentionedIn, setMentionedIn] = useState<MentionedInItem[]>([]);
   const [tags, setTags] = useState<TagItem[]>([]);
+  const [collections, setCollections] = useState<CollectionWithSources[]>([]);
+  const [sources, setSources] = useState<LibrarySource[]>([]);
+  const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
+  const [isLoadingGroups, setIsLoadingGroups] = useState(true);
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   // The library docks beside the page (like a card library) and remembers
   // whether it was open; it never floats over the text.
@@ -132,6 +143,18 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
     }
   }, [activeRecord?.id, activeRecord?.content, handleContentSnapshot]);
 
+  useEffect(() => {
+    let current = true;
+    if (!activeRecord) {
+      setMentionedIn([]);
+      return;
+    }
+    void api.listMentionedIn(activeRecord.id)
+      .then((items) => { if (current) setMentionedIn(items); })
+      .catch((error) => console.error("[KnowledgeDesk] Failed to load note mentions:", error));
+    return () => { current = false; };
+  }, [activeRecord?.id, activeRecord?.updated_at]);
+
   // Load tag list from SQLite
   const refreshTags = useCallback(async () => {
     try {
@@ -142,6 +165,20 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
     }
   }, []);
 
+  const refreshDocumentGroups = useCallback(async () => {
+    setIsLoadingGroups(true);
+    try {
+      const [nextCollections, nextSources] = await Promise.all([listCollections(), listLibrarySources()]);
+      setCollections(nextCollections);
+      setSources(nextSources);
+    } catch (err) {
+      console.error("[KnowledgeDesk] Failed to load document groups:", err);
+      onShowNotice("Could not load groups");
+    } finally {
+      setIsLoadingGroups(false);
+    }
+  }, [onShowNotice]);
+
   // Load records list from SQLite
   const loadRecords = useCallback(
     async (tagFilter: string | null = null) => {
@@ -149,6 +186,7 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
       try {
         const list = await api.listRecords(tagFilter || undefined);
         setRecords(list);
+        if (!tagFilter) setAllRecords(list);
         return list;
       } catch (err) {
         console.error("[KnowledgeDesk] Failed to load records from SQLite:", err);
@@ -168,6 +206,7 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
     async function init() {
       const list = await loadRecords(null);
       await refreshTags();
+      await refreshDocumentGroups();
 
       if (isMounted) {
         const deepLink =
@@ -190,7 +229,7 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [loadRecords, refreshTags, initialRecordId]);
+  }, [loadRecords, refreshTags, refreshDocumentGroups, initialRecordId]);
 
   // Save active record with explicit recordId decoupling
   const handleSaveRecord = useCallback(
@@ -200,12 +239,32 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
       content: string,
       newTags: string[]
     ): Promise<KnowledgeRecord> => {
+      const oldTitle = activeRecord?.id === recordId
+        ? activeRecord.title.trim()
+        : allRecords.find((record) => record.id === recordId)?.title.trim() || "";
+      let updateWikiTitles = false;
+      if (oldTitle && oldTitle.toLocaleLowerCase() !== title.trim().toLocaleLowerCase()) {
+        const count = await api.countNoteTitleLinks(oldTitle);
+        if (count > 0) {
+          updateWikiTitles = window.confirm(
+            `Update ${count} [[${oldTitle}]] link${count === 1 ? "" : "s"} to [[${title.trim()}]]?`
+          );
+        }
+      }
       const updated = await api.updateRecord({
         id: recordId,
         title,
         content,
         tags: newTags,
       });
+      if (updateWikiTitles) {
+        try {
+          await api.renameNoteTitleLinks(oldTitle, title.trim());
+        } catch (error) {
+          console.error("[KnowledgeDesk] Could not update renamed note links:", error);
+          onShowNotice("The note was renamed, but some links could not be updated");
+        }
+      }
 
       // Only update activeRecord state if the saved record is still the one on screen
       setActiveRecord((current) => (current && current.id === recordId ? updated : current));
@@ -213,11 +272,16 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
       // Refresh summaries list in background without disturbing active editing
       const summaries = await api.listRecords(selectedTag || undefined);
       setRecords(summaries);
+      setAllRecords((current) => {
+        const next = current.filter((item) => item.id !== updated.id);
+        return [{ id: updated.id, title: updated.title, preview: updated.content.slice(0, 140), created_at: updated.created_at, updated_at: updated.updated_at, tags: updated.tags, kind: updated.kind, source_id: updated.source_id }, ...next];
+      });
       await refreshTags();
+      void api.listMentionedIn(recordId).then(setMentionedIn).catch(() => {});
 
       return updated;
     },
-    [refreshTags, selectedTag]
+    [activeRecord, allRecords, onShowNotice, refreshTags, selectedTag]
   );
 
   // Select a record to edit with strict switching protection
@@ -297,6 +361,19 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
     await handleSelectRecord(prevId);
   }, [navigationHistory, handleSelectRecord]);
 
+  const handleCreateWikiNote = useCallback(async (title: string) => {
+    try {
+      const created = await api.createRecord({ title, content: "" });
+      await loadRecords(selectedTag);
+      await refreshTags();
+      await handleNavigateToRecord(created.id);
+      onShowNotice(`Created note “${created.title}”`);
+    } catch (error) {
+      console.error("[KnowledgeDesk] Could not create linked note:", error);
+      onShowNotice("Could not create the linked note");
+    }
+  }, [handleNavigateToRecord, loadRecords, onShowNotice, refreshTags, selectedTag]);
+
   const previousRecordId =
     navigationHistory.length > 0 ? navigationHistory[navigationHistory.length - 1] : null;
   const previousRecordTitle = previousRecordId
@@ -322,8 +399,19 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
         content: "",
         tags: selectedTag ? [selectedTag] : [],
       });
+      const createdSummary = { id: created.id, title: created.title, preview: created.content.slice(0, 140), created_at: created.created_at, updated_at: created.updated_at, tags: created.tags, kind: created.kind, source_id: created.source_id };
+      setAllRecords((current) => [createdSummary, ...current.filter((item) => item.id !== created.id)]);
       setJustCreatedId(created.id);
       setActiveRecord(created);
+      if (selectedCollectionId) {
+        try {
+          await addCollectionItems({ collection_id: selectedCollectionId, attachment_ids: [], note_ids: [created.id] });
+          await refreshDocumentGroups();
+        } catch (err) {
+          console.error("[KnowledgeDesk] Note created but could not join its group:", err);
+          onShowNotice("Note created, but could not add it to the selected group");
+        }
+      }
       await loadRecords(selectedTag);
       await refreshTags();
       onShowNotice("Created new knowledge record");
@@ -333,7 +421,7 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
     } finally {
       isSwitchingRef.current = false;
     }
-  }, [loadRecords, onShowNotice, refreshTags, selectedTag]);
+  }, [loadRecords, onShowNotice, refreshTags, refreshDocumentGroups, selectedCollectionId, selectedTag]);
 
   // Delete active record after confirmation. Flush first so an in-flight
   // autosave cannot land after the row is gone, and always clear any stale
@@ -346,11 +434,13 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
     const clearDeletedSelection = async () => {
       setDeleteConfirmId(null);
       setNavigationHistory((prev) => prev.filter((id) => id !== deletedId));
+      setAllRecords((current) => current.filter((record) => record.id !== deletedId));
       if (pendingSwitchTargetRef.current === deletedId) pendingSwitchTargetRef.current = null;
       onRecordDeleted?.(deletedId);
 
       const list = await loadRecords(selectedTag);
       await refreshTags();
+      await refreshDocumentGroups();
       if (activeRecord?.id === deletedId) {
         const next = list.length > 0 ? await api.getRecord(list[0].id) : null;
         setActiveRecord(next);
@@ -458,13 +548,30 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
     onOpenInReader,
   ]);
 
+  const visibleRecords = useMemo(() => {
+    if (!selectedCollectionId) return records;
+    const groupIds = new Set([selectedCollectionId]);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const group of collections) {
+        if (group.parent_id && groupIds.has(group.parent_id) && !groupIds.has(group.id)) {
+          groupIds.add(group.id);
+          changed = true;
+        }
+      }
+    }
+    const ids = new Set(collections.filter((group) => groupIds.has(group.id)).flatMap((group) => group.note_ids ?? []));
+    return records.filter((record) => ids.has(record.id));
+  }, [records, selectedCollectionId, collections]);
+
   return (
     <div className={`knowledge-desk-root kd-root ${isListOpen && !isFocusSpace ? "has-library" : ""}`}>
       {/* 1. Record Navigation Drawer / Panel */}
       <RecordListPanel
         isOpen={isListOpen && !isFocusSpace}
         onClose={() => setIsListOpen(false)}
-        records={records}
+        records={visibleRecords}
         activeRecordId={activeRecord?.id || null}
         onSelectRecord={handleSelectRecord}
         onCreateNewRecord={handleCreateNewRecord}
@@ -475,6 +582,25 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
         isLoading={isLoading}
         searchFocusToken={searchFocusToken}
         onDeleteRecord={(id) => setDeleteConfirmId(id)}
+        groupTree={
+          <DocumentsExplorer
+            variant="panel"
+            sources={sources}
+            collections={collections}
+            notes={allRecords}
+            loading={isLoadingGroups}
+            activeSourceId={null}
+            selectedCollectionId={selectedCollectionId}
+            onSelectCollection={setSelectedCollectionId}
+            onOpenSource={(id) => onOpenInReader?.(id, 1)}
+            onOpenNote={handleSelectRecord}
+            onShowNotice={onShowNotice}
+            onReload={refreshDocumentGroups}
+            focusSearchRequest={0}
+            treeOnly
+            groupsOnly
+          />
+        }
       />
 
       {/* 2. Main Writing / Record Area */}
@@ -495,6 +621,10 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
               canNavigateBack={navigationHistory.length > 0}
               onNavigateBack={handleNavigateBack}
               previousRecordTitle={previousRecordTitle}
+              wikiNotes={allRecords.filter((record) => record.id !== activeRecord.id)}
+              onOpenWikiNote={handleNavigateToRecord}
+              onCreateWikiNote={handleCreateWikiNote}
+              mentionedIn={mentionedIn}
               trailingControls={DESK_PANEL_VIEWS.map(({ id, label, icon: Icon }) => (
                 <button
                   key={id}

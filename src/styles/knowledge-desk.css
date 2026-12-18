@@ -475,6 +475,59 @@
   color: var(--text-dim, var(--text-muted));
 }
 
+.dace-app .kd-mentioned-in {
+  margin-top: 38px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+  font-family: var(--font-interface);
+}
+
+.dace-app .kd-mentioned-in h2 {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.dace-app .kd-mentioned-in p,
+.dace-app .kd-mentioned-in li span {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.dace-app .kd-mentioned-in ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dace-app .kd-mentioned-in li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.dace-app .kd-mentioned-in li button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-primary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.dace-app .kd-mentioned-in li small {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
 /* --------------------------------------------------------------------------
    Library (left)
    -------------------------------------------------------------------------- */
@@ -595,6 +648,37 @@
 .dace-app .kd-root .kd-tag-filter .tag-count {
   color: var(--text-muted);
   font-size: 11px;
+}
+
+.dace-app .kd-root .kd-kind-filter {
+  display: flex;
+  gap: 3px;
+  padding: 0 10px 7px;
+  overflow-x: auto;
+}
+
+.dace-app .kd-root .kd-kind-filter button {
+  flex: 0 0 auto;
+  min-height: 24px;
+  padding: 2px 7px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.dace-app .kd-root .kd-kind-filter button:hover {
+  background: var(--state-hover);
+  color: var(--text-secondary);
+}
+
+.dace-app .kd-root .kd-kind-filter button.is-active {
+  border-color: var(--border-subtle);
+  background: var(--state-active);
+  color: var(--text-primary);
 }
 
 .dace-app .kd-root .kd-library-list {

@@ -8,6 +8,8 @@ pub struct KnowledgeRecord {
     pub created_at: String,
     pub updated_at: String,
     pub tags: Vec<String>,
+    pub kind: String,
+    pub source_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -18,6 +20,8 @@ pub struct KnowledgeRecordSummary {
     pub created_at: String,
     pub updated_at: String,
     pub tags: Vec<String>,
+    pub kind: String,
+    pub source_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -25,6 +29,10 @@ pub struct CreateRecordPayload {
     pub title: String,
     pub content: String,
     pub tags: Option<Vec<String>>,
+    #[serde(default)]
+    pub kind: Option<String>,
+    #[serde(default)]
+    pub source_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -97,6 +105,16 @@ pub struct GraphEdge {
     pub relation_type: String,
     pub description: Option<String>,
     pub created_at: String,
+    #[serde(default)]
+    pub edge_kind: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MentionedInItem {
+    pub id: String,
+    pub title: String,
+    pub sentence: String,
+    pub link_kind: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -51,6 +51,7 @@ import { KnowledgeGraphView } from "../graph/KnowledgeGraphView";
 import { ResearchReaderView } from "../reader/ResearchReaderView";
 import { LibraryView } from "../library/LibraryView.tsx";
 import { QuickOpenDialog } from "../library/QuickOpenDialog.tsx";
+import { QuickCaptureDialog } from "../knowledge/QuickCaptureDialog.tsx";
 import { ReaderChromeState } from "../reader/readerLayout.ts";
 import { exportBackup, formatBytes } from "../backup/backupApi";
 import { WorkspaceErrorBoundary } from "../core/WorkspaceErrorBoundary";
@@ -1038,6 +1039,12 @@ export const WorkspaceShell: FC = () => {
         collections={collections}
         onClose={closeOverlay}
         onOpenSource={openDocument}
+      />
+
+      <QuickCaptureDialog
+        isOpen={activeOverlay === "quick-capture"}
+        onClose={closeOverlay}
+        onShowNotice={(message) => showNotice(message)}
       />
 
       {restorePreview && (

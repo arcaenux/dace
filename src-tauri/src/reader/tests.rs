@@ -240,6 +240,8 @@ mod tests {
                 title: "Inertial Reference Frames".to_string(),
                 content: "Discussion on frames where Newton's laws hold.".to_string(),
                 tags: Some(vec!["physics".to_string()]),
+                kind: None,
+                source_id: None,
             },
             db.has_fts5,
         )

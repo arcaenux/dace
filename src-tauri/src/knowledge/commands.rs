@@ -1,12 +1,12 @@
-use tauri::State;
-use crate::db::Database;
 use super::models::{
     CreateRecordPayload, CreateRelationshipPayload, KnowledgeGraphData, KnowledgeRecord,
-    KnowledgeRecordSummary, RecordRelationshipItem, RecordRelationshipsResponse, TagItem,
-    UpdateRecordPayload,
+    KnowledgeRecordSummary, MentionedInItem, RecordRelationshipItem, RecordRelationshipsResponse,
+    TagItem, UpdateRecordPayload,
 };
 use super::repository::KnowledgeRepository;
-use crate::vault::{mirror_note, remove_mirrored_note, VaultState};
+use crate::db::Database;
+use crate::vault::{VaultState, mirror_note, remove_mirrored_note};
+use tauri::State;
 
 #[tauri::command]
 pub fn create_record(
@@ -15,7 +15,10 @@ pub fn create_record(
     payload: CreateRecordPayload,
 ) -> Result<KnowledgeRecord, String> {
     let record = {
-        let mut conn = db.conn.lock().map_err(|e| format!("Mutex lock error: {}", e))?;
+        let mut conn = db
+            .conn
+            .lock()
+            .map_err(|e| format!("Mutex lock error: {}", e))?;
         KnowledgeRepository::create_record(&mut conn, payload, db.has_fts5)?
     };
     mirror_note(&vault, &record);
@@ -23,12 +26,92 @@ pub fn create_record(
 }
 
 #[tauri::command]
-pub fn get_record(
-    db: State<'_, Database>,
-    id: String,
-) -> Result<Option<KnowledgeRecord>, String> {
-    let conn = db.conn.lock().map_err(|e| format!("Mutex lock error: {}", e))?;
+pub fn get_record(db: State<'_, Database>, id: String) -> Result<Option<KnowledgeRecord>, String> {
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
     KnowledgeRepository::get_record(&conn, &id)
+}
+
+#[tauri::command]
+pub fn find_source_note(
+    db: State<'_, Database>,
+    attachment_id: String,
+) -> Result<Option<KnowledgeRecord>, String> {
+    if attachment_id.trim().is_empty() {
+        return Err("Attachment id is required".into());
+    }
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
+    KnowledgeRepository::find_source_note(&conn, &attachment_id)
+}
+
+#[tauri::command]
+pub fn append_inbox_line(
+    db: State<'_, Database>,
+    vault: State<'_, VaultState>,
+    line: String,
+) -> Result<KnowledgeRecord, String> {
+    let record = {
+        let mut conn = db
+            .conn
+            .lock()
+            .map_err(|e| format!("Mutex lock error: {}", e))?;
+        KnowledgeRepository::append_inbox_line(&mut conn, &line, db.has_fts5)?
+    };
+    mirror_note(&vault, &record);
+    Ok(record)
+}
+
+#[tauri::command]
+pub fn count_note_title_links(db: State<'_, Database>, title: String) -> Result<i64, String> {
+    if title.trim().is_empty() {
+        return Ok(0);
+    }
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
+    KnowledgeRepository::count_title_mentions(&conn, &title)
+}
+
+#[tauri::command]
+pub fn rename_note_title_links(
+    db: State<'_, Database>,
+    vault: State<'_, VaultState>,
+    old_title: String,
+    new_title: String,
+) -> Result<usize, String> {
+    let records = {
+        let mut conn = db
+            .conn
+            .lock()
+            .map_err(|e| format!("Mutex lock error: {}", e))?;
+        KnowledgeRepository::rename_title_mentions(&mut conn, &old_title, &new_title, db.has_fts5)?
+    };
+    let count = records.len();
+    for record in records {
+        mirror_note(&vault, &record);
+    }
+    Ok(count)
+}
+
+#[tauri::command]
+pub fn list_mentioned_in(
+    db: State<'_, Database>,
+    record_id: String,
+) -> Result<Vec<MentionedInItem>, String> {
+    if record_id.trim().is_empty() {
+        return Err("Record id is required".into());
+    }
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
+    KnowledgeRepository::list_mentioned_in(&conn, &record_id)
 }
 
 #[tauri::command]
@@ -38,7 +121,10 @@ pub fn list_records(
     limit: Option<i64>,
     offset: Option<i64>,
 ) -> Result<Vec<KnowledgeRecordSummary>, String> {
-    let conn = db.conn.lock().map_err(|e| format!("Mutex lock error: {}", e))?;
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
     KnowledgeRepository::list_records(&conn, tag, limit, offset)
 }
 
@@ -49,7 +135,10 @@ pub fn update_record(
     payload: UpdateRecordPayload,
 ) -> Result<KnowledgeRecord, String> {
     let record = {
-        let mut conn = db.conn.lock().map_err(|e| format!("Mutex lock error: {}", e))?;
+        let mut conn = db
+            .conn
+            .lock()
+            .map_err(|e| format!("Mutex lock error: {}", e))?;
         KnowledgeRepository::update_record(&mut conn, payload, db.has_fts5)?
     };
     mirror_note(&vault, &record);
@@ -63,7 +152,10 @@ pub fn delete_record(
     id: String,
 ) -> Result<bool, String> {
     let deleted = {
-        let mut conn = db.conn.lock().map_err(|e| format!("Mutex lock error: {}", e))?;
+        let mut conn = db
+            .conn
+            .lock()
+            .map_err(|e| format!("Mutex lock error: {}", e))?;
         KnowledgeRepository::delete_record(&mut conn, &id, db.has_fts5)?
     };
     if deleted {
@@ -77,15 +169,19 @@ pub fn search_records(
     db: State<'_, Database>,
     query: String,
 ) -> Result<Vec<KnowledgeRecordSummary>, String> {
-    let conn = db.conn.lock().map_err(|e| format!("Mutex lock error: {}", e))?;
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
     KnowledgeRepository::search_records(&conn, &query, db.has_fts5)
 }
 
 #[tauri::command]
-pub fn list_tags(
-    db: State<'_, Database>,
-) -> Result<Vec<TagItem>, String> {
-    let conn = db.conn.lock().map_err(|e| format!("Mutex lock error: {}", e))?;
+pub fn list_tags(db: State<'_, Database>) -> Result<Vec<TagItem>, String> {
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
     KnowledgeRepository::list_tags(&conn)
 }
 
@@ -94,16 +190,19 @@ pub fn create_relationship(
     db: State<'_, Database>,
     payload: CreateRelationshipPayload,
 ) -> Result<RecordRelationshipItem, String> {
-    let mut conn = db.conn.lock().map_err(|e| format!("Mutex lock error: {}", e))?;
+    let mut conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
     KnowledgeRepository::create_relationship(&mut conn, payload)
 }
 
 #[tauri::command]
-pub fn delete_relationship(
-    db: State<'_, Database>,
-    id: String,
-) -> Result<bool, String> {
-    let mut conn = db.conn.lock().map_err(|e| format!("Mutex lock error: {}", e))?;
+pub fn delete_relationship(db: State<'_, Database>, id: String) -> Result<bool, String> {
+    let mut conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
     KnowledgeRepository::delete_relationship(&mut conn, &id)
 }
 
@@ -112,14 +211,18 @@ pub fn get_record_relationships(
     db: State<'_, Database>,
     record_id: String,
 ) -> Result<RecordRelationshipsResponse, String> {
-    let conn = db.conn.lock().map_err(|e| format!("Mutex lock error: {}", e))?;
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
     KnowledgeRepository::get_record_relationships(&conn, &record_id)
 }
 
 #[tauri::command]
-pub fn get_knowledge_graph(
-    db: State<'_, Database>,
-) -> Result<KnowledgeGraphData, String> {
-    let conn = db.conn.lock().map_err(|e| format!("Mutex lock error: {}", e))?;
+pub fn get_knowledge_graph(db: State<'_, Database>) -> Result<KnowledgeGraphData, String> {
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
     KnowledgeRepository::get_knowledge_graph(&conn)
 }

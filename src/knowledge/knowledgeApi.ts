@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { isTauriEnvironment } from "../focus/tauriWindow.ts";
+import { appendInboxContent } from "./inboxCapture.ts";
 import type {
   CreateRecordPayload,
   CreateRelationshipPayload,
@@ -8,6 +9,7 @@ import type {
   KnowledgeGraphData,
   KnowledgeRecord,
   KnowledgeRecordSummary,
+  MentionedInItem,
   RecordRelationshipItem,
   RecordRelationshipsResponse,
   TagItem,
@@ -32,6 +34,8 @@ export async function createRecord(payload: CreateRecordPayload): Promise<Knowle
     created_at: now,
     updated_at: now,
     tags: payload.tags || [],
+    kind: payload.kind || "note",
+    source_id: payload.source_id || null,
   };
   fallbackRecords.unshift(newRecord);
   return newRecord;
@@ -44,6 +48,51 @@ export async function getRecord(id: string): Promise<KnowledgeRecord | null> {
 
   const found = fallbackRecords.find((r) => r.id === id);
   return found || null;
+}
+
+export async function findSourceNote(attachmentId: string): Promise<KnowledgeRecord | null> {
+  if (isTauriEnvironment()) return await invoke<KnowledgeRecord | null>("find_source_note", { attachmentId });
+  return fallbackRecords.find((record) => record.kind === "source_note" && record.source_id === attachmentId) ?? null;
+}
+
+export async function appendInboxLine(line: string): Promise<KnowledgeRecord> {
+  if (isTauriEnvironment()) return await invoke<KnowledgeRecord>("append_inbox_line", { line });
+  let inbox = fallbackRecords.find((record) => record.kind === "inbox");
+  if (!inbox) inbox = await createRecord({ title: "Inbox", content: "", kind: "inbox" });
+  return await updateRecord({
+    id: inbox.id,
+    title: "Inbox",
+    content: appendInboxContent(inbox.content, line),
+  });
+}
+
+export async function countNoteTitleLinks(title: string): Promise<number> {
+  if (isTauriEnvironment()) return await invoke<number>("count_note_title_links", { title });
+  const needle = `[[${title}]]`;
+  return fallbackRecords.reduce((count, record) => count + record.content.split(needle).length - 1, 0);
+}
+
+export async function renameNoteTitleLinks(oldTitle: string, newTitle: string): Promise<number> {
+  if (isTauriEnvironment()) return await invoke<number>("rename_note_title_links", { oldTitle, newTitle });
+  const escaped = oldTitle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const matcher = new RegExp(`\\[\\[${escaped}\\]\\]`, "gi");
+  let changed = 0;
+  fallbackRecords = fallbackRecords.map((record) => {
+    const count = record.content.match(matcher)?.length || 0;
+    if (!count) return record;
+    changed += count;
+    return { ...record, content: record.content.replace(matcher, `[[${newTitle}]]`), updated_at: new Date().toISOString() };
+  });
+  return changed;
+}
+
+export async function listMentionedIn(recordId: string): Promise<MentionedInItem[]> {
+  if (isTauriEnvironment()) return await invoke<MentionedInItem[]>("list_mentioned_in", { recordId });
+  const target = fallbackRecords.find((record) => record.id === recordId);
+  if (!target) return [];
+  return fallbackRecords
+    .filter((record) => record.id !== recordId && record.content.includes(`[[${target.title}]]`))
+    .map((record) => ({ id: record.id, title: record.title, sentence: record.content, link_kind: "note" }));
 }
 
 export async function listRecords(
@@ -71,6 +120,8 @@ export async function listRecords(
     created_at: r.created_at,
     updated_at: r.updated_at,
     tags: r.tags,
+    kind: r.kind,
+    source_id: r.source_id,
   }));
 }
 
@@ -90,6 +141,8 @@ export async function updateRecord(payload: UpdateRecordPayload): Promise<Knowle
     content: payload.content,
     updated_at: new Date().toISOString(),
     tags: payload.tags !== undefined ? payload.tags : fallbackRecords[idx].tags,
+    kind: fallbackRecords[idx].kind,
+    source_id: fallbackRecords[idx].source_id,
   };
   fallbackRecords[idx] = updated;
   return updated;
@@ -124,6 +177,8 @@ export async function searchRecords(query: string): Promise<KnowledgeRecordSumma
     created_at: r.created_at,
     updated_at: r.updated_at,
     tags: r.tags,
+    kind: r.kind,
+    source_id: r.source_id,
   }));
 }
 

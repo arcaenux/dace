@@ -315,6 +315,12 @@ fn required_tables(schema_version: i64) -> Vec<&'static str> {
         tables.push("collections");
         tables.push("collection_items");
     }
+    if schema_version >= 9 {
+        tables.push("attachment_tags");
+    }
+    if schema_version >= 10 {
+        tables.push("note_links");
+    }
     tables
 }
 

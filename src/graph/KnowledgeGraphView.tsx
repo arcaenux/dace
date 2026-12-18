@@ -216,6 +216,11 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
       let strokeStyle = `rgba(${palette.neutral300Rgb}, 0.22)`;
       let lineWidth = 1.2;
 
+      if (link.edgeKind === "note") {
+        strokeStyle = `rgba(${palette.neutral300Rgb}, 0.12)`;
+        lineWidth = 0.8;
+      }
+
       if (isLinkSelected) {
         strokeStyle = `rgba(${palette.brandRgb}, 0.95)`;
         lineWidth = 2.4;
@@ -229,16 +234,18 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
 
       ctx.strokeStyle = strokeStyle;
       ctx.lineWidth = lineWidth / zoom;
+      ctx.setLineDash(link.edgeKind === "note" ? [4 / zoom, 4 / zoom] : []);
       ctx.beginPath();
       ctx.moveTo(s.x, s.y);
       ctx.lineTo(t.x, t.y);
       ctx.stroke();
+      ctx.setLineDash([]);
 
       // Subtle Directional Arrow Marker pointing toward target
       const dx = t.x - s.x;
       const dy = t.y - s.y;
       const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist > 25) {
+      if (dist > 25 && link.edgeKind !== "note") {
         // Place arrow at 62% along the line
         const arrowDist = dist * 0.62;
         const arrowX = s.x + (dx / dist) * arrowDist;

@@ -80,7 +80,7 @@ area end to end. For Stage 1 that means:
 - **Quality checks.** Run `npm ci`, `npm test`, `npx tsc --noEmit`,
   `npm run build`, `cargo test --manifest-path src-tauri/Cargo.toml` and
   `cargo clippy --manifest-path src-tauri/Cargo.toml`. The clippy warning count
-  must not increase above the baseline (26); format only changed Rust files
+  must not increase above the measured local-main baseline (25); format only changed Rust files
   with `rustfmt --edition 2024 <file>`.
 - **Accessible, responsive UI.** New controls have labels/accessible names,
   keyboard support and visible focus. Text is at least 11px, light and dark
@@ -115,4 +115,40 @@ area end to end. For Stage 1 that means:
 - [x] `CHANGELOG.md`, `README.md`, `CONTRIBUTING.md`, `SECURITY.md` and
       `docs/PLAN.md` updated
 - [x] Commits pushed to `feat/stage-1-reading-reliability` only
-- [ ] Stage 2 — not started (deliberately deferred)
+- [x] Stage 2b documents panel and groups merged into `origin/main`
+
+## Stage 3 — Tags and note groups
+
+Stage 3 was carried on `feat/stage-3-tags-and-note-groups`, created from the
+Stage 2b branch. Stage 2b is now in `origin/main`; Stage 3 and its merge commit
+are ancestors of Stage 4a's local `main` base. The Stage 3 branch remains on
+origin for review.
+
+- [x] Migration 9 adds document tags with cascading attachment deletion
+- [x] Document tags can be managed in Reader Info and the document context menu
+- [x] Document tags appear as chips and can be searched and filtered
+- [x] Notes share document groups in the Knowledge Desk using the existing tree
+- [x] Notes can be selected, dragged and added or removed from group menus
+- [x] New notes join the selected group; deletion removes group membership
+- [x] Backups cover document tags and note group membership
+- [x] The three Stage 2b collapsible-if warnings are fixed
+- [x] `npm ci`, `npm test`, TypeScript, production build, Rust tests and clippy
+- [x] Documentation, architecture map and stage report
+- [x] Stage branch commit created and pushed to origin
+- [x] Stage 2b merge into `origin/main` is complete
+- [x] Stage 3 merge into local `main` is complete
+
+## Stage 4a - Note kinds, wiki links and quick capture
+
+- [x] Migration 10 adds note kinds, source attachment IDs and `note_links`
+- [x] Existing Reader notes are backfilled without removing their legacy tags
+- [x] Source notes, excerpt concepts and note-kind filters are wired through
+- [x] `[[title]]` completion, navigation, mention snippets and graph links
+- [x] Rename flow counts and can update title-based wiki links
+- [x] Global quick capture appends to a single Inbox without view navigation
+- [x] Backup round-trip covers note kind, source ID and `note_links`
+- [x] Stage 4a docs and report are complete
+- [x] Stage 4a quality checks passed and branch pushed
+
+Follow-up: stop writing `reader-note:<attachment id>` tags one release after
+Stage 4a ships; keep reading them for older backups and note files.

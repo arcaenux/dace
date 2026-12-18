@@ -77,6 +77,7 @@ pub struct LibrarySource {
     pub file_name: String,
     pub title: String,
     pub author: Option<String>,
+    pub tags: Vec<String>,
     pub mime_type: String,
     pub file_size: i64,
     pub sha256_hash: String,

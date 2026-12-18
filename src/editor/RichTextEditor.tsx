@@ -1,7 +1,8 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
-import { PluginKey } from "@tiptap/pm/state";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import StarterKit from "@tiptap/starter-kit";
 import Highlight from "@tiptap/extension-highlight";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -30,6 +31,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ExcerptMarker } from "./excerptMarker.ts";
+import { filterWikiSuggestions, parseWikiLinkAt, parseWikiQuery } from "../knowledge/wikiLinks.ts";
 
 /** Lets the editor recognise the bubble menu's own bookkeeping transactions. */
 const BUBBLE_MENU_KEY = new PluginKey("rteBubbleMenu");
@@ -78,6 +80,9 @@ interface RichTextEditorProps {
   className?: string;
   spellCheck?: boolean;
   ariaLabel?: string;
+  wikiNotes?: Array<{ id: string; title: string }>;
+  onOpenWikiNote?: (id: string) => void;
+  onCreateWikiNote?: (title: string) => void;
 }
 
 const BUBBLE_GROUPS: { action: RichAction; label: string; icon: LucideIcon }[][] = [
@@ -202,7 +207,7 @@ function normalizeUrl(raw: string): string {
 }
 
 export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorProps>(function RichTextEditor(
-  { value, onChange, placeholder = "Start writing…", className = "", spellCheck = true, ariaLabel = "Note content" },
+  { value, onChange, placeholder = "Start writing…", className = "", spellCheck = true, ariaLabel = "Note content", wikiNotes = [], onOpenWikiNote, onCreateWikiNote },
   ref
 ) {
   const onChangeRef = useRef(onChange);
@@ -211,6 +216,23 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
   // an echo of our own edit and must not reset the document or the caret.
   const lastEmittedRef = useRef<string>(value);
   const [linkDraft, setLinkDraft] = useState<string | null>(null);
+  const [mention, setMention] = useState<{ query: string; from: number; to: number; top: number; left: number } | null>(null);
+  const [mentionIndex, setMentionIndex] = useState(0);
+  const mentionRef = useRef(mention);
+  const mentionIndexRef = useRef(mentionIndex);
+  const wikiNotesRef = useRef(wikiNotes);
+  const wikiSuggestionsRef = useRef<Array<{ id: string; title: string }>>([]);
+  const openWikiRef = useRef(onOpenWikiNote);
+  const createWikiRef = useRef(onCreateWikiNote);
+  const editorRef = useRef<Editor | null>(null);
+  const selectMentionRef = useRef<(title: string) => void>(() => {});
+  mentionRef.current = mention;
+  mentionIndexRef.current = mentionIndex;
+  wikiNotesRef.current = wikiNotes;
+  openWikiRef.current = onOpenWikiNote;
+  createWikiRef.current = onCreateWikiNote;
+  const wikiSuggestions = useMemo(() => filterWikiSuggestions(wikiNotes, mention?.query || ""), [wikiNotes, mention?.query]);
+  wikiSuggestionsRef.current = wikiSuggestions;
   const linkInputRef = useRef<HTMLInputElement>(null);
   const [, forceRender] = useState(0);
   // The page scrolls inside its own pane, so the toolbar follows that pane.
@@ -222,6 +244,32 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
   // ("Maximum update depth exceeded"), so options keep a stable identity.
   // Content is only read at creation; later changes go through the effect below.
   const initialContentRef = useRef(value);
+  const syncMentionRef = useRef<(current: Editor) => void>(() => {});
+  syncMentionRef.current = (current) => {
+    const selection = current.state.selection;
+    if (!selection.empty || !selection.$from.parent.isTextblock) {
+      setMention((previous) => previous === null ? previous : null);
+      return;
+    }
+    const text = selection.$from.parent.textBetween(0, selection.$from.parentOffset, "\n");
+    const active = parseWikiQuery(text, text.length);
+    if (!active) {
+      setMention((previous) => previous === null ? previous : null);
+      setMentionIndex(0);
+      return;
+    }
+    const box = current.view.coordsAtPos(selection.from);
+    const root = current.view.dom.parentElement?.getBoundingClientRect();
+    const next = {
+      query: active.query,
+      from: selection.from - active.query.length - 2,
+      to: selection.from,
+      top: root ? box.bottom - root.top : 0,
+      left: root ? box.left - root.left : 0,
+    };
+    setMention((previous) => previous?.query === next.query && previous.from === next.from ? previous : next);
+    setMentionIndex(0);
+  };
   const extensions = useMemo(
     () => [
       StarterKit.configure({
@@ -246,6 +294,43 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
         role: "textbox",
         "aria-multiline": "true",
       },
+      handleKeyDown: (_view: unknown, event: globalThis.KeyboardEvent) => {
+        const current = mentionRef.current;
+        const options = wikiSuggestionsRef.current;
+        if (!current || options.length === 0) return false;
+        if (event.key === "ArrowDown") {
+          event.preventDefault();
+          setMentionIndex((index) => (index + 1) % options.length);
+          return true;
+        }
+        if (event.key === "ArrowUp") {
+          event.preventDefault();
+          setMentionIndex((index) => (index + options.length - 1) % options.length);
+          return true;
+        }
+        if (event.key === "Enter" || event.key === "Tab") {
+          event.preventDefault();
+          selectMentionRef.current(options[mentionIndexRef.current]?.title || options[0].title);
+          return true;
+        }
+        if (event.key === "Escape") {
+          event.preventDefault();
+          setMention(null);
+          return true;
+        }
+        return false;
+      },
+      handleClick: (view: import("@tiptap/pm/view").EditorView, position: number) => {
+        const resolved = view.state.doc.resolve(position);
+        if (!resolved.parent.isTextblock) return false;
+        const match = parseWikiLinkAt(resolved.parent.textContent, resolved.parentOffset);
+        if (!match) return false;
+        const title = match.title;
+        const target = wikiNotesRef.current.find((note) => note.title.toLocaleLowerCase() === title.toLocaleLowerCase());
+        if (target) openWikiRef.current?.(target.id);
+        else if (window.confirm(`Create a note titled “${title}”?`)) createWikiRef.current?.(title);
+        return true;
+      },
     }),
     [className, spellCheck, ariaLabel]
   );
@@ -259,8 +344,12 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
       const markdown = current.getMarkdown();
       lastEmittedRef.current = markdown;
       onChangeRef.current(markdown);
+      syncMentionRef.current(current);
     },
-    onSelectionUpdate: () => forceRender((n) => n + 1),
+    onSelectionUpdate: ({ editor: current }) => {
+      forceRender((n) => n + 1);
+      syncMentionRef.current(current);
+    },
     // The bubble menu refreshes its options with a transaction of its own after
     // every render. Re-rendering for those would loop forever ("Maximum update
     // depth exceeded"), and they change nothing on screen, so skip them.
@@ -269,6 +358,50 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
       forceRender((n) => n + 1);
     },
   });
+  editorRef.current = editor;
+
+  const selectMention = useCallback((title: string) => {
+    const current = editorRef.current;
+    const active = mentionRef.current;
+    if (!current || !active) return;
+    current.chain().focus().insertContentAt({ from: active.from, to: active.to }, `[[${title}]]`).run();
+    setMention(null);
+    setMentionIndex(0);
+  }, []);
+  selectMentionRef.current = selectMention;
+
+  const wikiDecorationKey = useMemo(() => new PluginKey("rteWikiLinks"), []);
+  useEffect(() => {
+    if (!editor) return;
+    const plugin = new Plugin({
+      key: wikiDecorationKey,
+      props: {
+        decorations(state) {
+          const titles = new Set(wikiNotesRef.current.map((note) => note.title.toLocaleLowerCase()));
+          const decorations: Decoration[] = [];
+          state.doc.descendants((node, position) => {
+            if (!node.isText || !node.text) return;
+            const expression = /\[\[([^\]\n]+)\]\]/g;
+            for (const match of node.text.matchAll(expression)) {
+              const offset = match.index ?? 0;
+              const title = match[1].trim();
+              decorations.push(Decoration.inline(position + offset, position + offset + match[0].length, {
+                class: titles.has(title.toLocaleLowerCase()) ? "rte-wikilink" : "rte-wikilink is-missing",
+              }));
+            }
+          });
+          return DecorationSet.create(state.doc, decorations);
+        },
+      },
+    });
+    editor.registerPlugin(plugin);
+    return () => { editor.unregisterPlugin(wikiDecorationKey); };
+  }, [editor, wikiDecorationKey]);
+
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    editor.view.dispatch(editor.state.tr.setMeta(wikiDecorationKey, "refresh"));
+  }, [editor, wikiNotes, wikiDecorationKey]);
 
   // Content replaced from outside (record switch, excerpt appended, restore).
   useEffect(() => {
@@ -440,6 +573,28 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
           </div>
         )}
       </BubbleMenu>
+      {mention && wikiSuggestions.length > 0 && (
+        <div
+          className="rte-wiki-suggestions"
+          role="listbox"
+          aria-label="Note suggestions"
+          style={{ top: mention.top, left: mention.left }}
+        >
+          {wikiSuggestions.map((note, index) => (
+            <button
+              key={note.id}
+              type="button"
+              role="option"
+              aria-selected={index === mentionIndex}
+              className={index === mentionIndex ? "is-active" : ""}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => selectMention(note.title)}
+            >
+              {note.title}
+            </button>
+          ))}
+        </div>
+      )}
       <EditorContent editor={editor} />
     </div>
   );

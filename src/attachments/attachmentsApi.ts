@@ -15,6 +15,7 @@ import {
 let fallbackAttachments: AttachmentDetails[] = [];
 const fallbackBytes = new Map<string, Uint8Array>();
 let fallbackSequence = 0;
+const fallbackDocumentTags = new Map<string, string[]>();
 
 const MAX_EXPLICIT_METADATA_CHARS = 300;
 
@@ -402,7 +403,34 @@ export async function listLibrarySources(): Promise<LibrarySource[]> {
     last_page: null,
     progress_percent: null,
     highlight_count: 0,
+    tags: [...(fallbackDocumentTags.get(details.id) ?? [])],
   }));
+}
+
+export async function listAttachmentTags(attachmentId: string): Promise<string[]> {
+  if (isTauriEnvironment()) return invoke<string[]>("list_attachment_tags", { attachmentId });
+  return [...(fallbackDocumentTags.get(attachmentId) ?? [])];
+}
+
+export async function addAttachmentTag(attachmentId: string, tagName: string): Promise<string[]> {
+  const name = tagName.trim();
+  if (!attachmentId.trim() || !name || [...name].length > 80) throw new Error("Tag must contain 1 to 80 characters");
+  if (isTauriEnvironment()) {
+    return invoke<string[]>("add_attachment_tag", { input: { attachment_id: attachmentId, tag_name: name } });
+  }
+  const tags = fallbackDocumentTags.get(attachmentId) ?? [];
+  if (!tags.some((tag) => tag.toLocaleLowerCase() === name.toLocaleLowerCase())) tags.push(name);
+  fallbackDocumentTags.set(attachmentId, tags);
+  return [...tags];
+}
+
+export async function removeAttachmentTag(attachmentId: string, tagName: string): Promise<string[]> {
+  if (isTauriEnvironment()) {
+    return invoke<string[]>("remove_attachment_tag", { input: { attachment_id: attachmentId, tag_name: tagName } });
+  }
+  const tags = (fallbackDocumentTags.get(attachmentId) ?? []).filter((tag) => tag !== tagName);
+  fallbackDocumentTags.set(attachmentId, tags);
+  return [...tags];
 }
 
 export async function updateSourceLibraryState(input: {
