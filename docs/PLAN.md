@@ -135,6 +135,5 @@ must be resolved before merge.
 - [x] The three Stage 2b collapsible-if warnings are fixed
 - [x] `npm ci`, `npm test`, TypeScript, production build, Rust tests and clippy
 - [x] Documentation, architecture map and stage report
-- [ ] Stage branch commits — pending final repository check
-- [ ] Push to origin — pending final repository check
+- [x] Stage branch commit created and pushed to origin
 - [ ] Stage 2b merge into an up-to-date `main` remains a prerequisite for merge

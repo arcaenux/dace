@@ -57,5 +57,5 @@
 ## 7. Branch, commits, and push
 
 - Branch: `feat/stage-3-tags-and-note-groups`.
-- Commits: `feat(library): add document tags and note groups` is pending final Git steps; the report will get a follow-up docs commit after push status is known.
-- Pushed: no; pending the final Git step.
+- Commit: `3778542 feat(library): add document tags and note groups`.
+- Pushed: yes, to `origin/feat/stage-3-tags-and-note-groups`.
