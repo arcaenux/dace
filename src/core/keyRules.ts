@@ -54,3 +54,15 @@ export function altDigitActivity(e: KeyLike): WorkspaceActivityId | null {
   const digit = /^Digit([1-6])$/.exec(e.code ?? "")?.[1] ?? (/^[1-6]$/.test(e.key) ? e.key : null);
   return digit ? ALT_DIGIT_ACTIVITIES[Number(digit) - 1] ?? null : null;
 }
+
+/**
+ * The browser engine's own right-click menu (Back, Refresh, Save as, Print)
+ * makes no sense in a desktop app, and Refresh reloads it, losing unsaved
+ * work. Keep it only where it helps: text fields, editors and selected text
+ * (Cut, Copy, Paste, spelling).
+ */
+export function allowsNativeContextMenu(target: EventTarget | null, selectedText: string): boolean {
+  if (selectedText.trim()) return true;
+  if (typeof Element === "undefined" || !(target instanceof Element)) return false;
+  return Boolean(target.closest('input, textarea, [contenteditable=""], [contenteditable="true"]'));
+}

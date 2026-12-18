@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import type { WorkspaceIntentRequest } from "./appIntents.ts";
 import { OverlayType, WorkspaceActivityId } from "./types";
 import { areShortcutsBlocked } from "./useDismissable.ts";
-import { altDigitActivity, isBrowserEngineKey } from "./keyRules.ts";
+import { allowsNativeContextMenu, altDigitActivity, isBrowserEngineKey } from "./keyRules.ts";
 
 interface KeyboardShortcutsProps {
   activeOverlay: OverlayType;
@@ -18,6 +18,21 @@ interface KeyboardShortcutsProps {
   onToggleNav?: () => void;
   onToggleColorMode?: () => void;
   onToggleAssistant?: () => void;
+}
+
+/** Hides the browser engine's right-click menu outside text (see keyRules). */
+export function useNativeContextMenuGuard() {
+  useEffect(() => {
+    // Development builds keep it, for Inspect Element.
+    if (import.meta.env?.DEV) return;
+    const handleContextMenu = (e: MouseEvent) => {
+      if (e.defaultPrevented) return;
+      const selected = window.getSelection()?.toString() ?? "";
+      if (!allowsNativeContextMenu(e.target, selected)) e.preventDefault();
+    };
+    window.addEventListener("contextmenu", handleContextMenu);
+    return () => window.removeEventListener("contextmenu", handleContextMenu);
+  }, []);
 }
 
 export function useKeyboardShortcuts({

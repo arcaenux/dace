@@ -133,3 +133,20 @@ test("11. The editor does not re-render for the bubble menu's own transactions",
   // The link box focuses itself when it mounts.
   assert.match(source, /ref=\{attachLinkInput\}/);
 });
+
+test("12. Previews drop underline and other inline HTML tags", () => {
+  assert.equal(stripMarkdownPreview("<u>Information</u>"), "Information");
+  assert.equal(stripMarkdownPreview("<u>ENTITIES</u> list"), "ENTITIES list");
+  assert.equal(stripMarkdownPreview("**bold** <mark>hi</mark> x <br/> y"), "bold hi x y");
+  // Comparisons are text, not tags.
+  assert.equal(stripMarkdownPreview("if a < b then"), "if a < b then");
+  assert.equal(stripMarkdownPreview("<unknown> stays"), "<unknown> stays");
+});
+
+test("13. A record opened from elsewhere does not pull Library clicks back to it", () => {
+  const source = fs.readFileSync(path.join("src", "knowledge", "KnowledgeDesk.tsx"), "utf8");
+  // The request is acted on once per id, not every time the open record changes.
+  assert.match(source, /if \(openedInitialIdRef\.current === initialRecordId\) return;/);
+  assert.match(source, /\}, \[initialRecordId, handleSelectRecord\]\);/);
+  assert.doesNotMatch(source, /initialRecordId !== activeRecord\?\.id\) \{\s*handleSelectRecord/);
+});

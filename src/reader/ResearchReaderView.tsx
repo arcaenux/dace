@@ -812,6 +812,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
               <MarkdownReader
                 key={activeAttachment.id}
                 content={textContent || ""}
+                format={viewerType === "text" ? "plain" : "markdown"}
                 attachmentId={activeAttachment.id}
                 documentTitle={attachmentDisplayTitle(activeAttachment)}
                 highlights={highlights}
