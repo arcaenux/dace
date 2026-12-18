@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { fontStack } from "./fonts";
+import { codeFontStack, fontStack, headingFontStack } from "./fonts";
 import { getAppInfo, getAppSettings, getStorageInfo, resetAppSettings, updateAppSettings } from "./settingsApi";
 import { normalizeSettings } from "./settingsSchema";
 import type { AppInfo, AppSettings, StorageInfo } from "./types";
@@ -90,8 +90,13 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     root.dataset.reducedMotion = String(settings.appearance.reducedMotion);
     root.dataset.sidebarCollapsed = String(settings.appearance.sidebarCollapsed);
     root.style.setProperty("--dace-text-scale", String(settings.appearance.textScale));
-    root.style.setProperty("--dace-app-font", fontStack(settings.appearance.appFont, "app"));
-    root.style.setProperty("--dace-text-font", fontStack(settings.appearance.textFont, "text"));
+    root.style.setProperty("--dace-interface-font", fontStack(settings.appearance.appFont, "app"));
+    root.style.setProperty("--dace-reading-font", fontStack(settings.appearance.textFont, "text"));
+    root.style.setProperty(
+      "--dace-heading-font",
+      headingFontStack(settings.appearance.headingFont, settings.appearance.textFont)
+    );
+    root.style.setProperty("--dace-code-font", codeFontStack(settings.appearance.codeFont));
   }, [
     settings.appearance.colorMode,
     settings.appearance.density,
@@ -100,6 +105,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     settings.appearance.textScale,
     settings.appearance.appFont,
     settings.appearance.textFont,
+    settings.appearance.headingFont,
+    settings.appearance.codeFont,
   ]);
 
   const persist = useCallback(async (next: AppSettings) => {

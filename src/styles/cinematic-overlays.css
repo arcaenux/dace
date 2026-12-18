@@ -313,7 +313,7 @@
 }
 
 .dace-app .panel-title {
-  font-family: var(--font-label);
+  font-family: var(--font-display);
   font-size: var(--type-micro);
   letter-spacing: var(--tracking-upper-label);
   color: var(--text-secondary);

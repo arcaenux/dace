@@ -21,7 +21,7 @@ folder you can choose. There is no account, no subscription and no telemetry.
 | **Reader** | Read PDFs (up to 500 MB), Word (`.docx`) and PowerPoint (`.pptx`) files, Markdown and text files; import several documents at once, including by dropping them on the window; highlight passages by type; write a note beside the document; see Highlights, Outline and links to notes. The Reader remembers your page, zoom, fit width, scroll position and layout for each document |
 | **Connections** | An interactive map of your notes and the relationships between them |
 | **Extras** | Enable optional Terminal, Side browser and Speed Read tools in Settings. All start off, and load only when enabled |
-| **Settings** | Appearance, fonts, startup, editor, Extras, documents and storage (including the vault folder), backup and recovery, updates |
+| **Settings** | Appearance, four configurable font roles, startup, editor, Extras, documents and storage (including the vault folder), backup and recovery, updates |
 
 ### Writing
 
@@ -121,6 +121,11 @@ platform.
 ---
 
 ## Development
+
+Font preferences have four roles: Interface, Reading, Headings and Code. The
+desktop picker lists locally installed fonts; browser preview uses a short
+fallback list. Font names stay in app settings, while the picker's recent list
+is stored in local browser storage.
 
 ### Prerequisites
 

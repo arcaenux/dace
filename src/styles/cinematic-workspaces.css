@@ -185,7 +185,7 @@
 }.dace-app .search-result-item:last-child { border-bottom-color: transparent; }.dace-app .search-result-item:hover {
   border-color: rgba(var(--brand-blue-rgb), 0.35);
   background: var(--accent-subtle);
-}.dace-app .result-title { font-family: var(--font-interface); font-size: var(--type-body); font-weight: 500; color: var(--text-primary); }.dace-app .result-preview { font-size: var(--type-mono); color: var(--text-muted); }.dace-app .graph-top-actions {
+}.dace-app .result-title { font-family: var(--font-display); font-size: var(--type-body); font-weight: 500; color: var(--text-primary); }.dace-app .result-preview { font-size: var(--type-mono); color: var(--text-muted); }.dace-app .graph-top-actions {
   position: absolute;
   top: 16px;
   right: 20px;

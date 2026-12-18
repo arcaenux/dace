@@ -249,6 +249,230 @@ html[data-reduced-motion="true"] *::after {
   line-height: var(--line-height-normal);
 }
 
+.font-picker {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) auto;
+  align-items: center;
+  gap: 6px 8px;
+  width: min(380px, 44vw);
+}
+
+.font-picker-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  width: 100%;
+  min-height: 36px;
+  text-align: left;
+  gap: 10px;
+}
+
+.font-picker-trigger-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.font-picker-trigger-mark {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+}
+
+.font-picker-reset {
+  min-height: 34px;
+  padding-inline: 10px;
+  color: var(--text-secondary);
+  font-size: var(--type-small);
+}
+
+.font-picker-missing-note,
+.font-picker-system-note {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-size: var(--type-micro);
+  line-height: var(--line-height-normal);
+  text-align: left;
+}
+
+.font-picker-popover {
+  position: absolute;
+  z-index: 80;
+  top: calc(100% + 8px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(390px, calc(100vw - 48px));
+  padding: 10px;
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-elevated);
+}
+
+.font-picker-search-wrap {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  gap: 8px;
+  padding-inline: 10px;
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+}
+
+.font-picker-search-mark {
+  font-size: 18px;
+}
+
+.font-picker-search-wrap input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--type-body);
+}
+
+.font-picker-search-wrap input:focus-visible {
+  outline: 0;
+}
+
+.font-picker-search-wrap input::placeholder {
+  color: var(--text-muted);
+}
+
+.font-picker-clear {
+  width: 26px;
+  min-height: 26px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 18px;
+}
+
+.font-picker-filters {
+  display: flex;
+  gap: 5px;
+}
+
+.font-picker-filters button {
+  min-height: 28px;
+  padding: 4px 10px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--type-small);
+  text-transform: capitalize;
+}
+
+.font-picker-filters button[aria-pressed="true"] {
+  border-color: var(--border-medium);
+  background: var(--bg-surface-active);
+  color: var(--text-primary);
+}
+
+.font-picker-list {
+  height: 266px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-block: 1px solid var(--border-subtle);
+  scrollbar-color: var(--border-medium) transparent;
+}
+
+.font-picker-group {
+  display: flex;
+  align-items: center;
+  height: 38px;
+  padding-inline: 10px;
+  color: var(--text-muted);
+  font-family: var(--font-label);
+  font-size: var(--type-micro);
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+}
+
+.font-picker-option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 38px;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 15px;
+  text-align: left;
+}
+
+.font-picker-option:hover,
+.font-picker-option.is-active {
+  background: var(--bg-surface-active);
+}
+
+.font-picker-option.is-selected {
+  color: var(--accent-text);
+}
+
+.font-picker-option > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.font-picker-not-installed {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-family: var(--font-label);
+  font-size: var(--type-micro);
+}
+
+.font-picker-check {
+  margin-left: auto;
+  color: var(--accent-text);
+  font-family: var(--font-interface);
+  font-size: var(--type-small);
+}
+
+.font-picker-empty {
+  margin: 0;
+  padding: 18px 10px;
+  color: var(--text-muted);
+  font-size: var(--type-small);
+}
+
+.font-picker-preview {
+  display: grid;
+  gap: 5px;
+  padding: 5px 2px 2px;
+}
+
+.font-picker-preview > span {
+  color: var(--text-muted);
+  font-family: var(--font-label);
+  font-size: var(--type-micro);
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+}
+
+.font-picker-preview p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+  font-size: 18px;
+  line-height: 1.35;
+}
+
 .settings-segmented {
   display: flex;
   gap: 4px;

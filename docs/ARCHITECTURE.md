@@ -33,6 +33,12 @@ Cross-view actions travel through intents in `src/core/appIntents.ts`. The
 save registry in `src/core/saveRegistry.ts` coordinates pending writes before
 the app closes.
 
+Typography preferences live in app settings: `appFont` (Interface), `textFont`
+(Reading), `headingFont` (Headings) and `codeFont` (Code). The Settings picker
+uses the local font enumeration command through `fontsApi.ts`; the recent-font
+convenience list is held in local storage. CSS role tokens are defined in
+`src/styles/tokens.css` and updated from `SettingsContext`.
+
 The Knowledge Desk filters by note kind. `QuickCaptureDialog` is a shell
 overlay opened by the global shortcut and appends to the Inbox without
 changing the active view. `RichTextEditor` completes and opens `[[title]]`

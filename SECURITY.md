@@ -30,6 +30,12 @@ You should get an acknowledgement within 72 hours and a status update within
 
 ## How Dace handles your data
 
+Font role choices are stored with app settings. The Settings picker also stores
+up to eight recently selected font names in local storage for convenience.
+Desktop font enumeration reads installed font metadata locally; it does not
+download fonts or make network requests. Font family names are sanitized before
+they are used in CSS.
+
 - **Local storage.** Notes, note kinds, source document links, wiki links,
   note and document tags, groups, highlights, relationships, document
   titles/authors and reading positions are kept in a

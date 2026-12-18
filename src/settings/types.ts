@@ -23,6 +23,10 @@ export interface AppearanceSettings {
   appFont: string;
   /** Installed font family used for reader and editorial text. */
   textFont: string;
+  /** Installed font family used for headings, or SAME_AS_READING_FONT. */
+  headingFont: string;
+  /** Installed font family used for code, or the system monospace default. */
+  codeFont: string;
 }
 
 export interface WorkspaceSettings {

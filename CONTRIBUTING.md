@@ -193,6 +193,13 @@ Before marking your PR ready for review, confirm:
 
 ## Architecture Overview
 
+Typography settings preserve `appFont` for Interface and `textFont` for
+Reading, and add `headingFont` and `codeFont`. Keep CSS font declarations on
+the role tokens in `src/styles/tokens.css`; do not add literal font stacks to
+feature stylesheets. The Settings picker model is in
+`src/settings/fontPickerModel.ts`, and native font enumeration is wrapped by
+`src/settings/fontsApi.ts`.
+
 ```
 WorkspaceShell          # Root React component: owns activity, intents, overlays
   ├── WorkspaceTopBar   # Breadcrumb, search, commands, Extras, theme

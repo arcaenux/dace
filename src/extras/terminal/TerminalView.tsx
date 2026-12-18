@@ -4,7 +4,7 @@ import { Terminal, type ITheme } from "@xterm/xterm";
 import { isAppShortcutInTerminal } from "../../core/keyRules.ts";
 import "@xterm/xterm/css/xterm.css";
 import { useSettings } from "../../settings/SettingsContext";
-import { terminalFontStack } from "../../settings/fonts";
+import { codeFontStack } from "../../settings/fonts";
 import type { ColorMode } from "../../settings/types";
 import {
   base64ToBytes,
@@ -115,7 +115,7 @@ export function TerminalView({ onNotice }: TerminalViewProps) {
   }, [sessions]);
 
   useEffect(() => {
-    const family = terminalFontStack(settings.appearance.appFont);
+    const family = codeFontStack(settings.appearance.codeFont);
     const theme = getTerminalTheme(settings.appearance.colorMode);
     for (const [sessionId, terminal] of terminalsRef.current) {
       terminal.options.fontFamily = family;
@@ -126,7 +126,7 @@ export function TerminalView({ onNotice }: TerminalViewProps) {
         // Hidden terminals are fitted again when their container becomes visible.
       }
     }
-  }, [settings.appearance.appFont, settings.appearance.colorMode]);
+  }, [settings.appearance.codeFont, settings.appearance.colorMode]);
 
   const report = useCallback(
     (message: string) => {
@@ -144,7 +144,7 @@ export function TerminalView({ onNotice }: TerminalViewProps) {
         convertEol: false,
         cursorBlink: true,
         cursorStyle: "bar",
-        fontFamily: terminalFontStack(settings.appearance.appFont),
+        fontFamily: codeFontStack(settings.appearance.codeFont),
         fontSize: 13,
         lineHeight: 1.35,
         scrollback: 5000,
@@ -187,7 +187,7 @@ export function TerminalView({ onNotice }: TerminalViewProps) {
       for (const bytes of pending) terminal.write(bytes);
       pendingRef.current.delete(sessionId);
     },
-    [report, settings.appearance.appFont, settings.appearance.colorMode]
+    [report, settings.appearance.codeFont, settings.appearance.colorMode]
   );
 
   const attachContainer = useCallback(

@@ -1,5 +1,8 @@
 export const DEFAULT_APP_FONT = "Inter";
 export const DEFAULT_TEXT_FONT = "Inter";
+export const DEFAULT_HEADING_FONT = "EB Garamond";
+export const DEFAULT_CODE_FONT = "System Monospace";
+export const SAME_AS_READING_FONT = "same-as-reading";
 
 export const FONT_FALLBACKS = {
   app: '"Aptos", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif',
@@ -14,26 +17,6 @@ export interface SystemFont {
   source: string;
   path: string | null;
 }
-
-const MONOSPACE_FAMILIES = new Set(
-  [
-    "Cascadia Code",
-    "Cascadia Mono",
-    "Consolas",
-    "Courier New",
-    "Fira Code",
-    "Hack",
-    "IBM Plex Mono",
-    "Inconsolata",
-    "JetBrains Mono",
-    "Lucida Console",
-    "Menlo",
-    "Monaco",
-    "SFMono-Regular",
-    "Source Code Pro",
-    "Ubuntu Mono",
-  ].map((family) => family.toLowerCase())
-);
 
 const UNSAFE_FONT_CHARS = /[\u0000-\u001f\u007f,;:{}()<>"'\\]/g;
 
@@ -56,15 +39,14 @@ export function fontStack(
   return `"${safeFamily}", ${FONT_FALLBACKS[role]}`;
 }
 
-/**
- * A proportional app font would break terminal cell alignment, so the terminal
- * follows the app selection only when it is a known monospace family.
- */
-export function terminalFontStack(appFont: unknown): string {
-  const family = sanitizeFontFamily(appFont);
-  return MONOSPACE_FAMILIES.has(family.toLowerCase())
-    ? fontStack(family, "mono")
-    : FONT_FALLBACKS.mono;
+export function codeFontStack(codeFont: unknown): string {
+  const family = sanitizeFontFamily(codeFont, DEFAULT_CODE_FONT);
+  return family === DEFAULT_CODE_FONT ? FONT_FALLBACKS.mono : fontStack(family, "mono");
+}
+
+export function headingFontStack(headingFont: unknown, readingFont: unknown): string {
+  const family = headingFont === SAME_AS_READING_FONT ? readingFont : headingFont;
+  return fontStack(family, "display");
 }
 
 /** Read a resolved font stack from CSS custom properties, with a safe fallback. */

@@ -170,3 +170,12 @@ Stage 4a ships; keep reading them for older backups and note files.
       and Clippy (25 warnings; main baseline 25)
 - [x] Stage report and final quality checks recorded
 - [x] Stage branch committed and pushed
+
+## Stage 4c - Configurable fonts
+
+- [x] Preserve `appFont` and `textFont`; add heading and code font settings
+- [x] Migrate older settings to EB Garamond headings and system monospace code
+- [x] Route typography through four CSS role variables, including Reader headings
+- [x] Replace font selects with searchable, filtered, virtualized native-font pickers
+- [x] Add settings, picker model and stylesheet role checks
+- [x] Stage report and quality checks recorded

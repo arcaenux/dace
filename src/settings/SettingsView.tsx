@@ -1,8 +1,17 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { formatBytes } from "../backup/backupApi";
 import { useSettings } from "./SettingsContext";
 import { listSystemFonts } from "./fontsApi";
-import type { SystemFont } from "./fonts";
+import {
+  DEFAULT_APP_FONT,
+  DEFAULT_CODE_FONT,
+  DEFAULT_HEADING_FONT,
+  DEFAULT_TEXT_FONT,
+  SAME_AS_READING_FONT,
+  type SystemFont,
+} from "./fonts";
+import { FontPicker } from "./FontPicker";
+import { readRecentFonts, rememberRecentFont } from "./fontPickerModel";
 import { pickBackupDirectory } from "./settingsApi";
 import { isTauriEnvironment } from "../focus/tauriWindow.ts";
 import { ACTIVITY_NAMES } from "../workspace/workspaceNavigation";
@@ -302,16 +311,10 @@ export function SettingsView({ onExportBackup, onRestoreBackup, initialSection =
     if (extrasRequestId > 0) setSection("extras");
   }, [extrasRequestId]);
   const { fonts, loading: loadingFonts, usingFallback } = useSystemFonts();
-
-  const fontOptions = useMemo(() => {
-    const families = new Set<string>();
-    for (const font of fonts) families.add(font.family);
-    families.add(settings.appearance.appFont);
-    families.add(settings.appearance.textFont);
-    return [...families].sort((a, b) =>
-      a.localeCompare(b, undefined, { sensitivity: "base" })
-    );
-  }, [fonts, settings.appearance.appFont, settings.appearance.textFont]);
+  const [recentFonts, setRecentFonts] = useState<string[]>([]);
+  useEffect(() => {
+    try { setRecentFonts(readRecentFonts(window.localStorage)); } catch { /* Browser storage is optional. */ }
+  }, []);
 
   const patch = useCallback(
     (build: (current: AppSettings) => AppSettings) => {
@@ -319,6 +322,15 @@ export function SettingsView({ onExportBackup, onRestoreBackup, initialSection =
     },
     [update]
   );
+
+  const changeFont = (key: "appFont" | "textFont" | "headingFont" | "codeFont", value: string) => {
+    patch((current) => ({
+      ...current,
+      appearance: { ...current.appearance, [key]: value },
+    }));
+    const recentValue = value === SAME_AS_READING_FONT ? settings.appearance.textFont : value;
+    try { setRecentFonts(rememberRecentFont(recentValue, window.localStorage)); } catch { /* Settings still save without recent history. */ }
+  };
 
   const handleReset = () => {
     if (
@@ -475,55 +487,17 @@ export function SettingsView({ onExportBackup, onRestoreBackup, initialSection =
                 }
               />
             </Field>
-            <Field
-              label="App font"
-              description="Installed fonts for the interface; monospace choices also style the terminal."
-            >
-              <select
-                aria-label="App font"
-                value={settings.appearance.appFont}
-                disabled={loadingFonts}
-                onChange={(event) =>
-                  patch((current) => ({
-                    ...current,
-                    appearance: {
-                      ...current.appearance,
-                      appFont: event.target.value,
-                    },
-                  }))
-                }
-              >
-                {fontOptions.map((family) => (
-                  <option key={family} value={family}>
-                    {family}
-                  </option>
-                ))}
-              </select>
+            <Field label="Interface" description="Menus, buttons and labels across Dace.">
+              <FontPicker label="Interface" role="interface" value={settings.appearance.appFont} defaultValue={DEFAULT_APP_FONT} readingFont={settings.appearance.textFont} fonts={fonts} recent={recentFonts} canEnumerate={!usingFallback} disabled={loadingFonts} onChange={(value) => changeFont("appFont", value)} />
             </Field>
-            <Field
-              label="Text font"
-              description="Fonts installed on this device, used for long-form reading."
-            >
-              <select
-                aria-label="Text font"
-                value={settings.appearance.textFont}
-                disabled={loadingFonts}
-                onChange={(event) =>
-                  patch((current) => ({
-                    ...current,
-                    appearance: {
-                      ...current.appearance,
-                      textFont: event.target.value,
-                    },
-                  }))
-                }
-              >
-                {fontOptions.map((family) => (
-                  <option key={family} value={family}>
-                    {family}
-                  </option>
-                ))}
-              </select>
+            <Field label="Reading" description="Notes and text documents.">
+              <FontPicker label="Reading" role="reading" value={settings.appearance.textFont} defaultValue={DEFAULT_TEXT_FONT} readingFont={settings.appearance.textFont} fonts={fonts} recent={recentFonts} canEnumerate={!usingFallback} disabled={loadingFonts} onChange={(value) => changeFont("textFont", value)} />
+            </Field>
+            <Field label="Headings" description="Titles and headings across Dace.">
+              <FontPicker label="Headings" role="heading" value={settings.appearance.headingFont} defaultValue={DEFAULT_HEADING_FONT} readingFont={settings.appearance.textFont} fonts={fonts} recent={recentFonts} canEnumerate={!usingFallback} disabled={loadingFonts} onChange={(value) => changeFont("headingFont", value)} />
+            </Field>
+            <Field label="Code" description="Code blocks and the Terminal extra.">
+              <FontPicker label="Code" role="code" value={settings.appearance.codeFont} defaultValue={DEFAULT_CODE_FONT} readingFont={settings.appearance.textFont} fonts={fonts} recent={recentFonts} canEnumerate={!usingFallback} disabled={loadingFonts} onChange={(value) => changeFont("codeFont", value)} />
             </Field>
             {usingFallback && (
               <p className="settings-font-notice">

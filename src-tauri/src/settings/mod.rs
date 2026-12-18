@@ -128,6 +128,8 @@ pub struct AppearanceSettings {
     pub sidebar_collapsed: bool,
     pub app_font: String,
     pub text_font: String,
+    pub heading_font: String,
+    pub code_font: String,
 }
 
 impl Default for AppearanceSettings {
@@ -140,6 +142,8 @@ impl Default for AppearanceSettings {
             sidebar_collapsed: false,
             app_font: "Inter".to_string(),
             text_font: "Inter".to_string(),
+            heading_font: "EB Garamond".to_string(),
+            code_font: "System Monospace".to_string(),
         }
     }
 }
@@ -239,6 +243,8 @@ impl AppSettings {
         self.appearance.text_scale = clamp(self.appearance.text_scale, 0.85, 1.25, 1.0);
         normalize_font_family(&mut self.appearance.app_font, "Inter");
         normalize_font_family(&mut self.appearance.text_font, "Inter");
+        normalize_font_family(&mut self.appearance.heading_font, "EB Garamond");
+        normalize_font_family(&mut self.appearance.code_font, "System Monospace");
         self.workspace.reader_split_ratio =
             clamp(self.workspace.reader_split_ratio, 0.32, 0.76, 0.6);
         self.editor.autosave_delay_ms = clamp_u64(self.editor.autosave_delay_ms, 300, 5000, 1200);
@@ -539,8 +545,27 @@ mod tests {
         assert_eq!(settings.appearance.text_scale, 1.0);
         assert_eq!(settings.appearance.app_font, "Inter");
         assert_eq!(settings.appearance.text_font, "Inter");
+        assert_eq!(settings.appearance.heading_font, "EB Garamond");
+        assert_eq!(settings.appearance.code_font, "System Monospace");
         assert_eq!(settings.workspace.reader_split_ratio, 0.6);
         assert!(settings.general.confirm_destructive_actions);
+    }
+
+    #[test]
+    fn old_settings_gain_heading_and_code_font_defaults_without_losing_choices() {
+        let old_settings = serde_json::json!({
+            "appearance": {
+                "appFont": "Segoe UI",
+                "textFont": "Georgia"
+            }
+        });
+        let settings: AppSettings = serde_json::from_value(old_settings)
+            .expect("older appearance settings should deserialize with defaults");
+        let normalized = settings.normalized();
+        assert_eq!(normalized.appearance.app_font, "Segoe UI");
+        assert_eq!(normalized.appearance.text_font, "Georgia");
+        assert_eq!(normalized.appearance.heading_font, "EB Garamond");
+        assert_eq!(normalized.appearance.code_font, "System Monospace");
     }
 
     #[test]
@@ -549,6 +574,8 @@ mod tests {
         settings.appearance.text_scale = 9.0;
         settings.appearance.app_font = " Segoe UI; color: red ".to_string();
         settings.appearance.text_font = "   ".to_string();
+        settings.appearance.heading_font = "  Bodoni; color:red ".to_string();
+        settings.appearance.code_font = "   ".to_string();
         settings.workspace.reader_split_ratio = -1.0;
         settings.editor.autosave_delay_ms = 0;
         settings.documents.default_backup_directory = Some("   ".to_string());
@@ -556,6 +583,8 @@ mod tests {
         assert_eq!(normalized.appearance.text_scale, 1.25);
         assert_eq!(normalized.appearance.app_font, "Segoe UI color red");
         assert_eq!(normalized.appearance.text_font, "Inter");
+        assert_eq!(normalized.appearance.heading_font, "Bodoni colorred");
+        assert_eq!(normalized.appearance.code_font, "System Monospace");
         assert_eq!(normalized.workspace.reader_split_ratio, 0.32);
         assert_eq!(normalized.editor.autosave_delay_ms, 1200);
         assert_eq!(normalized.documents.default_backup_directory, None);
@@ -569,6 +598,8 @@ mod tests {
         settings.appearance.density = Density::Compact;
         settings.appearance.app_font = "Calibri".to_string();
         settings.appearance.text_font = "Georgia".to_string();
+        settings.appearance.heading_font = "Cambria".to_string();
+        settings.appearance.code_font = "Cascadia Mono".to_string();
         settings.editor.show_word_count = false;
         store_settings(&db, &settings).expect("settings should persist");
         assert_eq!(load_settings(&db).expect("settings should load"), settings);
