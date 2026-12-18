@@ -71,7 +71,8 @@ fn read_config(app_data_dir: &Path) -> VaultConfig {
 }
 
 fn write_config(app_data_dir: &Path, config: &VaultConfig) -> Result<(), String> {
-    fs::create_dir_all(app_data_dir).map_err(|e| format!("Failed to create {:?}: {}", app_data_dir, e))?;
+    fs::create_dir_all(app_data_dir)
+        .map_err(|e| format!("Failed to create {:?}: {}", app_data_dir, e))?;
     let text = serde_json::to_string_pretty(config).map_err(|e| e.to_string())?;
     let target = app_data_dir.join(VAULT_CONFIG_FILE);
     let staged = app_data_dir.join(format!("{}.tmp", VAULT_CONFIG_FILE));
@@ -115,7 +116,10 @@ fn path_string(path: &Path) -> String {
 // --------------------------------------------------------------------------
 
 fn short_id(id: &str) -> String {
-    id.chars().filter(|c| c.is_ascii_alphanumeric()).take(8).collect()
+    id.chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .take(8)
+        .collect()
 }
 
 /// A safe, readable file name: "<title> (<id>).md". The short id keeps two
@@ -133,12 +137,19 @@ fn note_file_name(record: &KnowledgeRecord) -> String {
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ");
-    clean = clean.trim_matches(|c: char| c == '.' || c == ' ').to_string();
+    clean = clean
+        .trim_matches(|c: char| c == '.' || c == ' ')
+        .to_string();
     if clean.is_empty() {
         clean = "Untitled".to_string();
     }
     if clean.chars().count() > 80 {
-        clean = clean.chars().take(80).collect::<String>().trim_end().to_string();
+        clean = clean
+            .chars()
+            .take(80)
+            .collect::<String>()
+            .trim_end()
+            .to_string();
     }
     format!("{} ({}).md", clean, short_id(&record.id))
 }
@@ -169,7 +180,9 @@ fn note_file_body(record: &KnowledgeRecord) -> String {
 /// Remove every file that belongs to this note id except `keep`.
 fn remove_note_files(dir: &Path, id: &str, keep: Option<&str>) {
     let suffix = format!(" ({}).md", short_id(id));
-    let Ok(entries) = fs::read_dir(dir) else { return };
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         if name.ends_with(&suffix) && Some(name.as_str()) != keep {
@@ -184,7 +197,8 @@ fn write_note_file(dir: &Path, record: &KnowledgeRecord) -> Result<(), String> {
     let target = dir.join(&name);
     let staged = dir.join(format!(".{}.tmp", short_id(&record.id)));
     {
-        let mut file = fs::File::create(&staged).map_err(|e| format!("Failed to write note file: {}", e))?;
+        let mut file =
+            fs::File::create(&staged).map_err(|e| format!("Failed to write note file: {}", e))?;
         file.write_all(note_file_body(record).as_bytes())
             .map_err(|e| format!("Failed to write note file: {}", e))?;
     }
@@ -196,7 +210,9 @@ fn write_note_file(dir: &Path, record: &KnowledgeRecord) -> Result<(), String> {
 /// Mirror a saved note into the vault. Failures are logged, never surfaced
 /// as save errors: the library database is the source of truth.
 pub fn mirror_note(state: &VaultState, record: &KnowledgeRecord) {
-    let Ok(guard) = state.notes_dir.lock() else { return };
+    let Ok(guard) = state.notes_dir.lock() else {
+        return;
+    };
     if let Some(dir) = guard.as_ref() {
         if let Err(err) = write_note_file(dir, record) {
             eprintln!("[Dace] Could not update vault note file: {}", err);
@@ -205,14 +221,19 @@ pub fn mirror_note(state: &VaultState, record: &KnowledgeRecord) {
 }
 
 pub fn remove_mirrored_note(state: &VaultState, id: &str) {
-    let Ok(guard) = state.notes_dir.lock() else { return };
+    let Ok(guard) = state.notes_dir.lock() else {
+        return;
+    };
     if let Some(dir) = guard.as_ref() {
         remove_note_files(dir, id, None);
     }
 }
 
 fn export_all_notes(db: &Database, dir: &Path) -> Result<usize, String> {
-    let conn = db.conn.lock().map_err(|e| format!("Mutex lock error: {}", e))?;
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
     let summaries = KnowledgeRepository::list_records(&conn, None, Some(i64::MAX), Some(0))?;
     let mut written = 0;
     for summary in summaries {
@@ -286,7 +307,9 @@ pub fn pick_vault_folder(current: Option<String>) -> Result<Option<String>, Stri
             dialog = dialog.set_directory(path);
         }
     }
-    Ok(dialog.pick_folder().map(|path| path.to_string_lossy().into_owned()))
+    Ok(dialog
+        .pick_folder()
+        .map(|path| path.to_string_lossy().into_owned()))
 }
 
 /// Switch the vault (or pass None to return to the app's own folder).
@@ -363,6 +386,8 @@ mod tests {
             created_at: "2026-11-27T10:00:00Z".to_string(),
             updated_at: "2026-11-27T10:00:00Z".to_string(),
             tags: vec!["paper".to_string(), "reader-note:abc".to_string()],
+            kind: "note".to_string(),
+            source_id: None,
         }
     }
 
@@ -401,7 +426,13 @@ mod tests {
         assert_eq!(attachments_root(&data), data.join("attachments"));
         let vault = data.with_extension("vault");
         fs::create_dir_all(&vault).unwrap();
-        write_config(&data, &VaultConfig { path: Some(path_string(&vault)) }).unwrap();
+        write_config(
+            &data,
+            &VaultConfig {
+                path: Some(path_string(&vault)),
+            },
+        )
+        .unwrap();
         assert_eq!(attachments_root(&data), vault.join(DOCUMENTS_DIR));
         let _ = fs::remove_dir_all(&data);
         let _ = fs::remove_dir_all(&vault);

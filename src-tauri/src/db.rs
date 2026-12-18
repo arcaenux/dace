@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use crate::attachments::models::title_from_file_name;
 
 /// Highest schema migration version this build knows how to open.
-pub const SCHEMA_VERSION: i64 = 9;
+pub const SCHEMA_VERSION: i64 = 10;
 
 pub struct Database {
     pub conn: Mutex<Connection>,
@@ -476,6 +476,56 @@ impl Database {
             tx.commit()?;
         }
 
+        // Migration 10: explicit note kinds, source document references, and
+        // readable note-to-note links.
+        if current_version < 10 && target_version >= 10 {
+            let tx = conn.unchecked_transaction()?;
+            tx.execute_batch(
+                "ALTER TABLE records ADD COLUMN kind TEXT NOT NULL DEFAULT 'note'
+                    CHECK (kind IN ('note', 'source_note', 'concept', 'inbox'));
+                 ALTER TABLE records ADD COLUMN source_id TEXT
+                    REFERENCES attachments(id) ON DELETE SET NULL;
+
+                 UPDATE records
+                 SET kind = 'source_note',
+                     source_id = (
+                         SELECT a.id
+                         FROM record_tags rt
+                         JOIN tags t ON t.id = rt.tag_id
+                         JOIN attachments a ON a.id = substr(t.name, 13)
+                         WHERE rt.record_id = records.id
+                           AND t.name LIKE 'reader-note:%' COLLATE NOCASE
+                         ORDER BY t.name
+                         LIMIT 1
+                     )
+                 WHERE EXISTS (
+                     SELECT 1 FROM record_tags rt
+                     JOIN tags t ON t.id = rt.tag_id
+                     WHERE rt.record_id = records.id
+                       AND t.name LIKE 'reader-note:%' COLLATE NOCASE
+                 );
+
+                 CREATE TABLE note_links (
+                    from_id TEXT NOT NULL,
+                    to_id TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    PRIMARY KEY (from_id, to_id),
+                    CHECK (from_id != to_id),
+                    FOREIGN KEY (from_id) REFERENCES records(id) ON DELETE CASCADE,
+                    FOREIGN KEY (to_id) REFERENCES records(id) ON DELETE CASCADE
+                 );
+                 CREATE INDEX idx_note_links_to ON note_links(to_id, from_id);
+                 CREATE UNIQUE INDEX idx_records_single_inbox ON records(kind)
+                    WHERE kind = 'inbox';",
+            )?;
+            let now = chrono::Utc::now().to_rfc3339();
+            tx.execute(
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, ?2)",
+                params![10, now],
+            )?;
+            tx.commit()?;
+        }
+
         Ok(has_fts5)
     }
 }
@@ -596,7 +646,7 @@ mod tests {
         {
             let conn = db.conn.lock().unwrap();
             assert_eq!(Database::schema_version(&conn).unwrap(), SCHEMA_VERSION);
-            assert_eq!(SCHEMA_VERSION, 9);
+            assert_eq!(SCHEMA_VERSION, 10);
 
             // Original rows survive unchanged.
             let record_title: String = conn
@@ -873,11 +923,11 @@ mod tests {
         {
             let conn = db.conn.lock().unwrap();
             Database::run_migrations_up_to(&conn, 8).expect("rerun v8 migration");
-            assert_eq!(Database::schema_version(&conn).unwrap(), 9);
+            assert_eq!(Database::schema_version(&conn).unwrap(), 10);
             let migrations: i64 = conn
                 .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
                 .unwrap();
-            assert_eq!(migrations, 9);
+            assert_eq!(migrations, 10);
             let members: i64 = conn
                 .query_row("SELECT COUNT(*) FROM collection_items", [], |r| r.get(0))
                 .unwrap();
@@ -892,8 +942,8 @@ mod tests {
     }
 
     #[test]
-    fn migration_9_adds_attachment_tags_after_stepwise_v5_upgrade_and_is_idempotent() {
-        let temp = TempDirGuard::new("migration9");
+    fn migration_10_adds_note_model_after_stepwise_v5_upgrade_and_preserves_rows() {
+        let temp = TempDirGuard::new("migration10");
         let path = temp.0.join("dace.db");
         let now = "2026-12-01T10:00:00Z";
         {
@@ -916,7 +966,7 @@ mod tests {
             )
             .unwrap();
             conn.execute(
-                "INSERT INTO tags VALUES ('tag-reader','reader-note:hl-1',?1)",
+                "INSERT INTO tags VALUES ('tag-reader','reader-note:doc-1',?1)",
                 params![now],
             )
             .unwrap();
@@ -1028,6 +1078,15 @@ mod tests {
             );
             assert_eq!(
                 conn.query_row(
+                    "SELECT COUNT(*) FROM attachment_tags WHERE attachment_id='doc-1' AND tag_id='tag-exam'",
+                    [],
+                    |r| r.get::<_, i64>(0)
+                )
+                .unwrap(),
+                1
+            );
+            assert_eq!(
+                conn.query_row(
                     "SELECT description FROM record_relationships WHERE id='link-1'",
                     [],
                     |r| r.get::<_, String>(0)
@@ -1112,6 +1171,153 @@ mod tests {
                     .unwrap(),
                 1
             );
+            Database::run_migrations_up_to(&conn, 10).expect("apply migration 10");
+            assert_eq!(Database::schema_version(&conn).unwrap(), 10);
+            let note_columns: Vec<String> = {
+                let mut stmt = conn.prepare("PRAGMA table_info(records)").unwrap();
+                stmt.query_map([], |r| r.get(1))
+                    .unwrap()
+                    .collect::<Result<_, _>>()
+                    .unwrap()
+            };
+            assert!(note_columns.iter().any(|column| column == "kind"));
+            assert!(note_columns.iter().any(|column| column == "source_id"));
+            let source: (String, Option<String>) = conn
+                .query_row(
+                    "SELECT kind, source_id FROM records WHERE id='note-1'",
+                    [],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .unwrap();
+            assert_eq!(source, ("source_note".into(), Some("doc-1".into())));
+            let ordinary: String = conn
+                .query_row("SELECT kind FROM records WHERE id='note-2'", [], |r| {
+                    r.get(0)
+                })
+                .unwrap();
+            assert_eq!(ordinary, "note");
+            assert_eq!(
+                conn.query_row(
+                    "SELECT COUNT(*) FROM attachment_tags WHERE attachment_id='doc-1' AND tag_id='tag-exam'",
+                    [],
+                    |r| r.get::<_, i64>(0)
+                )
+                .unwrap(),
+                1
+            );
+            assert_eq!(
+                conn.query_row("SELECT COUNT(*) FROM note_links", [], |r| r
+                    .get::<_, i64>(0))
+                    .unwrap(),
+                0
+            );
+            assert_eq!(
+                conn.query_row(
+                    "SELECT COUNT(*) FROM tags WHERE name='reader-note:doc-1'",
+                    [],
+                    |r| r.get::<_, i64>(0)
+                )
+                .unwrap(),
+                1
+            );
+            // Migration 10 only adds note metadata and links; all realistic v5
+            // library rows remain intact after the complete v5 -> v10 upgrade.
+            assert_eq!(
+                conn.query_row("SELECT content FROM records WHERE id='note-1'", [], |r| {
+                    r.get::<_, String>(0)
+                })
+                .unwrap(),
+                "Body"
+            );
+            assert_eq!(
+                conn.query_row("SELECT COUNT(*) FROM record_tags", [], |r| r
+                    .get::<_, i64>(0))
+                    .unwrap(),
+                2
+            );
+            assert_eq!(
+                conn.query_row(
+                    "SELECT description FROM record_relationships WHERE id='link-1'",
+                    [],
+                    |r| r.get::<_, String>(0)
+                )
+                .unwrap(),
+                "kept"
+            );
+            assert_eq!(
+                conn.query_row(
+                    "SELECT file_name FROM attachments WHERE id='doc-1'",
+                    [],
+                    |r| r.get::<_, String>(0)
+                )
+                .unwrap(),
+                "exam.pdf"
+            );
+            assert_eq!(conn.query_row("SELECT COUNT(*) FROM record_attachments WHERE record_id='note-1' AND attachment_id='doc-1'", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+            assert_eq!(
+                conn.query_row(
+                    "SELECT selected_text FROM highlights WHERE id='hl-1'",
+                    [],
+                    |r| r.get::<_, String>(0)
+                )
+                .unwrap(),
+                "quoted"
+            );
+            assert_eq!(
+                conn.query_row(
+                    "SELECT content FROM annotations WHERE id='comment-1'",
+                    [],
+                    |r| r.get::<_, String>(0)
+                )
+                .unwrap(),
+                "Comment"
+            );
+            assert_eq!(
+                conn.query_row(
+                    "SELECT commentary FROM highlight_records WHERE highlight_id='hl-1'",
+                    [],
+                    |r| r.get::<_, String>(0)
+                )
+                .unwrap(),
+                "commentary"
+            );
+            assert_eq!(
+                conn.query_row(
+                    "SELECT value FROM app_settings WHERE key='theme'",
+                    [],
+                    |r| r.get::<_, String>(0)
+                )
+                .unwrap(),
+                "dark"
+            );
+            assert_eq!(
+                conn.query_row("SELECT COUNT(*) FROM collection_items", [], |r| r
+                    .get::<_, i64>(0))
+                    .unwrap(),
+                2
+            );
+            Database::run_migrations_up_to(&conn, 10).expect("rerun migration 10");
+            assert_eq!(
+                conn.query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r
+                    .get::<_, i64>(0))
+                    .unwrap(),
+                10
+            );
+            assert_eq!(
+                conn.query_row("SELECT COUNT(*) FROM records", [], |r| r.get::<_, i64>(0))
+                    .unwrap(),
+                2
+            );
+            assert_eq!(conn.query_row("SELECT COUNT(*) FROM record_relationships WHERE id='link-1' AND description='kept'", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+            assert_eq!(
+                conn.query_row(
+                    "SELECT COUNT(*) FROM highlights WHERE id='hl-1' AND selected_text='quoted'",
+                    [],
+                    |r| r.get::<_, i64>(0)
+                )
+                .unwrap(),
+                1
+            );
             conn.execute("DELETE FROM attachments WHERE id='doc-1'", [])
                 .unwrap();
             assert_eq!(
@@ -1119,6 +1325,12 @@ mod tests {
                     .get::<_, i64>(0))
                     .unwrap(),
                 0
+            );
+            assert_eq!(
+                conn.query_row("SELECT source_id FROM records WHERE id='note-1'", [], |r| r
+                    .get::<_, Option<String>>(0))
+                    .unwrap(),
+                None
             );
         }
     }

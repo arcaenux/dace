@@ -137,6 +137,17 @@ fn seed_rich_environment(db: &Database, attachments_dir: &Path) -> SeedInfo {
         b"Dace restored research document payload",
     );
     conn.execute(
+        "UPDATE records SET content='A note to [[Field Report]]', kind='source_note', source_id='att-1' WHERE id='rec-1'",
+        [],
+    ).expect("set source note metadata");
+    conn.execute("UPDATE records SET kind='concept' WHERE id='rec-2'", [])
+        .expect("set concept kind");
+    conn.execute(
+        "INSERT INTO note_links (from_id, to_id, created_at) VALUES ('rec-1', 'rec-2', ?1)",
+        params![now],
+    )
+    .expect("insert note link");
+    conn.execute(
         "INSERT INTO attachment_tags (attachment_id, tag_id, created_at) VALUES ('att-1', 'tag-1', ?1)",
         params![now],
     )
@@ -402,6 +413,31 @@ fn test_restore_round_trip_preserves_all_records_relationships_attachments_highl
                 .expect("collect records")
         };
         assert_eq!(titles, vec!["Quantum Notes", "Field Report"]);
+        let source_metadata: (String, Option<String>) = conn
+            .query_row(
+                "SELECT kind, source_id FROM records WHERE id='rec-1'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .expect("source note metadata restored");
+        assert_eq!(
+            source_metadata,
+            ("source_note".into(), Some("att-1".into()))
+        );
+        let concept_kind: String = conn
+            .query_row("SELECT kind FROM records WHERE id='rec-2'", [], |row| {
+                row.get(0)
+            })
+            .expect("concept kind restored");
+        assert_eq!(concept_kind, "concept");
+        let note_links: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM note_links WHERE from_id='rec-1' AND to_id='rec-2'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("note link restored");
+        assert_eq!(note_links, 1);
         let current: i64 = conn
             .query_row(
                 "SELECT COUNT(*) FROM records WHERE id='current-record'",

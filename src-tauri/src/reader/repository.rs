@@ -503,7 +503,7 @@ impl ReaderRepository {
 
         // 2. Insert record
         tx.execute(
-            "INSERT INTO records (id, title, content, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+            "INSERT INTO records (id, title, content, created_at, updated_at, kind) VALUES (?1, ?2, ?3, ?4, ?5, 'concept')",
             params![record_id, record_title, initial_content, now, now],
         )
         .map_err(|e| format!("Failed to insert record: {}", e))?;
@@ -541,6 +541,8 @@ impl ReaderRepository {
             created_at: now.clone(),
             updated_at: now,
             tags: Vec::new(),
+            kind: "concept".to_string(),
+            source_id: None,
         })
     }
 
