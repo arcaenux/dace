@@ -52,6 +52,8 @@ export interface ExtrasSettings {
   terminal: boolean;
   sideBrowser: boolean;
   speedRead: boolean;
+  dailyReview: boolean;
+  reviewImportantHighlights: boolean;
 }
 
 export type LinkSuggestionsMode = "off" | "suggest" | "auto-link";

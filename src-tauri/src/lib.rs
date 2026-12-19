@@ -6,6 +6,7 @@ pub mod fonts;
 pub mod knowledge;
 pub mod migration;
 pub mod reader;
+pub mod review;
 pub mod search;
 pub mod settings;
 pub mod terminal;
@@ -276,6 +277,9 @@ pub fn run() {
             reader::commands::create_record_from_excerpt,
             reader::commands::get_reading_state,
             reader::commands::save_reading_state,
+            review::commands::list_due_review_items,
+            review::commands::remember_review_item,
+            review::commands::grade_review_item,
             search::search_everything
         ])
         .build(tauri::generate_context!())

@@ -195,12 +195,36 @@ pub struct DocumentsSettings {
     pub open_imported_documents: bool,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct ExtrasSettings {
     pub terminal: bool,
     pub side_browser: bool,
     pub speed_read: bool,
+    #[serde(default = "default_daily_review")]
+    pub daily_review: bool,
+    #[serde(default = "default_review_important_highlights")]
+    pub review_important_highlights: bool,
+}
+
+fn default_daily_review() -> bool {
+    true
+}
+
+fn default_review_important_highlights() -> bool {
+    true
+}
+
+impl Default for ExtrasSettings {
+    fn default() -> Self {
+        Self {
+            terminal: false,
+            side_browser: false,
+            speed_read: false,
+            daily_review: true,
+            review_important_highlights: true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -55,6 +55,8 @@ interface ReaderToolbarProps {
   onSpeedRead: () => void;
   showSpeedRead: boolean;
   isNarrow: boolean;
+  recallMode: boolean;
+  onRecallModeChange: (enabled: boolean) => void;
 }
 
 const HIGHLIGHT_TYPES: { value: HighlightType; label: string }[] = [
@@ -90,6 +92,8 @@ export const ReaderToolbar: FC<ReaderToolbarProps> = ({
   onSpeedRead,
   showSpeedRead,
   isNarrow,
+  recallMode,
+  onRecallModeChange,
 }) => {
   const { settings } = useSettings();
   const logoSrc = settings.appearance.colorMode === "light" ? logoLightUrl : logoDarkUrl;
@@ -201,6 +205,7 @@ export const ReaderToolbar: FC<ReaderToolbarProps> = ({
       <div className="reader-toolbar-group reader-toolbar-end" data-tauri-drag-region="false">
         {hasDocument && (
           <>
+            <button type="button" className={`reader-compact-btn ${recallMode ? "active" : ""}`} onClick={() => onRecallModeChange(!recallMode)} aria-label="Recall mode" aria-pressed={recallMode} title="Blur highlights until revealed" data-tauri-drag-region="false">Recall</button>
             <div className="reader-page-nav" aria-label="Page navigation">
               <button
                 className="reader-icon-btn"

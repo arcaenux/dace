@@ -177,6 +177,10 @@
   pointer-events: auto;
   cursor: pointer;
   transition: opacity 0.15s ease, box-shadow 0.15s ease;
+}.highlight-box.is-recall-hidden {
+  background: color-mix(in srgb, var(--surface-card) 82%, transparent);
+  backdrop-filter: blur(5px);
+  border-bottom: 2px solid var(--hairline-strong);
 }.highlight-box.type-important {
   background: var(--hl-important-bg);
   border-bottom: 2px solid var(--hl-important-border);

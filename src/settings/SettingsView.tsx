@@ -691,6 +691,9 @@ export function SettingsView({ onExportBackup, onRestoreBackup, initialSection =
                 )}
               </div>
             ))}
+            <Field label="Remember important highlights automatically" description="Add Important and Definition highlights to Daily review when you create them.">
+              <Toggle label="Remember important and definition highlights" checked={settings.extras.reviewImportantHighlights} onChange={(checked) => patch((current) => ({ ...current, extras: { ...current.extras, reviewImportantHighlights: checked } }))} />
+            </Field>
           </div>
         );
 

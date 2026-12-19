@@ -4,6 +4,10 @@ import * as knowledgeApi from "../knowledge/knowledgeApi";
 import { KnowledgeRecordSummary } from "../knowledge/types";
 import { stripMarkdownPreview } from "../knowledge/markdownFormat.ts";
 import { attachmentDisplayTitle, type LibrarySource } from "../attachments/types.ts";
+import { lazy, Suspense } from "react";
+import { loadDailyReviewExtra } from "../extras/registry.ts";
+import { useSettings } from "../settings/SettingsContext.tsx";
+const DailyReviewExtra = lazy(() => loadDailyReviewExtra().then((m) => ({ default: m.DailyReviewExtra })));
 
 interface WorkspaceIntroProps {
   sources: LibrarySource[];
@@ -65,6 +69,9 @@ export const WorkspaceIntro: FC<WorkspaceIntroProps> = ({
   onOpenSource,
   sources,
 }) => {
+  const settingsContext = useSettings();
+  const { settings } = settingsContext;
+  const [showReviewNotice, setShowReviewNotice] = useState(() => localStorage.getItem("dace.daily-review-notice.v1") !== "seen");
   const [recent, setRecent] = useState<KnowledgeRecordSummary[]>([]);
   const [hasLoaded, setHasLoaded] = useState(false);
 
@@ -127,6 +134,8 @@ export const WorkspaceIntro: FC<WorkspaceIntroProps> = ({
       <span className="sr-only">DACE — A SPACE FOR LEARNING</span>
 
       <div className="home-layout">
+        {showReviewNotice && <aside className="home-review-notice" aria-label="Daily review introduction"><span>Daily review brings saved highlights, concepts and question cards back when they are due.</span><button type="button" onClick={() => { localStorage.setItem("dace.daily-review-notice.v1", "seen"); setShowReviewNotice(false); }}>Keep on</button><button type="button" onClick={() => { void settingsContext.update((current) => ({ ...current, extras: { ...current.extras, dailyReview: false } })); localStorage.setItem("dace.daily-review-notice.v1", "seen"); setShowReviewNotice(false); }}>Turn off</button></aside>}
+        {!settingsContext.loading && settings.extras.dailyReview && <Suspense fallback={<p>Loading daily review…</p>}><DailyReviewExtra /></Suspense>}
         {/* Left: the time, big and bold, with the date beneath it. */}
         <section className="home-clock" aria-label="Today">
           <span className="home-greeting">{greeting}</span>

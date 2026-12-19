@@ -29,6 +29,7 @@ import { Highlight, OutlineItem } from "./types.ts";
 import { attachmentDisplayTitle, AttachmentSummary } from "../attachments/types.ts";
 import type { ShowNotice } from "../core/notices.ts";
 import * as readerApi from "./readerApi.ts";
+import { rememberReviewItem } from "../extras/dailyReview/reviewApi.ts";
 import * as attachmentsApi from "../attachments/attachmentsApi.ts";
 import * as knowledgeApi from "../knowledge/knowledgeApi.ts";
 import type { KnowledgeRecord } from "../knowledge/types.ts";
@@ -493,6 +494,22 @@ const HighlightsPanel = memo(function HighlightsPanel({
               </button>
               <span className="rd-spacer" />
               <div className="rd-passage-actions" onClick={(event) => event.stopPropagation()}>
+                <button
+                  type="button"
+                  className="rd-icon rd-icon-sm"
+                  onClick={async () => {
+                    try {
+                      await rememberReviewItem("highlight", highlight.id);
+                      onShowNotice("Added to Daily review");
+                    } catch (error) {
+                      onShowNotice(`Could not add to review: ${error instanceof Error ? error.message : String(error)}`);
+                    }
+                  }}
+                  title="Remember this"
+                  aria-label="Remember this highlight"
+                >
+                  <Check size={13} strokeWidth={1.7} aria-hidden="true" />
+                </button>
                 <button
                   type="button"
                   className="rd-icon rd-icon-sm"

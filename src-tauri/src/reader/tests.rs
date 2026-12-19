@@ -71,6 +71,15 @@ mod tests {
             Some("#f59e0b".to_string()),
         )
         .expect("Update highlight type failed");
+        assert_eq!(
+            conn.query_row(
+                "SELECT COUNT(*) FROM review_items WHERE item_type='highlight' AND item_id=?1",
+                params![hl.id],
+                |row| row.get::<_, i64>(0)
+            )
+            .unwrap(),
+            1
+        );
 
         let updated_list = ReaderRepository::get_attachment_highlights(&conn, &att_id).unwrap();
         assert_eq!(updated_list[0].highlight_type, "important");

@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use crate::attachments::models::title_from_file_name;
 
 /// Highest schema migration version this build knows how to open.
-pub const SCHEMA_VERSION: i64 = 13;
+pub const SCHEMA_VERSION: i64 = 14;
 
 pub struct Database {
     pub conn: Mutex<Connection>,
@@ -603,6 +603,31 @@ impl Database {
             tx.commit()?;
         }
 
+        // Migration 14: persistent scheduling state for daily review.
+        if current_version < 14 && target_version >= 14 {
+            let tx = conn.unchecked_transaction()?;
+            tx.execute_batch(
+                "CREATE TABLE review_items (
+                    item_type TEXT NOT NULL CHECK (item_type IN ('highlight', 'concept', 'card')),
+                    item_id TEXT NOT NULL,
+                    due_at TEXT NOT NULL,
+                    stability REAL NOT NULL DEFAULT 0,
+                    difficulty REAL NOT NULL DEFAULT 5,
+                    reps INTEGER NOT NULL DEFAULT 0,
+                    lapses INTEGER NOT NULL DEFAULT 0,
+                    last_reviewed_at TEXT,
+                    PRIMARY KEY (item_type, item_id)
+                 );
+                 CREATE INDEX idx_review_items_due ON review_items(due_at);",
+            )?;
+            let now = chrono::Utc::now().to_rfc3339();
+            tx.execute(
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, ?2)",
+                params![14, now],
+            )?;
+            tx.commit()?;
+        }
+
         Ok(has_fts5)
     }
 }
@@ -723,7 +748,7 @@ mod tests {
         {
             let conn = db.conn.lock().unwrap();
             assert_eq!(Database::schema_version(&conn).unwrap(), SCHEMA_VERSION);
-            assert_eq!(SCHEMA_VERSION, 13);
+            assert_eq!(SCHEMA_VERSION, 14);
 
             // Original rows survive unchanged.
             let record_title: String = conn
@@ -1001,11 +1026,11 @@ mod tests {
         {
             let conn = db.conn.lock().unwrap();
             Database::run_migrations_up_to(&conn, 8).expect("rerun v8 migration");
-            assert_eq!(Database::schema_version(&conn).unwrap(), 13);
+            assert_eq!(Database::schema_version(&conn).unwrap(), 14);
             let migrations: i64 = conn
                 .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
                 .unwrap();
-            assert_eq!(migrations, 13);
+            assert_eq!(migrations, 14);
             let members: i64 = conn
                 .query_row("SELECT COUNT(*) FROM collection_items", [], |r| r.get(0))
                 .unwrap();
@@ -1291,6 +1316,16 @@ mod tests {
             );
             Database::run_migrations_up_to(&conn, 13).expect("apply migration 13");
             assert_eq!(Database::schema_version(&conn).unwrap(), 13);
+            Database::run_migrations_up_to(&conn, 14).expect("apply migration 14");
+            assert_eq!(Database::schema_version(&conn).unwrap(), 14);
+            conn.execute("INSERT INTO review_items (item_type,item_id,due_at) VALUES ('highlight','hl-1',?1)", params![now]).unwrap();
+            Database::run_migrations_up_to(&conn, 14).expect("rerun migration 14");
+            assert_eq!(
+                conn.query_row("SELECT COUNT(*) FROM review_items", [], |r| r
+                    .get::<_, i64>(0))
+                    .unwrap(),
+                1
+            );
             assert_eq!(
                 conn.query_row("SELECT aliases FROM records WHERE id='note-1'", [], |row| {
                     row.get::<_, String>(0)
@@ -1427,13 +1462,13 @@ mod tests {
                     .unwrap(),
                 2
             );
-            Database::run_migrations_up_to(&conn, 13).expect("rerun migration 13");
+            Database::run_migrations_up_to(&conn, 14).expect("rerun migration 14");
             assert_eq!(conn.query_row("SELECT text FROM document_text WHERE attachment_id='doc-1' AND CAST(page AS INTEGER)=87", [], |r| r.get::<_, String>(0)).unwrap(), "rebuildable page text");
             assert_eq!(
                 conn.query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r
                     .get::<_, i64>(0))
                     .unwrap(),
-                13
+                14
             );
             assert_eq!(conn.query_row("SELECT COUNT(*) FROM link_suggestions WHERE from_id='note-1' AND to_id='note-2' AND state='dismissed'", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
             assert_eq!(
