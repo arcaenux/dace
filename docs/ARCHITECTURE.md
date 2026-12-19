@@ -25,6 +25,10 @@ WorkspaceShell
   └── Terminal extra (dynamic import when enabled; never a rail item)
 ```
 
+The Notes context panel's Info view edits aliases and its Related view manages
+suggestions; Connections can show suggested edges with a dashed line toggle.
+When a Reader known idea is opened, ReaderDrawer shows that note beside the PDF.
+
 The rail order is Home, Library, Reader, Notes, Connections and Settings.
 Alt+1 through Alt+6 follow that order. The top bar opens Settings → Extras.
 Side browser and Speed Read are also optional extras and load only when
@@ -64,12 +68,21 @@ version. Migrations are additive and recorded in `schema_migrations`.
   `records.source_id` links Reader notes to attachments while their legacy
   `reader-note:<id>` tags remain for compatibility. `note_links` stores parsed
   `[[title]]` links separately from typed `record_relationships`.
+- `records.aliases` stores alternate note names as JSON text. `link_suggestions`
+  stores pending, accepted and dismissed note pairs with their layer and reason.
+  A background task recalculates suggestions after saves; user decisions survive
+  recalculation and database backups.
 - `reading_state` stores the Reader page, exact scroll offset, zoom, layout and
   per-document PDF view choice (`continuous_scroll`); `app_settings` stores
   backed-up application settings. Migration 12 adds the view choice, defaulting
   existing readers to continuous pages.
 - `document_text` stores extracted page text for local full-text search. It is
   a derived index, excluded from backup snapshots, and rebuilt after restore.
+
+Migration 13 adds aliases and `link_suggestions`. Knowledge settings choose Off,
+Suggest or Auto-link exact title matches; a separate switch controls known-idea
+underlines in the Reader. PDF page layers match local titles and aliases and
+open the selected note in the Reader drawer.
 
 `app_settings` also stores the `extras` switches in its existing JSON settings
 object; this does not add a database migration. `lastActiveActivity` accepts

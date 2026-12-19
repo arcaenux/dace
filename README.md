@@ -16,12 +16,12 @@ folder you can choose. There is no account, no subscription and no telemetry.
 | Area | What it does |
 |------|--------------|
 | **Home** | A clock and date, your most recent note to continue, recent notes, and quick ways into each workspace |
-| **Notes** | Write and organise notes: a docked library with search, tag and note-kind filters, a clean writing page, and side tools for Outline, Links and Info. Link notes with `[[title]]`, see incoming mentions, and share the document groups tree |
+| **Notes** | Write and organise notes: a docked library with search, tag and note-kind filters, a clean writing page, and side tools for Outline, Links and Info. Link notes with `[[title]]`, review suggested connections, add aliases, see incoming mentions, and share the document groups tree |
 | **Library and documents panel** | See all your documents with status, progress, highlights and tags, and sort them into groups up to three levels deep. The same list opens beside any workspace (`Ctrl+Shift+E`). Search by title, author, file name, tag or group; filter by tag; select several and drag them onto a group; drop files on a group to import into it |
-| **Reader** | Read PDFs (up to 500 MB), Word (`.docx`) and PowerPoint (`.pptx`) files, Markdown and text files; import several documents at once, including by dropping them on the window; scroll PDFs continuously or use single-page view; highlight passages by type; write a note beside the document; see Highlights, Outline and links to notes. The Reader remembers your page, zoom, fit width, exact scroll position, page view and layout for each document |
+| **Reader** | Read PDFs (up to 500 MB), Word (`.docx`) and PowerPoint (`.pptx`) files, Markdown and text files; import several documents at once, including by dropping them on the window; scroll PDFs continuously or use single-page view; highlight passages by type; write a note beside the document; optionally underline known note titles and aliases. The Reader remembers your page, zoom, fit width, exact scroll position, page view and layout for each document |
 | **Connections** | An interactive map of your notes and the relationships between them |
 | **Extras** | Enable optional Terminal, Side browser and Speed Read tools in Settings. All start off, and load only when enabled |
-| **Settings** | Appearance, four configurable font roles, startup, editor, Extras, documents and storage (including the vault folder), backup and recovery, updates |
+| **Settings** | Appearance, four configurable font roles, startup, editor, Extras, knowledge link suggestions and Reader ideas, documents and storage (including the vault folder), backup and recovery, updates |
 
 ### Writing
 
@@ -37,6 +37,7 @@ folder you can choose. There is no account, no subscription and no telemetry.
 - Use **All**, **Source notes**, **Concepts** or **Inbox** to filter the notes list. Reader notes keep their document link, and notes made from excerpts are concepts.
 - Press `Ctrl+Shift+N` (or `Cmd+Shift+N` on macOS) from anywhere to add a line to **Inbox** without leaving the current workspace.
 - Reader tools are **Notes**, **Highlights** and **Outline**. Document details are in the toolbar menu; notes link back to other notes. Notes side tools show **Outline**, **Links** and **Info**, with a button to open **Connections** on the current note.
+- Set note aliases in **Info**. The **Related** panel suggests whole-word title or alias mentions and notes sharing a document, group or highlight. Accept a suggestion and choose its connection type, or dismiss it. In **Settings → Knowledge links**, choose Off, Suggest or Auto-link exact titles, and turn Reader underlines on or off.
 - Optional tools live in **Settings → Extras**. Terminal, Side browser and Speed Read start off and load only after you switch them on.
 
 ### Your data
@@ -192,12 +193,12 @@ releases are built by GitHub Actions; see [RELEASING.md](RELEASING.md).
 dace/
 ├── src/                     React + TypeScript frontend
 │   ├── workspace/           App shell, navigation rail, top bar, home screen
-│   ├── knowledge/           Notes workspace, note kinds, wiki links and Inbox capture
+│   ├── knowledge/           Notes workspace, aliases, wiki links, suggestions and Inbox capture
 │   ├── extras/              Optional tool manifests and dynamically loaded views
 │   ├── editor/              Rich-text writing editor (shared by Desk and Reader)
 │   ├── library/             Library view and Quick Open
 │   ├── documents/           Shared document and note group tree, search, dragging, import
-│   ├── reader/              Reader: PDF and text viewers, highlights and notes
+│   ├── reader/              Reader: PDF and text viewers, known ideas, highlights and notes
 │   ├── graph/               Connections view
 │   ├── assistant/           Side browser service API
 │   ├── attachments/         Document storage API and previews
@@ -210,7 +211,7 @@ dace/
 │   └── styles/              Design tokens and stylesheets
 ├── src-tauri/               Rust backend
 │   ├── src/
-│   │   ├── knowledge/       Records, tags, relationships, graph
+│   │   ├── knowledge/       Records, aliases, suggestions, tags, relationships and graph
 │   │   ├── attachments/     Content-addressed document storage; Word/PowerPoint to text
 │   │   ├── reader/          Highlights, annotations, excerpts
 │   │   ├── backup/          Backup export and safe restore

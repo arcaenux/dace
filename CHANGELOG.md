@@ -10,6 +10,15 @@ and Dace uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **Note connections.** Notes suggest links from whole-word title or alias
+  mentions, shared documents, groups and highlights. Review each suggestion,
+  accept it with a relationship type, or dismiss it. Connections can show
+  suggestions as dashed lines; exact title matches can be linked automatically
+  in the optional Auto-link setting.
+- **Reader known ideas.** Turn on underlined note titles and aliases in PDF
+  pages; hover for a note preview and click to open the note beside the page.
+- **Note aliases.** Add alternate names in the note Info panel to improve
+  suggestions and Reader matches.
 - **Continuous PDF reading.** Scroll through a document as one column, with
   nearby pages rendered on demand, page-aware highlights and search jumps,
   scrollbar highlight markers, and a remembered single-page option per file.

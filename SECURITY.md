@@ -38,7 +38,8 @@ they are used in CSS.
 
 - **Local storage.** Notes, note kinds, source document links, wiki links,
   note and document tags, groups, highlights, relationships, document
-  titles/authors, reading positions and per-document PDF page view preferences are kept in a
+  titles/authors, note aliases, link suggestions and their dismissed/accepted
+  states, reading positions and per-document PDF page view preferences are kept in a
   SQLite database in Dace's data folder
   (`%APPDATA%\com.dace.app` on Windows,
   `~/.local/share/com.dace.app` on Linux). Imported documents are kept there
@@ -49,6 +50,10 @@ they are used in CSS.
   restore. It is never sent over the network.
 - **No account, no telemetry.** Dace does not send your notes, documents or
   usage data anywhere.
+- **Local link suggestions.** Titles, aliases and note text are compared in
+  the local database after saves. Reader idea matches use the locally rendered
+  PDF text layer. This adds no network requests; suggestions are stored in the
+  database and included in ordinary backups.
 - **Backups are not encrypted.** A `.dacebackup` file contains your whole
   library in readable form; keep it somewhere you trust.
 

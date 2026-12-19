@@ -203,3 +203,15 @@ Stage 4a ships; keep reading them for older backups and note files.
 - [x] Add layout and virtualization model coverage for long documents
 - [x] Record quality gates and manual desktop checks in the stage report
 - [x] Commit and push the finished stage branch
+
+## Stage 6 - Automatic link suggestions
+
+- [x] Migration 13 adds note aliases and persisted link suggestions in one transaction
+- [x] Suggest whole-word title and alias mentions outside code and existing links
+- [x] Suggest notes sharing a document, group or highlight; preserve accepted and dismissed decisions
+- [x] Show reasons beside notes, allow typed acceptance and dismissal, and draw toggleable dashed graph edges
+- [x] Add Off, Suggest and Auto-link exact title settings; recalculate in background after saves
+- [x] Add optional Reader underlines with note previews and side-pane opening
+- [x] Keep link suggestions and dismissals in backups, with export coverage
+- [x] Record quality checks and manual desktop steps in the stage report
+- [x] Commit and push the finished stage branch
