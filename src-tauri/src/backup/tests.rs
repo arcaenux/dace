@@ -2,14 +2,14 @@ use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use rusqlite::{params, Connection};
+use rusqlite::{Connection, params};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use crate::attachments::storage::AttachmentStorage;
 use crate::db::Database;
 
-use super::archive::{validate_backup, BackupManifest, BACKUP_FORMAT_VERSION};
+use super::archive::{BACKUP_FORMAT_VERSION, BackupManifest, validate_backup};
 use super::service::{create_backup_with_progress, snapshot_database};
 
 struct TempDirGuard {
@@ -37,7 +37,11 @@ impl Drop for TempDirGuard {
 fn sha256_hex_bytes(data: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(data);
-    hasher.finalize().iter().map(|b| format!("{:02x}", b)).collect()
+    hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{:02x}", b))
+        .collect()
 }
 
 fn insert_record(conn: &Connection, id: &str, title: &str, content: &str) {
@@ -118,9 +122,13 @@ fn test_empty_database_backup_and_manifest_validation() {
     let storage = AttachmentStorage::new(&attachments_dir).expect("init storage");
 
     let dest = temp.path().join("empty.dacebackup");
-    let result = create_backup_with_progress(&db, &storage, &dest, None).expect("backup should succeed");
+    let result =
+        create_backup_with_progress(&db, &storage, &dest, None).expect("backup should succeed");
 
-    assert!(Path::new(&result.archive_path).exists(), "archive file must exist");
+    assert!(
+        Path::new(&result.archive_path).exists(),
+        "archive file must exist"
+    );
     assert_eq!(result.attachment_count, 0);
     assert!(result.archive_size > 0);
 
@@ -133,7 +141,8 @@ fn test_empty_database_backup_and_manifest_validation() {
     assert!(manifest.database.size > 0);
     assert_eq!(manifest.database.sha256.len(), 64);
 
-    let db_bytes = find_entry_data(Path::new(&result.archive_path), "database/dace.db").expect("db entry");
+    let db_bytes =
+        find_entry_data(Path::new(&result.archive_path), "database/dace.db").expect("db entry");
     assert_eq!(db_bytes.len() as u64, manifest.database.size);
 }
 
@@ -143,7 +152,13 @@ fn test_database_snapshot_consistency_and_wal_committed_transactions() {
     let db_path = temp.path().join("dace.db");
     let attachments_dir = temp.path().join("attachments");
     let db = Database::init(&db_path).expect("init db");
-    let _storage = AttachmentStorage::new(&attachments_dir).expect("init storage");
+    let storage = AttachmentStorage::new(&attachments_dir).expect("init storage");
+    let attachment_bytes = b"book attachment";
+    let attachment_hash = sha256_hex_bytes(attachment_bytes);
+    let attachment_path = format!("{}/{}.pdf", &attachment_hash[..2], attachment_hash);
+    let attachment_full_path = attachments_dir.join(&attachment_path);
+    fs::create_dir_all(attachment_full_path.parent().unwrap()).expect("create attachment shard");
+    fs::write(&attachment_full_path, attachment_bytes).expect("write attachment file");
 
     {
         let conn = db.conn.lock().expect("lock db");
@@ -152,6 +167,19 @@ fn test_database_snapshot_consistency_and_wal_committed_transactions() {
         // Ensure writes are committed; WAL mode is enabled by Database::init
         conn.execute_batch("PRAGMA wal_checkpoint(PASSIVE);").ok();
         insert_record(&conn, "rec-3", "Committed C", "gamma");
+        insert_attachment_row(
+            &conn,
+            "doc-1",
+            "book.pdf",
+            "application/pdf",
+            attachment_bytes.len() as i64,
+            &attachment_hash,
+            &attachment_path,
+        );
+        conn.execute(
+            "INSERT INTO document_text (attachment_id,page,text) VALUES ('doc-1',87,'unique search phrase')",
+            [],
+        ).expect("insert rebuildable document text");
     }
 
     let snapshot_path = temp.path().join("snapshot.db");
@@ -163,9 +191,18 @@ fn test_database_snapshot_consistency_and_wal_committed_transactions() {
         .expect("count records");
     assert_eq!(count, 3, "snapshot must include committed transactions");
     let title: String = snap_conn
-        .query_row("SELECT title FROM records WHERE id='rec-3'", [], |r| r.get(0))
+        .query_row("SELECT title FROM records WHERE id='rec-3'", [], |r| {
+            r.get(0)
+        })
         .expect("read committed row");
     assert_eq!(title, "Committed C");
+    let indexed_rows: i64 = snap_conn
+        .query_row("SELECT COUNT(*) FROM document_text", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(
+        indexed_rows, 0,
+        "rebuildable document text must not be in a backup snapshot"
+    );
 
     // Live DB remains usable after snapshot
     {
@@ -174,11 +211,17 @@ fn test_database_snapshot_consistency_and_wal_committed_transactions() {
             .query_row("SELECT COUNT(*) FROM records", [], |r| r.get(0))
             .expect("live count");
         assert_eq!(live_count, 3);
+        let live_indexed_rows: i64 = conn
+            .query_row("SELECT COUNT(*) FROM document_text", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(
+            live_indexed_rows, 1,
+            "snapshot must not clear the live index"
+        );
         insert_record(&conn, "rec-4", "After Snapshot", "delta");
     }
 
     // Backup archive also contains consistent DB
-    let storage = AttachmentStorage::new(&attachments_dir).expect("init storage");
     let dest = temp.path().join("wal.dacebackup");
     create_backup_with_progress(&db, &storage, &dest, None).expect("backup");
     let db_bytes = find_entry_data(&dest, "database/dace.db").expect("db in archive");
@@ -188,7 +231,17 @@ fn test_database_snapshot_consistency_and_wal_committed_transactions() {
     let archived_count: i64 = archived_conn
         .query_row("SELECT COUNT(*) FROM records", [], |r| r.get(0))
         .expect("archived count");
-    assert_eq!(archived_count, 4, "archive snapshot should reflect committed state at backup time");
+    assert_eq!(
+        archived_count, 4,
+        "archive snapshot should reflect committed state at backup time"
+    );
+    let archived_index_rows: i64 = archived_conn
+        .query_row("SELECT COUNT(*) FROM document_text", [], |r| r.get(0))
+        .expect("archived document index count");
+    assert_eq!(
+        archived_index_rows, 0,
+        "archive must omit rebuildable document text"
+    );
 }
 
 #[test]
@@ -217,8 +270,24 @@ fn test_attachment_inclusion_sha256_verification_and_manifest_correctness() {
     {
         let conn = db.conn.lock().expect("lock");
         insert_record(&conn, "r1", "R", "C");
-        insert_attachment_row(&conn, "a1", "one.txt", "text/plain", data1.len() as i64, &hash1, &rel1);
-        insert_attachment_row(&conn, "a2", "two.bin", "application/octet-stream", data2.len() as i64, &hash2, &rel2);
+        insert_attachment_row(
+            &conn,
+            "a1",
+            "one.txt",
+            "text/plain",
+            data1.len() as i64,
+            &hash1,
+            &rel1,
+        );
+        insert_attachment_row(
+            &conn,
+            "a2",
+            "two.bin",
+            "application/octet-stream",
+            data2.len() as i64,
+            &hash2,
+            &rel2,
+        );
         conn.execute(
             "INSERT INTO record_attachments (record_id, attachment_id, created_at) VALUES ('r1','a1',?1)",
             params![chrono::Utc::now().to_rfc3339()],
@@ -232,9 +301,22 @@ fn test_attachment_inclusion_sha256_verification_and_manifest_correctness() {
     let manifest = read_archive_manifest(&dest);
     assert_eq!(manifest.totals.attachment_count, 2);
     assert_eq!(manifest.attachments.len(), 2);
-    assert_eq!(manifest.totals.attachment_bytes, (data1.len() + data2.len()) as u64);
-    assert!(manifest.attachments.iter().any(|a| a.relative_path == rel1 && a.sha256 == hash1 && a.size == data1.len() as u64));
-    assert!(manifest.attachments.iter().any(|a| a.relative_path == rel2 && a.sha256 == hash2 && a.size == data2.len() as u64));
+    assert_eq!(
+        manifest.totals.attachment_bytes,
+        (data1.len() + data2.len()) as u64
+    );
+    assert!(
+        manifest
+            .attachments
+            .iter()
+            .any(|a| a.relative_path == rel1 && a.sha256 == hash1 && a.size == data1.len() as u64)
+    );
+    assert!(
+        manifest
+            .attachments
+            .iter()
+            .any(|a| a.relative_path == rel2 && a.sha256 == hash2 && a.size == data2.len() as u64)
+    );
 
     let entry1 = find_entry_data(&dest, &format!("attachments/{}", rel1)).expect("att1 in archive");
     let entry2 = find_entry_data(&dest, &format!("attachments/{}", rel2)).expect("att2 in archive");
@@ -264,22 +346,48 @@ fn test_missing_and_corrupted_attachments_fail_backup_without_publishing_archive
 
     {
         let conn = db.conn.lock().expect("lock");
-        insert_attachment_row(&conn, "a1", "file.txt", "text/plain", data.len() as i64, &hash, &rel);
+        insert_attachment_row(
+            &conn,
+            "a1",
+            "file.txt",
+            "text/plain",
+            data.len() as i64,
+            &hash,
+            &rel,
+        );
     }
 
     // Corrupted content
     fs::write(&full, b"tampered content").expect("tamper");
     let dest_corrupt = temp.path().join("corrupt.dacebackup");
-    let err = create_backup_with_progress(&db, &storage, &dest_corrupt, None).expect_err("must fail");
-    assert!(err.to_lowercase().contains("corrupt") || err.to_lowercase().contains("checksum") || err.to_lowercase().contains("integrity"), "error should report corruption: {}", err);
-    assert!(!dest_corrupt.exists(), "failed backup must not publish archive");
+    let err =
+        create_backup_with_progress(&db, &storage, &dest_corrupt, None).expect_err("must fail");
+    assert!(
+        err.to_lowercase().contains("corrupt")
+            || err.to_lowercase().contains("checksum")
+            || err.to_lowercase().contains("integrity"),
+        "error should report corruption: {}",
+        err
+    );
+    assert!(
+        !dest_corrupt.exists(),
+        "failed backup must not publish archive"
+    );
 
     // Missing file
     fs::remove_file(&full).expect("remove");
     let dest_missing = temp.path().join("missing.dacebackup");
-    let err = create_backup_with_progress(&db, &storage, &dest_missing, None).expect_err("must fail");
-    assert!(err.to_lowercase().contains("missing"), "error should report missing file: {}", err);
-    assert!(!dest_missing.exists(), "failed backup must not publish archive");
+    let err =
+        create_backup_with_progress(&db, &storage, &dest_missing, None).expect_err("must fail");
+    assert!(
+        err.to_lowercase().contains("missing"),
+        "error should report missing file: {}",
+        err
+    );
+    assert!(
+        !dest_missing.exists(),
+        "failed backup must not publish archive"
+    );
 }
 
 #[test]
@@ -293,7 +401,15 @@ fn test_interrupted_backup_cleanup_no_published_archive() {
     // Create invalid state: attachment row points to missing file -> forces failure mid-process
     {
         let conn = db.conn.lock().expect("lock");
-        insert_attachment_row(&conn, "a1", "gone.txt", "text/plain", 5, &"00".repeat(32), "00/missing.txt");
+        insert_attachment_row(
+            &conn,
+            "a1",
+            "gone.txt",
+            "text/plain",
+            5,
+            &"00".repeat(32),
+            "00/missing.txt",
+        );
     }
 
     let dest = temp.path().join("cleanup.dacebackup");
@@ -309,7 +425,11 @@ fn test_interrupted_backup_cleanup_no_published_archive() {
             name.contains(".dacebackup.tmp-") || name.starts_with(".dace-backup-")
         })
         .collect();
-    assert!(leftovers.is_empty(), "temporary backup artifacts must be cleaned up: {:?}", leftovers);
+    assert!(
+        leftovers.is_empty(),
+        "temporary backup artifacts must be cleaned up: {:?}",
+        leftovers
+    );
 }
 
 #[test]
@@ -335,11 +455,20 @@ fn test_large_attachment_handling() {
 
     {
         let conn = db.conn.lock().expect("lock");
-        insert_attachment_row(&conn, "a-large", "large.bin", "application/octet-stream", data.len() as i64, &hash, &rel);
+        insert_attachment_row(
+            &conn,
+            "a-large",
+            "large.bin",
+            "application/octet-stream",
+            data.len() as i64,
+            &hash,
+            &rel,
+        );
     }
 
     let dest = temp.path().join("large.dacebackup");
-    let result = create_backup_with_progress(&db, &storage, &dest, None).expect("large backup should succeed");
+    let result = create_backup_with_progress(&db, &storage, &dest, None)
+        .expect("large backup should succeed");
     assert_eq!(result.attachment_count, 1);
 
     let manifest = read_archive_manifest(&dest);

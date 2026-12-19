@@ -6,6 +6,7 @@ pub mod fonts;
 pub mod knowledge;
 pub mod migration;
 pub mod reader;
+pub mod search;
 pub mod settings;
 pub mod terminal;
 pub mod vault;
@@ -238,6 +239,12 @@ pub fn run() {
             attachments::commands::delete_attachment,
             attachments::commands::read_attachment_text,
             attachments::commands::read_attachment_document_text,
+            attachments::commands::read_document_text_for_index,
+            attachments::commands::list_pending_document_indexes,
+            attachments::commands::get_document_index_progress,
+            attachments::commands::save_document_text_pages,
+            attachments::commands::complete_document_text_index,
+            attachments::commands::fail_document_text_index,
             attachments::commands::read_attachment_data_url,
             attachments::commands::read_attachment_bytes,
             attachments::commands::open_attachment_in_system,
@@ -265,7 +272,8 @@ pub fn run() {
             reader::commands::get_highlight_records,
             reader::commands::create_record_from_excerpt,
             reader::commands::get_reading_state,
-            reader::commands::save_reading_state
+            reader::commands::save_reading_state,
+            search::search_everything
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

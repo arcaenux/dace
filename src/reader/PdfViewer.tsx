@@ -77,6 +77,7 @@ interface PdfViewerProps {
   onPageTextLoaded?: (text: string, page: number) => void;
   onSpeedRead?: (text: string) => void;
   speedReadEnabled?: boolean;
+  searchText?: string;
 }
 
 interface SelectionCapture {
@@ -113,12 +114,14 @@ const PdfViewerComponent: FC<PdfViewerProps> = ({
   onPageTextLoaded,
   onSpeedRead,
   speedReadEnabled = true,
+  searchText = "",
 }) => {
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [basePageWidth, setBasePageWidth] = useState<number>(0);
   const [isScanned, setIsScanned] = useState<boolean>(false);
   const [selectionRange, setSelectionRange] = useState<SelectionCapture | null>(null);
   const [connectHighlight, setConnectHighlight] = useState<Highlight | null>(null);
+  const [textLayerRevision, setTextLayerRevision] = useState(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const pageContainerRef = useRef<HTMLDivElement>(null);
@@ -333,6 +336,7 @@ const PdfViewerComponent: FC<PdfViewerProps> = ({
             viewport,
           });
           await activeTextLayer.render();
+          if (!cancelled) setTextLayerRevision((revision) => revision + 1);
         }
       } catch (err: any) {
         if (err?.name !== "RenderingCancelledException" && !cancelled) {
@@ -350,6 +354,16 @@ const PdfViewerComponent: FC<PdfViewerProps> = ({
       activePage?.cleanup?.();
     };
   }, [pdfDoc, currentPage, scale]);
+
+  useEffect(() => {
+    const layer = textLayerRef.current;
+    if (!layer) return;
+    const terms = searchText.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    for (const span of layer.querySelectorAll<HTMLElement>("span")) {
+      const content = span.textContent?.toLocaleLowerCase() ?? "";
+      span.classList.toggle("pdf-search-match", terms.some((term) => content.includes(term)));
+    }
+  }, [searchText, currentPage, textLayerRevision]);
 
   // Fit-to-width is debounced and skipped mid-drag so resizing cannot trigger a
   // cascade of page rerenders.

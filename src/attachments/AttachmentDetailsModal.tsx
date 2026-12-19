@@ -184,6 +184,19 @@ export const AttachmentDetailsModal: FC<AttachmentDetailsModalProps> = ({
               </div>
             </div>
 
+            {details.search_text_status === "no-text" && (
+              <div className="details-field">
+                <span className="details-label">Search</span>
+                <span className="details-value">No searchable text</span>
+              </div>
+            )}
+            {details.search_text_status === "error" && (
+              <div className="details-field">
+                <span className="details-label">Search</span>
+                <span className="details-value">Text could not be indexed</span>
+              </div>
+            )}
+
             <div className="details-field">
               <span className="details-label">Cryptographic Checksum (SHA-256)</span>
               <div className="hash-row">

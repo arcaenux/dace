@@ -40,6 +40,189 @@
   font-weight: 600;
 }
 
+.dace-app .document-index-progress {
+  flex: 0 0 auto;
+  padding: 5px 14px;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-label);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.search-everything-backdrop {
+  align-items: flex-start;
+  padding: min(12vh, 90px) 20px 20px;
+}
+
+.search-everything-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, 94vw);
+  max-height: min(78vh, 760px);
+  overflow: hidden;
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-elevated);
+}
+
+.search-everything-input-row {
+  display: flex;
+  flex: 0 0 54px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+}
+
+.search-everything-input-row input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-interface);
+  font-size: 15px;
+}
+
+.search-everything-input-row input:focus-visible,
+.search-everything-close:focus-visible,
+.search-everything-result:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.search-everything-close {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.search-everything-results {
+  min-height: 110px;
+  overflow: auto;
+  padding: 8px;
+}
+
+.search-everything-empty {
+  padding: 30px 12px;
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: 13px;
+  text-align: center;
+}
+
+.search-everything-group h2 {
+  margin: 10px 8px 4px;
+  color: var(--text-muted);
+  font-family: var(--font-label);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-upper-label);
+  text-transform: uppercase;
+}
+
+.search-everything-result {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.search-everything-result.selected,
+.search-everything-result:hover {
+  border-color: var(--border-subtle);
+  background: var(--bg-surface-elevated);
+}
+
+.search-everything-result-heading {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.search-everything-result-title {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-everything-result-subtitle {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-family: var(--font-label);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-everything-result-excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-family: var(--font-text);
+  font-size: 12px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.search-everything-result-excerpt mark {
+  border-radius: 2px;
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+}
+
+.search-everything-footer {
+  display: flex;
+  flex: 0 0 34px;
+  align-items: center;
+  gap: 15px;
+  padding: 0 14px;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-label);
+  font-size: 11px;
+}
+
+.search-everything-footer span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.command-search-everything {
+  flex: 0 0 auto;
+  padding: 6px 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  font-family: var(--font-interface);
+  font-size: 11px;
+  cursor: pointer;
+}
+
 .dace-app .docs-panel-resize {
   position: absolute;
   top: 0;

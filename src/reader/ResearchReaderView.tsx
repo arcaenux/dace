@@ -51,6 +51,7 @@ interface ResearchReaderViewProps {
   collections: CollectionWithSources[];
   initialAttachmentId?: string | null;
   initialPage?: number | null;
+  initialSearchText?: string;
   /** Changes with every open request, even for the same document. */
   openRequestId: number;
   documentsLoading: boolean;
@@ -121,6 +122,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
   collections,
   initialAttachmentId,
   initialPage,
+  initialSearchText,
   openRequestId,
   documentsLoading,
   isDocumentsPanelOpen,
@@ -146,6 +148,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [currentPage, setCurrentPage] = useState<number>(initialPage || 1);
+  const [searchText, setSearchText] = useState("");
   const [totalPages, setTotalPages] = useState<number>(1);
   const [highlights, setHighlights] = useState<Highlight[]>([]);
   const [outline, setOutline] = useState<OutlineItem[]>([]);
@@ -164,6 +167,16 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
   const handledTargetRef = useRef<number | null>(null);
   const openTargetRef = useRef({ attachmentId: initialAttachmentId, page: initialPage });
   openTargetRef.current = { attachmentId: initialAttachmentId, page: initialPage };
+
+  useEffect(() => {
+    if (!initialSearchText) {
+      setSearchText("");
+      return;
+    }
+    setSearchText(initialSearchText);
+    const timeout = window.setTimeout(() => setSearchText(""), 5_000);
+    return () => window.clearTimeout(timeout);
+  }, [openRequestId, initialSearchText]);
   const hydratedAttachmentRef = useRef<string | null>(null);
   const diskHydratedIdsRef = useRef<Set<string>>(new Set());
   const sessionHydratedIdRef = useRef<string | null>(null);
@@ -906,6 +919,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
                 initialScrollTop={initialPdfScrollTop}
                 onScrollTopChange={handleDocumentScrollTop}
                 onPageTextLoaded={handlePageTextLoaded}
+                searchText={searchText}
                 onSpeedRead={handleSpeedRead}
                 speedReadEnabled={speedReadEnabled}
               />

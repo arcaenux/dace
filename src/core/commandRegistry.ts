@@ -1,5 +1,5 @@
 import type { WorkspaceIntentRequest } from "./appIntents.ts";
-import type { CommandItem, WorkspaceActivityId } from "./types.ts";
+import type { CommandItem, OverlayType, WorkspaceActivityId } from "./types.ts";
 
 export interface CommandContext {
   activeActivity: WorkspaceActivityId;
@@ -14,7 +14,7 @@ export interface CommandContext {
   enterFocusSpace: () => Promise<void>;
   exitFocusSpace: () => Promise<void>;
   toggleFocusSpace: () => Promise<void>;
-  openOverlay: (overlay: "command-palette" | "shortcut-reference" | "contextual-panel" | "quick-open" | "quick-capture") => void;
+  openOverlay: (overlay: OverlayType) => void;
   closeOverlay: () => void;
   setNotice: (message: string) => void;
 }
@@ -140,14 +140,13 @@ export function buildCommandList(ctx: CommandContext): CommandItem[] {
     },
     {
       id: "knowledge:search-records",
-      name: "Search Notes",
-      description: "Search your notes by title or content",
+      name: "Search Everything",
+      description: "Search documents, notes, highlights and document text",
       category: "Workspace",
       shortcut: "Ctrl+Shift+F",
       available: true,
       execute: () => {
-        ctx.requestIntent({ type: "search-records" });
-        ctx.closeOverlay();
+        ctx.openOverlay("global-search");
       },
     },
     {

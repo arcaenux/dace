@@ -104,8 +104,8 @@ export const ShortcutReference: FC<ShortcutReferenceProps> = ({
     },
     {
       keyCombo: "Ctrl + Shift + F",
-      description: "Search notes",
-      context: "Open the notes list and search your notes",
+      description: "Search everything",
+      context: "Search documents, notes, highlights and text inside documents",
       status: "active",
     },
     {

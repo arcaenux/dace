@@ -77,8 +77,8 @@ export const WorkspaceTopBar: FC<WorkspaceTopBarProps> = ({
           type="button"
           className="topbar-icon-btn topbar-icon-btn-quiet"
           onClick={onSearch}
-          aria-label="Search notes"
-          title="Search notes (Ctrl+Shift+F)"
+          aria-label="Search everything"
+          title="Search everything (Ctrl+Shift+F)"
           data-dismiss-ignore
           data-tauri-drag-region="false"
         >

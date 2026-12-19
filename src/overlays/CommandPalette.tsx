@@ -8,6 +8,7 @@ interface CommandPaletteProps {
   isOpen: boolean;
   onClose: () => void;
   triggerRef?: RefObject<HTMLElement | null>;
+  onSearchEverything: () => void;
 }
 
 export const CommandPalette: FC<CommandPaletteProps> = ({
@@ -15,6 +16,7 @@ export const CommandPalette: FC<CommandPaletteProps> = ({
   isOpen,
   onClose,
   triggerRef,
+  onSearchEverything,
 }) => {
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -102,6 +104,14 @@ export const CommandPalette: FC<CommandPaletteProps> = ({
             }}
             onKeyDown={handleKeyDown}
           />
+          <button
+            type="button"
+            className="command-search-everything"
+            onClick={onSearchEverything}
+            aria-label="Search everything"
+          >
+            Search everything
+          </button>
           <kbd className="command-palette-kbd">ESC to dismiss</kbd>
         </div>
 

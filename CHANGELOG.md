@@ -10,6 +10,10 @@ and Dace uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **Search everything.** `Ctrl+Shift+F` or Search in the `Ctrl+K` palette
+  finds documents, notes, highlights and comments, plus indexed document text.
+  Results open at the matching document page. A local background index resumes
+  after restart; scanned PDFs report when they have no searchable text.
 - **Four font roles.** Choose separate local fonts for the interface, reading,
   headings and code. The font picker supports search, category filters,
   recently used fonts, previews and reset-to-default controls.

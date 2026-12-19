@@ -9,6 +9,7 @@ of truth for persisted state; React calls it through named API modules.
 ```text
 WorkspaceShell
   ├── WorkspaceRail and WorkspaceTopBar
+  ├── SearchEverythingDialog (Ctrl+Shift+F and the Ctrl+K search action)
   ├── Home
   ├── Notes (KnowledgeDesk; saved activity ID stays `knowledge-desk`)
   │     ├── RecordListPanel
@@ -65,6 +66,8 @@ version. Migrations are additive and recorded in `schema_migrations`.
   `[[title]]` links separately from typed `record_relationships`.
 - `reading_state` stores the Reader position; `app_settings` stores backed-up
   application settings.
+- `document_text` stores extracted page text for local full-text search. It is
+  a derived index, excluded from backup snapshots, and rebuilt after restore.
 
 `app_settings` also stores the `extras` switches in its existing JSON settings
 object; this does not add a database migration. `lastActiveActivity` accepts
@@ -81,7 +84,8 @@ supported.
 
 Frontend persistence wrappers live in `src/knowledge/knowledgeApi.ts`,
 `src/attachments/attachmentsApi.ts`, `src/attachments/collectionsApi.ts`, and
-other named `*Api.ts` modules. Rust commands validate inputs and return
+other named `*Api.ts` modules. Document indexing and unified search wrappers
+live under `src/documents/`. Rust commands validate inputs and return
 `Result<T, String>`. Managed file paths are resolved through
 `AttachmentStorage::resolve_path`.
 

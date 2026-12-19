@@ -12,7 +12,8 @@ import { chromeStateForMode } from "../src/reader/readerLayout.ts";
 
 function makeCommandContext(
   activeActivity: "workspace" | "knowledge-desk" | "reader" = "workspace",
-  requests: WorkspaceIntentRequest[] = []
+  requests: WorkspaceIntentRequest[] = [],
+  overlays: string[] = []
 ) {
   return {
     activeActivity,
@@ -24,7 +25,7 @@ function makeCommandContext(
     enterFocusSpace: async () => {},
     exitFocusSpace: async () => {},
     toggleFocusSpace: async () => {},
-    openOverlay: () => {},
+    openOverlay: (overlay: string) => { overlays.push(overlay); },
     closeOverlay: () => {},
     setNotice: () => {},
   };
@@ -130,7 +131,8 @@ test("5. Reader toolbar stays clickable when the global top bar is hidden", () =
 
 test("6. Cross-view commands enqueue typed shell intents instead of custom events", () => {
   const requests: WorkspaceIntentRequest[] = [];
-  const commands = buildCommandList(makeCommandContext("workspace", requests));
+  const overlays: string[] = [];
+  const commands = buildCommandList(makeCommandContext("workspace", requests, overlays));
   const execute = (id: string) => {
     const command = commands.find((item) => item.id === id);
     assert.ok(command, `Expected command ${id}`);
@@ -149,13 +151,13 @@ test("6. Cross-view commands enqueue typed shell intents instead of custom event
   assert.deepEqual(requests, [
     { type: "new-record" },
     { type: "import-attachment" },
-    { type: "search-records" },
     { type: "export-backup" },
     { type: "restore-backup" },
     { type: "reader-mode", mode: "reading" },
     { type: "reader-mode", mode: "research" },
     { type: "reader-mode", mode: "writing" },
   ]);
+  assert.deepEqual(overlays, ["global-search"]);
 
   const saveRequests: WorkspaceIntentRequest[] = [];
   const deskCommands = buildCommandList(makeCommandContext("knowledge-desk", saveRequests));
@@ -190,7 +192,7 @@ test("8. WorkspaceShell is the sole intent owner and target views consume by id"
   assert.match(shell, /const consumeIntent = useCallback/);
   assert.equal((shell.match(/onConsumeIntent=\{consumeIntent\}/g) ?? []).length, 2);
   assert.match(shell, /requestIntent,\s*\n\s*onToggleNav: toggleRail/);
-  assert.match(shell, /onSearch=\{\(\) => requestIntent\(\{ type: "search-records" \}\)\}/);
+  assert.match(shell, /onSearch=\{openGlobalSearch\}/);
   assert.ok(!shell.includes('window.addEventListener("dace:export-backup"'));
   assert.ok(!shell.includes('window.addEventListener("dace:restore-backup"'));
 

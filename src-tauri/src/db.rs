@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use crate::attachments::models::title_from_file_name;
 
 /// Highest schema migration version this build knows how to open.
-pub const SCHEMA_VERSION: i64 = 10;
+pub const SCHEMA_VERSION: i64 = 11;
 
 pub struct Database {
     pub conn: Mutex<Connection>,
@@ -526,6 +526,38 @@ impl Database {
             tx.commit()?;
         }
 
+        // Migration 11: rebuildable full-text index for imported documents.
+        if current_version < 11 && target_version >= 11 {
+            let tx = conn.unchecked_transaction()?;
+            let fts_result = tx.execute_batch(
+                "CREATE VIRTUAL TABLE document_text USING fts5(
+                    attachment_id UNINDEXED,
+                    page UNINDEXED,
+                    text,
+                    tokenize = 'porter unicode61'
+                 );",
+            );
+            if fts_result.is_err() {
+                tx.execute_batch(
+                    "CREATE TABLE document_text (
+                        attachment_id TEXT NOT NULL,
+                        page INTEGER NOT NULL,
+                        text TEXT NOT NULL,
+                        PRIMARY KEY (attachment_id, page),
+                        FOREIGN KEY (attachment_id) REFERENCES attachments(id) ON DELETE CASCADE
+                     );
+                     CREATE INDEX idx_document_text_attachment_page
+                        ON document_text(attachment_id, page);",
+                )?;
+            }
+            let now = chrono::Utc::now().to_rfc3339();
+            tx.execute(
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, ?2)",
+                params![11, now],
+            )?;
+            tx.commit()?;
+        }
+
         Ok(has_fts5)
     }
 }
@@ -646,7 +678,7 @@ mod tests {
         {
             let conn = db.conn.lock().unwrap();
             assert_eq!(Database::schema_version(&conn).unwrap(), SCHEMA_VERSION);
-            assert_eq!(SCHEMA_VERSION, 10);
+            assert_eq!(SCHEMA_VERSION, 11);
 
             // Original rows survive unchanged.
             let record_title: String = conn
@@ -923,11 +955,11 @@ mod tests {
         {
             let conn = db.conn.lock().unwrap();
             Database::run_migrations_up_to(&conn, 8).expect("rerun v8 migration");
-            assert_eq!(Database::schema_version(&conn).unwrap(), 10);
+            assert_eq!(Database::schema_version(&conn).unwrap(), 11);
             let migrations: i64 = conn
                 .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
                 .unwrap();
-            assert_eq!(migrations, 10);
+            assert_eq!(migrations, 11);
             let members: i64 = conn
                 .query_row("SELECT COUNT(*) FROM collection_items", [], |r| r.get(0))
                 .unwrap();
@@ -1171,8 +1203,27 @@ mod tests {
                     .unwrap(),
                 1
             );
-            Database::run_migrations_up_to(&conn, 10).expect("apply migration 10");
-            assert_eq!(Database::schema_version(&conn).unwrap(), 10);
+            Database::run_migrations_up_to(&conn, 11).expect("apply migration 11");
+            assert_eq!(Database::schema_version(&conn).unwrap(), 11);
+            let document_text_table: (String, String) = conn
+                .query_row(
+                    "SELECT type, sql FROM sqlite_master WHERE name='document_text'",
+                    [],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .unwrap();
+            assert_eq!(document_text_table.0, "table");
+            assert!(
+                document_text_table.1.to_lowercase().contains("fts5")
+                    || document_text_table
+                        .1
+                        .to_lowercase()
+                        .contains("create table")
+            );
+            conn.execute(
+                "INSERT INTO document_text (attachment_id,page,text) VALUES ('doc-1',87,'rebuildable page text')",
+                [],
+            ).unwrap();
             let note_columns: Vec<String> = {
                 let mut stmt = conn.prepare("PRAGMA table_info(records)").unwrap();
                 stmt.query_map([], |r| r.get(1))
@@ -1220,8 +1271,8 @@ mod tests {
                 .unwrap(),
                 1
             );
-            // Migration 10 only adds note metadata and links; all realistic v5
-            // library rows remain intact after the complete v5 -> v10 upgrade.
+            // Migration 11 adds only a rebuildable search index; all realistic
+            // v5 library rows remain intact after the complete v5 -> v11 upgrade.
             assert_eq!(
                 conn.query_row("SELECT content FROM records WHERE id='note-1'", [], |r| {
                     r.get::<_, String>(0)
@@ -1296,12 +1347,13 @@ mod tests {
                     .unwrap(),
                 2
             );
-            Database::run_migrations_up_to(&conn, 10).expect("rerun migration 10");
+            Database::run_migrations_up_to(&conn, 11).expect("rerun migration 11");
+            assert_eq!(conn.query_row("SELECT text FROM document_text WHERE attachment_id='doc-1' AND CAST(page AS INTEGER)=87", [], |r| r.get::<_, String>(0)).unwrap(), "rebuildable page text");
             assert_eq!(
                 conn.query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r
                     .get::<_, i64>(0))
                     .unwrap(),
-                10
+                11
             );
             assert_eq!(
                 conn.query_row("SELECT COUNT(*) FROM records", [], |r| r.get::<_, i64>(0))

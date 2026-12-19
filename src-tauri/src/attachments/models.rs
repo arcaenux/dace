@@ -69,6 +69,28 @@ pub struct AttachmentDetails {
     pub file_exists: bool,
     pub integrity_ok: bool,
     pub associated_records: Vec<String>,
+    pub search_text_status: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DocumentTextPage {
+    pub page: i32,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DocumentIndexCandidate {
+    pub attachment_id: String,
+    pub file_name: String,
+    pub mime_type: String,
+    pub next_page: i32,
+    pub is_pdf: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DocumentIndexProgress {
+    pub completed: i64,
+    pub total: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

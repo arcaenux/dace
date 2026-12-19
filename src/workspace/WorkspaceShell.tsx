@@ -29,6 +29,9 @@ import type { NoticeAction, ShowNotice } from "../core/notices.ts";
 import { hideAssistant, onSideBrowserShortcut } from "../assistant/assistantApi";
 import type { ImportOutcome } from "../attachments/importFlow.ts";
 import { useDocumentsLibrary } from "../documents/useDocumentsLibrary.ts";
+import { indexPendingDocuments } from "../documents/documentTextIndexer.ts";
+import { SearchEverythingDialog } from "../documents/SearchEverythingDialog.tsx";
+import type { DocumentIndexUiProgress, SearchResult } from "../documents/documentTextApi.ts";
 import { DocumentsPanel } from "../documents/DocumentsPanel.tsx";
 import { collectionPath } from "../documents/documentTree.ts";
 import {
@@ -101,8 +104,14 @@ export const WorkspaceShell: FC = () => {
   const [readerTarget, setReaderTarget] = useState<{
     attachmentId: string;
     pageNumber?: number | null;
+    searchText?: string;
     requestId: number;
   } | null>(null);
+  const [indexProgress, setIndexProgress] = useState<DocumentIndexUiProgress>({
+    completed: 0,
+    total: 0,
+    active: false,
+  });
   const readerRequestRef = useRef(0);
   const [activeDocumentId, setActiveDocumentId] = useState<string | null>(null);
   const [readerChrome, setReaderChrome] = useState<ReaderChromeState>({
@@ -317,6 +326,17 @@ export const WorkspaceShell: FC = () => {
     reload: reloadDocuments,
   } = useDocumentsLibrary(handleDocumentsError);
 
+  const documentIdsKey = documents.map((document) => document.id).join("|");
+  useEffect(() => {
+    if (documentsLoading || !isTauriEnvironment()) return;
+    const controller = new AbortController();
+    void indexPendingDocuments(controller.signal, setIndexProgress).catch((error) => {
+      console.error("[Dace] Document text indexing stopped:", error);
+      setIndexProgress((current) => ({ ...current, active: false }));
+    });
+    return () => controller.abort();
+  }, [documentsLoading, documentIdsKey]);
+
   // Positions saved while reading show up as soon as these views do.
   useEffect(() => {
     if (activeActivity !== "library" && activeActivity !== "workspace") return;
@@ -426,9 +446,9 @@ export const WorkspaceShell: FC = () => {
 
   /** Opens a document in the Reader: at `pageNumber`, or where reading stopped. */
   const openInReader = useCallback(
-    (attachmentId: string, pageNumber?: number | null) => {
+    (attachmentId: string, pageNumber?: number | null, searchText?: string) => {
       readerRequestRef.current += 1;
-      setReaderTarget({ attachmentId, pageNumber, requestId: readerRequestRef.current });
+      setReaderTarget({ attachmentId, pageNumber, searchText, requestId: readerRequestRef.current });
       selectActivity("reader");
     },
     [selectActivity]
@@ -437,6 +457,18 @@ export const WorkspaceShell: FC = () => {
     (attachmentId: string) => openInReader(attachmentId),
     [openInReader]
   );
+
+  const openSearchResult = useCallback((result: SearchResult, query: string) => {
+    setActiveOverlay(null);
+    if (result.category === "notes") {
+      setSelectedDeskRecordId(result.id);
+      selectActivity("knowledge-desk");
+      return;
+    }
+    if (result.attachment_id) {
+      openInReader(result.attachment_id, result.page_number, query);
+    }
+  }, [openInReader, selectActivity]);
 
   const importToLibrary = useCallback(
     async (groupId: string | null, load: () => Promise<ImportOutcome>) => {
@@ -745,6 +777,7 @@ export const WorkspaceShell: FC = () => {
 
   const closeOverlay = useCallback(() => setActiveOverlay(null), []);
   const openOverlay = useCallback((overlay: OverlayType) => setActiveOverlay(overlay), []);
+  const openGlobalSearch = useCallback(() => setActiveOverlay("global-search"), []);
 
   const toggleRail = useCallback(() => {
     if (isRailSuppressed) {
@@ -820,6 +853,7 @@ export const WorkspaceShell: FC = () => {
     onToggleColorMode: toggleColorMode,
     onToggleAssistant: settings.extras.sideBrowser ? toggleAssistant : undefined,
     onToggleDocuments: toggleDocumentsPanel,
+    onOpenSearch: openGlobalSearch,
   });
 
   const deskIntent = intentQueue.find(isTargetedKnowledgeDeskIntent) ?? null;
@@ -853,7 +887,7 @@ export const WorkspaceShell: FC = () => {
         colorMode={settings.appearance.colorMode}
         onToggleColorMode={toggleColorMode}
         onOpenCommands={() => openOverlay("command-palette")}
-        onSearch={() => requestIntent({ type: "search-records" })}
+        onSearch={openGlobalSearch}
         commandsTriggerRef={commandsTriggerRef}
         onOpenExtras={() => {
           setSettingsInitialSection("extras");
@@ -885,6 +919,7 @@ export const WorkspaceShell: FC = () => {
         {isPanelShown && (
           <DocumentsPanel
             {...explorerProps}
+            indexingProgress={indexProgress}
             onClose={closeDocumentsPanel}
             onOpenLibrary={() => selectActivity("library")}
           />
@@ -951,6 +986,7 @@ export const WorkspaceShell: FC = () => {
                 <ResearchReaderView
                   initialAttachmentId={readerTarget?.attachmentId}
                   initialPage={readerTarget?.pageNumber}
+                  initialSearchText={readerTarget?.searchText}
                   openRequestId={readerTarget?.requestId ?? 0}
                   documents={documents}
                   documentsLoading={documentsLoading}
@@ -1058,6 +1094,13 @@ export const WorkspaceShell: FC = () => {
         isOpen={activeOverlay === "command-palette"}
         onClose={closeOverlay}
         triggerRef={commandsTriggerRef}
+        onSearchEverything={openGlobalSearch}
+      />
+
+      <SearchEverythingDialog
+        isOpen={activeOverlay === "global-search"}
+        onClose={closeOverlay}
+        onSelectResult={openSearchResult}
       />
 
       <ShortcutReference

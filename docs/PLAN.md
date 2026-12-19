@@ -179,3 +179,16 @@ Stage 4a ships; keep reading them for older backups and note files.
 - [x] Replace font selects with searchable, filtered, virtualized native-font pickers
 - [x] Add settings, picker model and stylesheet role checks
 - [x] Stage report and quality checks recorded
+
+## Stage 5a - Search everything
+
+- [x] Migration 11 adds the rebuildable `document_text` index with LIKE fallback
+- [x] Background indexing handles PDF pages and supported text/Office files,
+      resumes in batches, and reports progress in the documents panel
+- [x] Scanned PDFs and indexing failures are shown in document Info
+- [x] Index rows are deleted with documents and excluded from backup snapshots
+- [x] One keyboard-accessible search opens from Ctrl+Shift+F and Ctrl+K,
+      groups documents, notes, highlights and inside-document matches
+- [x] Document results open the Reader at the matching page with a brief mark
+- [x] Run all Stage 5a checks and record outcomes in the stage report
+- [x] Commit and push the finished stage branch

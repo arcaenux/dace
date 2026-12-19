@@ -65,6 +65,10 @@ folder you can choose. There is no account, no subscription and no telemetry.
   at once from the picker or by dropping them onto the window. A summary notice
   reports what was imported, skipped as a duplicate, or failed, and offers to
   open the first imported document.
+- **Search everything.** Press `Ctrl+Shift+F`, or choose Search Everything
+  from `Ctrl+K`, to search documents, notes, highlights and comments, and text
+  inside supported documents. Document text is indexed locally in the
+  background and the index is rebuilt after restoring a backup.
 
 Dace's own data folder is `%APPDATA%\com.dace.app` on Windows and
 `~/.local/share/com.dace.app` on Linux.
@@ -100,7 +104,7 @@ Dace works offline. It only goes online to:
 | `Ctrl+O` | Import a document |
 | `Ctrl+P` | Open a document by name |
 | `Ctrl+Shift+E` | Show or hide the documents panel |
-| `Ctrl+Shift+F` | Search notes |
+| `Ctrl+Shift+F` | Search documents, notes, highlights and document text |
 | `Ctrl+Shift+N` or `Cmd+Shift+N` | Quick capture a line to Inbox |
 | `Ctrl+Shift+A` | Show or hide the Side browser (when enabled) |
 | `Ctrl+Shift+L` | Switch light / dark mode |
