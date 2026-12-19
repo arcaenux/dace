@@ -68,5 +68,6 @@ No real Dace library or vault was opened.
 - Base includes the Stage 5a merge into `main`.
 - Commits:
   - `6a832b1 feat(reader): add virtualized continuous PDF scroll`
-  - Docs commit follows.
-- Push status will be recorded after pushing the stage branch.
+  - `3fda9fc docs(reader): record Stage 5b continuous scroll`
+- Pushed to `origin/feat/stage-5b-continuous-scroll`.
+- No merge request or `main`-branch merge was made.
