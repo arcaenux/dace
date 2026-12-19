@@ -10,6 +10,7 @@ export interface ReaderSessionState {
   drawerTab: ReaderDrawerTab;
   selectedHighlightId: string | null;
   scrollTop: number;
+  continuousScroll: boolean;
   writingScrollTop: number;
   /** Per-document layout choice restored from disk; null uses the app default. */
   layout: ReaderMode | null;
@@ -22,6 +23,7 @@ const DEFAULT_SESSION: ReaderSessionState = {
   drawerTab: "highlights",
   selectedHighlightId: null,
   scrollTop: 0,
+  continuousScroll: true,
   writingScrollTop: 0,
   layout: null,
 };
@@ -81,6 +83,7 @@ export function normalizeReaderSession(
     selectedHighlightId:
       typeof value.selectedHighlightId === "string" ? value.selectedHighlightId : null,
     scrollTop: Number.isFinite(value.scrollTop) ? Math.max(0, value.scrollTop as number) : 0,
+    continuousScroll: typeof value.continuousScroll === "boolean" ? value.continuousScroll : true,
     writingScrollTop: Number.isFinite(value.writingScrollTop)
       ? Math.max(0, value.writingScrollTop as number)
       : 0,

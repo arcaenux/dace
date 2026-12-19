@@ -23,6 +23,7 @@ import {
   type PassageRect,
 } from "./readerSelection.ts";
 import { pdfItemsToText } from "./speedRead.ts";
+import { ContinuousPdfViewer } from "./ContinuousPdfViewer.tsx";
 
 // Configure workerSrc — this deliberately preserves the existing worker setup.
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
@@ -49,7 +50,7 @@ export function pdfSourceFromDataUrl(url: string): string | { data: Uint8Array }
   return { data: bytes };
 }
 
-interface PdfViewerProps {
+export interface PdfViewerProps {
   pdfBytes: Uint8Array | null;
   attachmentId: string;
   documentTitle: string;
@@ -78,6 +79,8 @@ interface PdfViewerProps {
   onSpeedRead?: (text: string) => void;
   speedReadEnabled?: boolean;
   searchText?: string;
+  continuousScroll: boolean;
+  onContinuousScrollChange: (continuous: boolean) => void;
 }
 
 interface SelectionCapture {
@@ -86,7 +89,7 @@ interface SelectionCapture {
   toolbarPos: { top: number; left: number };
 }
 
-const PdfViewerComponent: FC<PdfViewerProps> = ({
+const SinglePagePdfViewer: FC<PdfViewerProps> = ({
   pdfBytes,
   attachmentId,
   documentTitle,
@@ -716,5 +719,12 @@ const PdfViewerComponent: FC<PdfViewerProps> = ({
     </div>
   );
 };
+
+const PdfViewerComponent: FC<PdfViewerProps> = (props) =>
+  props.continuousScroll ? (
+    <ContinuousPdfViewer {...props} />
+  ) : (
+    <SinglePagePdfViewer {...props} />
+  );
 
 export const PdfViewer = memo(PdfViewerComponent);

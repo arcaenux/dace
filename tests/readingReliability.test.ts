@@ -36,6 +36,7 @@ function readingDraft(
     zoom: 1,
     fit_width: true,
     scroll_top: 0,
+    continuous_scroll: true,
     layout: "research",
     ...overrides,
   };
@@ -228,6 +229,7 @@ test("6. Persisted reading state maps to normalized session fields", () => {
     zoom: 99,
     fit_width: false,
     scroll_top: 230.5,
+    continuous_scroll: false,
     layout: "writing",
     updated_at: "2026-01-01T00:00:00.000Z",
   });
@@ -236,6 +238,7 @@ test("6. Persisted reading state maps to normalized session fields", () => {
     zoom: 2.5,
     fitWidth: false,
     scrollTop: 230.5,
+    continuousScroll: false,
     layout: "writing",
   });
   assert.equal(readingStateToSessionPatch(null), null);

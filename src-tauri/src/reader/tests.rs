@@ -309,6 +309,7 @@ mod tests {
                     zoom: 1.75,
                     fit_width: false,
                     scroll_top: 812.5,
+                    continuous_scroll: false,
                     layout: "research".to_string(),
                 },
             )
@@ -317,6 +318,7 @@ mod tests {
             assert_eq!(saved.zoom, 1.75);
             assert!(!saved.fit_width);
             assert_eq!(saved.scroll_top, 812.5);
+            assert!(!saved.continuous_scroll);
             assert_eq!(saved.layout, "research");
 
             // Invalid values must be rejected rather than persisted.
@@ -327,6 +329,7 @@ mod tests {
                     zoom: 1.0,
                     fit_width: true,
                     scroll_top: 0.0,
+                    continuous_scroll: true,
                     layout: "reading".into(),
                 },
                 SaveReadingStateInput {
@@ -335,6 +338,7 @@ mod tests {
                     zoom: f64::NAN,
                     fit_width: true,
                     scroll_top: 0.0,
+                    continuous_scroll: true,
                     layout: "reading".into(),
                 },
                 SaveReadingStateInput {
@@ -343,6 +347,7 @@ mod tests {
                     zoom: 0.05,
                     fit_width: true,
                     scroll_top: 0.0,
+                    continuous_scroll: true,
                     layout: "writing".into(),
                 },
                 SaveReadingStateInput {
@@ -351,6 +356,7 @@ mod tests {
                     zoom: 1.0,
                     fit_width: true,
                     scroll_top: -1.0,
+                    continuous_scroll: true,
                     layout: "writing".into(),
                 },
                 SaveReadingStateInput {
@@ -359,6 +365,7 @@ mod tests {
                     zoom: 1.0,
                     fit_width: true,
                     scroll_top: 0.0,
+                    continuous_scroll: true,
                     layout: "split".into(),
                 },
             ] {
@@ -373,6 +380,7 @@ mod tests {
                         zoom: 1.0,
                         fit_width: true,
                         scroll_top: 0.0,
+                        continuous_scroll: true,
                         layout: "reading".into(),
                     },
                 )
@@ -391,6 +399,7 @@ mod tests {
             assert_eq!(loaded.zoom, 1.75);
             assert!(!loaded.fit_width);
             assert_eq!(loaded.scroll_top, 812.5);
+            assert!(!loaded.continuous_scroll);
             assert_eq!(loaded.layout, "research");
 
             conn.execute("DELETE FROM attachments WHERE id = ?1", params![att_id])

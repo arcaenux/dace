@@ -10,6 +10,9 @@ and Dace uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **Continuous PDF reading.** Scroll through a document as one column, with
+  nearby pages rendered on demand, page-aware highlights and search jumps,
+  scrollbar highlight markers, and a remembered single-page option per file.
 - **Search everything.** `Ctrl+Shift+F` or Search in the `Ctrl+K` palette
   finds documents, notes, highlights and comments, plus indexed document text.
   Results open at the matching document page. A local background index resumes

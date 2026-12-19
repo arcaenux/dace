@@ -192,3 +192,14 @@ Stage 4a ships; keep reading them for older backups and note files.
 - [x] Document results open the Reader at the matching page with a brief mark
 - [x] Run all Stage 5a checks and record outcomes in the stage report
 - [x] Commit and push the finished stage branch
+
+## Stage 5b - Continuous PDF scroll
+
+- [x] Show PDF pages in a virtualized continuous column with stable page slots
+- [x] Preserve page number, exact scroll offset and per-document page view
+- [x] Keep PDF text selection, highlights, search jumps and Speed Read page-aware
+- [x] Mark highlights in the scrollbar and track the page with most visible area
+- [x] Add migration 12 for the continuous/single page preference
+- [x] Add layout and virtualization model coverage for long documents
+- [x] Record quality gates and manual desktop checks in the stage report
+- [x] Commit and push the finished stage branch

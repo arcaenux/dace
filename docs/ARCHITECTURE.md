@@ -64,8 +64,10 @@ version. Migrations are additive and recorded in `schema_migrations`.
   `records.source_id` links Reader notes to attachments while their legacy
   `reader-note:<id>` tags remain for compatibility. `note_links` stores parsed
   `[[title]]` links separately from typed `record_relationships`.
-- `reading_state` stores the Reader position; `app_settings` stores backed-up
-  application settings.
+- `reading_state` stores the Reader page, exact scroll offset, zoom, layout and
+  per-document PDF view choice (`continuous_scroll`); `app_settings` stores
+  backed-up application settings. Migration 12 adds the view choice, defaulting
+  existing readers to continuous pages.
 - `document_text` stores extracted page text for local full-text search. It is
   a derived index, excluded from backup snapshots, and rebuilt after restore.
 
@@ -88,6 +90,13 @@ other named `*Api.ts` modules. Document indexing and unified search wrappers
 live under `src/documents/`. Rust commands validate inputs and return
 `Result<T, String>`. Managed file paths are resolved through
 `AttachmentStorage::resolve_path`.
+
+PDF reading uses `PdfViewer` to select continuous or single-page presentation.
+`ContinuousPdfViewer` measures page dimensions, keeps lightweight page slots
+for the complete document and mounts canvas/text layers only near the viewport.
+`pdfVirtualization.ts` owns page geometry, visible-range overscan and current
+page selection. Reading position remains in `reading_state`; highlight anchors
+stay page-relative so selection and navigation work in either presentation.
 
 ## Extras
 
