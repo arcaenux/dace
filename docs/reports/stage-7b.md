@@ -51,7 +51,7 @@
 
 - The desktop app and real user library were not opened. The model download, checksum failure/retry path, cross-OS ONNX loading, desktop progress presentation, full manual acceptance scenarios, light/dark appearance and window-size range remain unverified by hand.
 - Automated tests used temporary/in-memory databases and did not download or execute the model. No note content was sent over the network during development.
-- The model SHA-256 is `afdb6f1a0e45b715d0bb9b11772f032c399babd23bfc31fed1c170afc848bdb1`; the source is `Xenova/all-MiniLM-L6-v2/onnx/model_quantized.onnx` on Hugging Face. The model is Apache-2.0. Direct crates are fastembed 6.0.2 (Apache-2.0) and sqlite-vec 0.1.9 (MIT/Apache-2.0).
+- The model SHA-256 is `afdb6f1a0e45b715d0bb9b11772f032c399babd23bfc31fed1c170afc848bdb1`; the source is [Xenova/all-MiniLM-L6-v2/onnx/model_quantized.onnx](https://huggingface.co/Xenova/all-MiniLM-L6-v2/blob/main/onnx/model_quantized.onnx) on Hugging Face. The model is Apache-2.0. Direct crates are [fastembed 6.0.2](https://crates.io/crates/fastembed/6.0.2) (Apache-2.0) and [sqlite-vec 0.1.9](https://crates.io/crates/sqlite-vec/0.1.9) (MIT/Apache-2.0).
 - The user's instruction authorized Stage 7b to proceed before Stage 7a was confirmed merged remotely. The initial remote status check was blocked, so the remote merge state remains unverified. The branch was based on local Stage 7a commit `28e69fe` and therefore includes that local history. Approved push access later succeeded.
 
 ## 7. Branch, commits and push
@@ -61,4 +61,5 @@
   - `6bb880c feat(semantic): add local meaning search and related links`
   - `docs(stage-7b): record final checks and push status`
   - `docs(stage-7b): clarify remote prerequisite status`
+  - `docs(stage-7b): cite model and dependency licences`
 - Push: yes, `origin/feat/stage-7b-semantic-links`.
