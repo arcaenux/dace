@@ -17,6 +17,7 @@ export interface ReadingState {
   zoom: number;
   fit_width: boolean;
   scroll_top: number;
+  continuous_scroll: boolean;
   layout: string;
   updated_at: string;
 }
@@ -27,6 +28,7 @@ export interface SaveReadingStateInput {
   zoom: number;
   fit_width: boolean;
   scroll_top: number;
+  continuous_scroll: boolean;
   layout: ReaderMode;
 }
 
@@ -324,6 +326,9 @@ export async function saveReadingState(
   if (!Number.isFinite(input.scroll_top) || input.scroll_top < 0) {
     throw new Error("Reading scroll position must be a finite non-negative number");
   }
+  if (typeof input.continuous_scroll !== "boolean") {
+    throw new Error("Continuous scroll preference must be a boolean");
+  }
   if (!isReaderMode(input.layout)) {
     throw new Error("Unknown reader layout");
   }
@@ -334,6 +339,7 @@ export async function saveReadingState(
     zoom: input.zoom,
     fit_width: Boolean(input.fit_width),
     scroll_top: input.scroll_top,
+    continuous_scroll: input.continuous_scroll,
     layout: input.layout,
     updated_at: new Date().toISOString(),
   };

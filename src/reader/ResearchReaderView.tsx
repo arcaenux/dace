@@ -74,6 +74,7 @@ interface ReadingSnapshot {
   zoom: number;
   fit_width: boolean;
   scroll_top: number;
+  continuous_scroll: boolean;
   layout: ReaderMode;
 }
 
@@ -84,6 +85,7 @@ function readingSnapshotKey(attachmentId: string, snapshot: ReadingSnapshot): st
     snapshot.zoom,
     snapshot.fit_width ? 1 : 0,
     snapshot.scroll_top,
+    snapshot.continuous_scroll ? 1 : 0,
     snapshot.layout,
   ].join("|");
 }
@@ -162,6 +164,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
   const [connectHighlight, setConnectHighlight] = useState<Highlight | null>(null);
   const [zoom, setZoom] = useState<number>(1);
   const [fitWidth, setFitWidth] = useState<boolean>(true);
+  const [continuousScroll, setContinuousScroll] = useState(true);
   const [annotationType, setAnnotationType] = useState<Highlight["highlight_type"] | null>(null);
 
   const handledTargetRef = useRef<number | null>(null);
@@ -192,6 +195,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
     zoom: 1,
     fit_width: true,
     scroll_top: 0,
+    continuous_scroll: true,
     layout: "research",
   });
   const handledIntentIdsRef = useRef<Set<string>>(new Set());
@@ -215,6 +219,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
     zoom,
     fit_width: fitWidth,
     scroll_top: scrollTopRef.current,
+    continuous_scroll: continuousScroll,
     layout: layout.mode,
   };
 
@@ -231,6 +236,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
       zoom: snapshot.zoom,
       fit_width: snapshot.fit_width,
       scroll_top: snapshot.scroll_top,
+      continuous_scroll: snapshot.continuous_scroll,
       layout: snapshot.layout,
     });
   }, []);
@@ -298,6 +304,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
       setDrawerTab(session.drawerTab);
       setSelectedHighlightId(session.selectedHighlightId);
       setInitialPdfScrollTop(session.scrollTop);
+      setContinuousScroll(session.continuousScroll);
       scrollTopRef.current = session.scrollTop;
       initialWritingScrollTopRef.current = session.writingScrollTop;
     };
@@ -313,6 +320,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
         zoom: session.zoom,
         fit_width: session.fitWidth,
         scroll_top: scrollTopRef.current,
+        continuous_scroll: session.continuousScroll,
         layout: mode,
       });
     };
@@ -353,6 +361,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
             zoom: finalSession.zoom,
             fitWidth: finalSession.fitWidth,
             scrollTop: finalSession.scrollTop,
+            continuousScroll: finalSession.continuousScroll,
             layout: finalSession.layout,
           });
           applySessionValues(finalSession);
@@ -396,6 +405,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
       fitWidth,
       drawerTab,
       selectedHighlightId,
+      continuousScroll,
       layout: layout.mode,
     });
   }, [
@@ -405,6 +415,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
     fitWidth,
     drawerTab,
     selectedHighlightId,
+    continuousScroll,
     layout.mode,
   ]);
 
@@ -417,6 +428,7 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
     currentPage,
     zoom,
     fitWidth,
+    continuousScroll,
     layout.mode,
     scheduleCurrentReadingState,
   ]);
@@ -689,6 +701,24 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
     [totalPages]
   );
 
+  const handleContinuousScrollChange = useCallback((continuous: boolean) => {
+    if (continuous === continuousScroll) return;
+    setContinuousScroll(continuous);
+    scrollTopRef.current = 0;
+    setInitialPdfScrollTop(0);
+    const attachmentId = activeAttachmentIdRef.current;
+    if (attachmentId) {
+      saveReaderSession(attachmentId, { continuousScroll: continuous, scrollTop: 0 });
+    }
+    readingSnapshotRef.current = {
+      ...readingSnapshotRef.current,
+      continuous_scroll: continuous,
+      scroll_top: 0,
+    };
+    lastScheduledReadingStateKeyRef.current = "";
+    scheduleCurrentReadingState();
+  }, [continuousScroll, scheduleCurrentReadingState]);
+
   const handleZoomChange = useCallback((next: number) => {
     setZoom(Math.min(2.5, Math.max(0.6, +next.toFixed(2))));
   }, []);
@@ -831,6 +861,8 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
             currentPage={currentPage}
             totalPages={totalPages}
             onPageChange={handlePageChange}
+            continuousScroll={continuousScroll}
+            onContinuousScrollChange={handleContinuousScrollChange}
             zoom={zoom}
             onZoomChange={(next) => {
               handleZoomChange(next);
@@ -922,6 +954,8 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
                 searchText={searchText}
                 onSpeedRead={handleSpeedRead}
                 speedReadEnabled={speedReadEnabled}
+                continuousScroll={continuousScroll}
+                onContinuousScrollChange={handleContinuousScrollChange}
               />
             ) : (
               <div className="reader-surface-state">

@@ -553,3 +553,88 @@
   vertical-align: top;
 }
 .fmt-table th { color: var(--text-bright); background: var(--bg-surface-elevated); font-weight: 600; }
+
+/* Virtualized continuous PDF surface */
+.reader-viewport.pdf-continuous-viewport {
+  display: block;
+  padding: 20px 30px 24px 16px;
+  overflow: auto;
+  overflow-anchor: none;
+}
+.pdf-continuous-surface {
+  position: relative;
+  margin: 0 auto;
+  min-width: 100%;
+}
+.pdf-continuous-slot {
+  position: absolute;
+  left: 50%;
+  display: flex;
+  justify-content: center;
+  transform: translateX(-50%);
+}
+.pdf-page-container.pdf-continuous-page {
+  flex: 0 0 auto;
+  margin: 0;
+  overflow: hidden;
+}
+.pdf-page-scanned-label {
+  position: absolute;
+  z-index: 3;
+  top: 8px;
+  right: 8px;
+  padding: 3px 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  font-family: var(--font-label);
+  font-size: 11px;
+  pointer-events: none;
+}
+.pdf-page-loading {
+  padding: 24px;
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: 13px;
+  text-align: center;
+}
+.pdf-highlight-scrollbar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  width: 0;
+  height: 0;
+  margin-left: auto;
+  pointer-events: none;
+}
+.pdf-highlight-scrollbar-track {
+  position: absolute;
+  top: 8px;
+  right: -18px;
+  width: 14px;
+  height: min(68vh, 720px);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--bg-surface-elevated) 50%, transparent);
+  pointer-events: none;
+}
+.pdf-highlight-scrollbar-marker {
+  position: absolute;
+  left: 2px;
+  width: 10px;
+  height: 7px;
+  padding: 0;
+  border: 1px solid var(--border-medium);
+  border-radius: 3px;
+  background: var(--accent-primary);
+  transform: translateY(-50%);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.pdf-highlight-scrollbar-marker.type-question { background: var(--status-warning); }
+.pdf-highlight-scrollbar-marker.type-insight { background: var(--status-success); }
+.pdf-highlight-scrollbar-marker.type-definition { background: var(--accent-secondary); }
+.pdf-highlight-scrollbar-marker:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}

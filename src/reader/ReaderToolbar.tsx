@@ -38,6 +38,8 @@ interface ReaderToolbarProps {
   currentPage: number;
   totalPages: number;
   onPageChange: (page: number) => void;
+  continuousScroll: boolean;
+  onContinuousScrollChange: (continuous: boolean) => void;
   zoom: number;
   onZoomChange: (zoom: number) => void;
   annotationType: HighlightType | null;
@@ -71,6 +73,8 @@ export const ReaderToolbar: FC<ReaderToolbarProps> = ({
   currentPage,
   totalPages,
   onPageChange,
+  continuousScroll,
+  onContinuousScrollChange,
   zoom,
   onZoomChange,
   annotationType,
@@ -298,6 +302,28 @@ export const ReaderToolbar: FC<ReaderToolbarProps> = ({
                     <ZoomIn size={14} />
                   </button>
                 </div>
+                <div className="reader-popover-divider" />
+                <div className="reader-popover-title">PDF page view</div>
+                <button
+                  className={`reader-popover-item ${continuousScroll ? "active" : ""}`}
+                  aria-pressed={continuousScroll}
+                  onClick={() => {
+                    onContinuousScrollChange(true);
+                    setIsOverflowOpen(false);
+                  }}
+                >
+                  Continuous pages
+                </button>
+                <button
+                  className={`reader-popover-item ${!continuousScroll ? "active" : ""}`}
+                  aria-pressed={!continuousScroll}
+                  onClick={() => {
+                    onContinuousScrollChange(false);
+                    setIsOverflowOpen(false);
+                  }}
+                >
+                  Single page
+                </button>
                 <div className="reader-popover-divider" />
                 <button
                   className="reader-popover-action"

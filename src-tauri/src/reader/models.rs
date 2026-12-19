@@ -86,6 +86,7 @@ pub struct ReadingState {
     pub zoom: f64,
     pub fit_width: bool,
     pub scroll_top: f64,
+    pub continuous_scroll: bool,
     pub layout: String,
     pub updated_at: String,
 }
@@ -97,5 +98,6 @@ pub struct SaveReadingStateInput {
     pub zoom: f64,
     pub fit_width: bool,
     pub scroll_top: f64,
+    pub continuous_scroll: bool,
     pub layout: String,
 }

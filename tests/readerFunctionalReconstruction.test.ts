@@ -168,6 +168,7 @@ test("6. Reader session preserves page, zoom, scroll and drawer state", () => {
     drawerTab: "outline",
     selectedHighlightId: "hl-9",
     scrollTop: 480,
+    continuousScroll: false,
     writingScrollTop: 90,
   });
   const restored = normalizeReaderSession(getReaderSession("att-session"));
@@ -177,6 +178,7 @@ test("6. Reader session preserves page, zoom, scroll and drawer state", () => {
   assert.equal(restored.drawerTab, "outline");
   assert.equal(restored.selectedHighlightId, "hl-9");
   assert.equal(restored.scrollTop, 480);
+  assert.equal(restored.continuousScroll, false);
   assert.equal(restored.writingScrollTop, 90);
 
   const clamped = normalizeReaderSession({ currentPage: -3, zoom: 99, drawerTab: "bad" as never });

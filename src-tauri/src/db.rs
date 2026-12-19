@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use crate::attachments::models::title_from_file_name;
 
 /// Highest schema migration version this build knows how to open.
-pub const SCHEMA_VERSION: i64 = 11;
+pub const SCHEMA_VERSION: i64 = 12;
 
 pub struct Database {
     pub conn: Mutex<Connection>,
@@ -558,6 +558,21 @@ impl Database {
             tx.commit()?;
         }
 
+        // Migration 12: persist the Reader's per-document PDF page mode.
+        if current_version < 12 && target_version >= 12 {
+            let tx = conn.unchecked_transaction()?;
+            tx.execute_batch(
+                "ALTER TABLE reading_state ADD COLUMN continuous_scroll INTEGER NOT NULL DEFAULT 1
+                    CHECK (continuous_scroll IN (0, 1));",
+            )?;
+            let now = chrono::Utc::now().to_rfc3339();
+            tx.execute(
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, ?2)",
+                params![12, now],
+            )?;
+            tx.commit()?;
+        }
+
         Ok(has_fts5)
     }
 }
@@ -678,7 +693,7 @@ mod tests {
         {
             let conn = db.conn.lock().unwrap();
             assert_eq!(Database::schema_version(&conn).unwrap(), SCHEMA_VERSION);
-            assert_eq!(SCHEMA_VERSION, 11);
+            assert_eq!(SCHEMA_VERSION, 12);
 
             // Original rows survive unchanged.
             let record_title: String = conn
@@ -764,7 +779,8 @@ mod tests {
                     "fit_width",
                     "scroll_top",
                     "layout",
-                    "updated_at"
+                    "updated_at",
+                    "continuous_scroll"
                 ]
             );
 
@@ -955,11 +971,11 @@ mod tests {
         {
             let conn = db.conn.lock().unwrap();
             Database::run_migrations_up_to(&conn, 8).expect("rerun v8 migration");
-            assert_eq!(Database::schema_version(&conn).unwrap(), 11);
+            assert_eq!(Database::schema_version(&conn).unwrap(), 12);
             let migrations: i64 = conn
                 .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
                 .unwrap();
-            assert_eq!(migrations, 11);
+            assert_eq!(migrations, 12);
             let members: i64 = conn
                 .query_row("SELECT COUNT(*) FROM collection_items", [], |r| r.get(0))
                 .unwrap();
@@ -974,8 +990,8 @@ mod tests {
     }
 
     #[test]
-    fn migration_10_adds_note_model_after_stepwise_v5_upgrade_and_preserves_rows() {
-        let temp = TempDirGuard::new("migration10");
+    fn migration_12_preserves_v5_rows_and_defaults_reader_to_continuous_scroll() {
+        let temp = TempDirGuard::new("migration12");
         let path = temp.0.join("dace.db");
         let now = "2026-12-01T10:00:00Z";
         {
@@ -1224,6 +1240,25 @@ mod tests {
                 "INSERT INTO document_text (attachment_id,page,text) VALUES ('doc-1',87,'rebuildable page text')",
                 [],
             ).unwrap();
+            conn.execute(
+                "INSERT INTO reading_state (attachment_id,page,zoom,fit_width,scroll_top,layout,updated_at)
+                 VALUES ('doc-1',87,1.25,0,456.0,'research',?1)",
+                params![now],
+            )
+            .unwrap();
+            Database::run_migrations_up_to(&conn, 12).expect("apply migration 12");
+            assert_eq!(Database::schema_version(&conn).unwrap(), 12);
+            let continuous_scroll: i64 = conn
+                .query_row(
+                    "SELECT continuous_scroll FROM reading_state WHERE attachment_id='doc-1'",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(
+                continuous_scroll, 1,
+                "existing readers default to continuous pages"
+            );
             let note_columns: Vec<String> = {
                 let mut stmt = conn.prepare("PRAGMA table_info(records)").unwrap();
                 stmt.query_map([], |r| r.get(1))
@@ -1271,8 +1306,8 @@ mod tests {
                 .unwrap(),
                 1
             );
-            // Migration 11 adds only a rebuildable search index; all realistic
-            // v5 library rows remain intact after the complete v5 -> v11 upgrade.
+            // Migrations 11 and 12 add derived text and a reader preference;
+            // realistic v5 library rows remain intact after the v5 -> v12 upgrade.
             assert_eq!(
                 conn.query_row("SELECT content FROM records WHERE id='note-1'", [], |r| {
                     r.get::<_, String>(0)
@@ -1347,13 +1382,13 @@ mod tests {
                     .unwrap(),
                 2
             );
-            Database::run_migrations_up_to(&conn, 11).expect("rerun migration 11");
+            Database::run_migrations_up_to(&conn, 12).expect("rerun migration 12");
             assert_eq!(conn.query_row("SELECT text FROM document_text WHERE attachment_id='doc-1' AND CAST(page AS INTEGER)=87", [], |r| r.get::<_, String>(0)).unwrap(), "rebuildable page text");
             assert_eq!(
                 conn.query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r
                     .get::<_, i64>(0))
                     .unwrap(),
-                11
+                12
             );
             assert_eq!(
                 conn.query_row("SELECT COUNT(*) FROM records", [], |r| r.get::<_, i64>(0))

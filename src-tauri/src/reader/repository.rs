@@ -562,7 +562,7 @@ impl ReaderRepository {
         }
 
         match conn.query_row(
-            "SELECT attachment_id, page, zoom, fit_width, scroll_top, layout, updated_at
+            "SELECT attachment_id, page, zoom, fit_width, scroll_top, continuous_scroll, layout, updated_at
              FROM reading_state
              WHERE attachment_id = ?1",
             params![attachment_id],
@@ -573,8 +573,9 @@ impl ReaderRepository {
                     zoom: row.get(2)?,
                     fit_width: row.get(3)?,
                     scroll_top: row.get(4)?,
-                    layout: row.get(5)?,
-                    updated_at: row.get(6)?,
+                    continuous_scroll: row.get::<_, i64>(5)? != 0,
+                    layout: row.get(6)?,
+                    updated_at: row.get(7)?,
                 })
             },
         ) {
@@ -619,13 +620,14 @@ impl ReaderRepository {
         let now = chrono::Utc::now().to_rfc3339();
         conn.execute(
             "INSERT INTO reading_state
-                (attachment_id, page, zoom, fit_width, scroll_top, layout, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+                (attachment_id, page, zoom, fit_width, scroll_top, continuous_scroll, layout, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
              ON CONFLICT(attachment_id) DO UPDATE SET
                 page = excluded.page,
                 zoom = excluded.zoom,
                 fit_width = excluded.fit_width,
                 scroll_top = excluded.scroll_top,
+                continuous_scroll = excluded.continuous_scroll,
                 layout = excluded.layout,
                 updated_at = excluded.updated_at",
             params![
@@ -634,6 +636,7 @@ impl ReaderRepository {
                 input.zoom,
                 input.fit_width as i64,
                 input.scroll_top,
+                input.continuous_scroll as i64,
                 input.layout,
                 now
             ],
@@ -646,6 +649,7 @@ impl ReaderRepository {
             zoom: input.zoom,
             fit_width: input.fit_width,
             scroll_top: input.scroll_top,
+            continuous_scroll: input.continuous_scroll,
             layout: input.layout,
             updated_at: now,
         })

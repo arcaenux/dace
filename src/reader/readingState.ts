@@ -12,6 +12,7 @@ export interface ReadingStateDraft {
   zoom: number;
   fit_width: boolean;
   scroll_top: number;
+  continuous_scroll: boolean;
   layout: SaveReadingStateInput["layout"];
 }
 
@@ -51,6 +52,7 @@ function normalizeDraft(input: ReadingStateDraft): ReadingStateDraft | null {
     scroll_top: Number.isFinite(input.scroll_top)
       ? Math.max(0, input.scroll_top)
       : 0,
+    continuous_scroll: Boolean(input.continuous_scroll),
     layout: isReaderMode(input.layout) ? input.layout : "research",
   };
 }
@@ -65,6 +67,7 @@ export function readingStateToSessionPatch(
     zoom: state.zoom,
     fitWidth: state.fit_width,
     scrollTop: state.scroll_top,
+    continuousScroll: state.continuous_scroll,
     layout: isReaderMode(state.layout) ? state.layout : null,
   });
   return {
@@ -72,6 +75,7 @@ export function readingStateToSessionPatch(
     zoom: normalized.zoom,
     fitWidth: normalized.fitWidth,
     scrollTop: normalized.scrollTop,
+    continuousScroll: normalized.continuousScroll,
     layout: normalized.layout,
   };
 }
