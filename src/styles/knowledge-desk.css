@@ -1257,3 +1257,31 @@
     border-left: none;
   }
 }
+
+.kd-alias-editor { display: grid; gap: 7px; }
+.kd-alias-editor textarea {
+  width: 100%; min-height: 58px; padding: 7px 8px;
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-sm);
+  background: var(--bg-surface); color: var(--text-primary); font: inherit;
+  font-size: 12px; resize: vertical;
+}
+.kd-alias-editor button, .link-suggestion-actions button {
+  min-height: 30px; padding: 5px 9px; border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm); background: var(--bg-surface);
+  color: var(--text-secondary); font: inherit; font-size: 11px; cursor: pointer;
+}
+.kd-alias-editor button:focus-visible, .kd-alias-editor textarea:focus-visible,
+.link-suggestion-card button:focus-visible, .link-suggestion-card select:focus-visible {
+  outline: 2px solid var(--accent-primary); outline-offset: 2px;
+}
+.kd-alias-editor button:disabled, .link-suggestion-actions button:disabled { opacity: 0.55; cursor: default; }
+.link-suggestions { display: grid; gap: 9px; padding: 12px 0; border-bottom: 1px solid var(--border-subtle); }
+.link-suggestions h4 { margin: 0; color: var(--text-bright); font-size: 12px; font-weight: 600; }
+.link-suggestion-card { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-surface); }
+.link-suggestion-open { display: grid; gap: 4px; padding: 0; border: 0; background: transparent; color: var(--text-primary); text-align: left; cursor: pointer; }
+.link-suggestion-open strong { font-size: 12px; }
+.link-suggestion-open span, .link-suggestion-open small { color: var(--text-muted); font-size: 11px; line-height: 1.45; }
+.link-suggestion-type { display: grid; gap: 4px; color: var(--text-muted); font-size: 11px; }
+.link-suggestion-type select { min-height: 30px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-app); color: var(--text-primary); font: inherit; }
+.link-suggestion-actions { display: flex; gap: 6px; }
+.link-suggestion-actions button:first-child { border-color: color-mix(in srgb, var(--accent-primary) 35%, var(--border-subtle)); color: var(--accent-primary); }

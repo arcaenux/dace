@@ -66,6 +66,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     openImportedDocuments: true,
   },
   extras: { terminal: false, sideBrowser: false, speedRead: false },
+  knowledge: { linkSuggestions: "suggest", knownIdeasInReader: false },
 };
 
 export function cloneDefaultSettings(): AppSettings {
@@ -110,6 +111,7 @@ export function normalizeSettings(
   const editor = asRecord(root.editor);
   const documents = asRecord(root.documents);
   const extras = asRecord(root.extras);
+  const knowledge = asRecord(root.knowledge);
   const defaults = cloneDefaultSettings();
 
   const backupDirectory =
@@ -208,6 +210,10 @@ export function normalizeSettings(
       speedRead: typeof extras.speedRead === "boolean"
         ? extras.speedRead
         : legacySpeedReadUsed,
+    },
+    knowledge: {
+      linkSuggestions: pick(knowledge.linkSuggestions, ["off", "suggest", "auto-link"], "suggest"),
+      knownIdeasInReader: typeof knowledge.knownIdeasInReader === "boolean" ? knowledge.knownIdeasInReader : false,
     },
   };
 }

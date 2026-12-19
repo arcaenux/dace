@@ -20,6 +20,14 @@ test("1. Default settings contain only meaningful, valid values", () => {
   assert.equal(settings.workspace.readerDefaultMode, "research");
   assert.equal(settings.editor.autosaveDelayMs, 1200);
   assert.equal(settings.documents.defaultBackupDirectory, null);
+  assert.equal(settings.knowledge.linkSuggestions, "suggest");
+  assert.equal(settings.knowledge.knownIdeasInReader, false);
+});
+
+test("knowledge link settings normalize invalid values independently", () => {
+  const normalized = normalizeSettings({ knowledge: { linkSuggestions: "guess", knownIdeasInReader: true } });
+  assert.equal(normalized.knowledge.linkSuggestions, "suggest");
+  assert.equal(normalized.knowledge.knownIdeasInReader, true);
 });
 
 test("2. Invalid values fall back individually without discarding valid settings", () => {

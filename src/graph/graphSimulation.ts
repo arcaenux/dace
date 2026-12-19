@@ -21,7 +21,7 @@ export interface SimLink {
   sourceId: string;
   targetId: string;
   relationType: string;
-  edgeKind?: "typed" | "note";
+  edgeKind?: "typed" | "note" | "suggestion";
   description: string | null;
   sourceNode?: SimNode;
   targetNode?: SimNode;

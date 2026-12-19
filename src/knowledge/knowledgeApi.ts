@@ -9,6 +9,7 @@ import type {
   KnowledgeGraphData,
   KnowledgeRecord,
   KnowledgeRecordSummary,
+  LinkSuggestionItem,
   MentionedInItem,
   RecordRelationshipItem,
   RecordRelationshipsResponse,
@@ -36,6 +37,7 @@ export async function createRecord(payload: CreateRecordPayload): Promise<Knowle
     tags: payload.tags || [],
     kind: payload.kind || "note",
     source_id: payload.source_id || null,
+    aliases: payload.aliases || [],
   };
   fallbackRecords.unshift(newRecord);
   return newRecord;
@@ -122,6 +124,7 @@ export async function listRecords(
     tags: r.tags,
     kind: r.kind,
     source_id: r.source_id,
+    aliases: r.aliases,
   }));
 }
 
@@ -143,6 +146,7 @@ export async function updateRecord(payload: UpdateRecordPayload): Promise<Knowle
     tags: payload.tags !== undefined ? payload.tags : fallbackRecords[idx].tags,
     kind: fallbackRecords[idx].kind,
     source_id: fallbackRecords[idx].source_id,
+    aliases: payload.aliases ?? fallbackRecords[idx].aliases,
   };
   fallbackRecords[idx] = updated;
   return updated;
@@ -179,6 +183,7 @@ export async function searchRecords(query: string): Promise<KnowledgeRecordSumma
     tags: r.tags,
     kind: r.kind,
     source_id: r.source_id,
+    aliases: r.aliases,
   }));
 }
 
@@ -321,4 +326,41 @@ export async function getKnowledgeGraph(): Promise<KnowledgeGraphData> {
   }));
 
   return { nodes, edges };
+}
+
+export async function updateRecordAliases(recordId: string, aliases: string[]): Promise<string[]> {
+  if (isTauriEnvironment()) return await invoke<string[]>("update_record_aliases", { recordId, aliases });
+  const record = fallbackRecords.find((item) => item.id === recordId);
+  if (!record) throw new Error("Note not found");
+  const clean = [...new Set(aliases.map((alias) => alias.trim().replace(/\s+/g, " ")).filter(Boolean))];
+  if (clean.some((alias) => [...alias].length > 120) || clean.length > 30) throw new Error("Aliases must be 120 characters or fewer (maximum 30)");
+  record.aliases = clean;
+  record.updated_at = new Date().toISOString();
+  return clean;
+}
+
+export async function listLinkSuggestions(recordId: string): Promise<LinkSuggestionItem[]> {
+  if (isTauriEnvironment()) return await invoke<LinkSuggestionItem[]>("list_link_suggestions", { recordId });
+  return [];
+}
+
+export async function decideLinkSuggestion(
+  suggestion: Pick<LinkSuggestionItem, "from_id" | "to_id">,
+  accept: boolean,
+  relationType = "related_to"
+): Promise<void> {
+  if (isTauriEnvironment()) {
+    await invoke<void>("decide_link_suggestion", {
+      fromId: suggestion.from_id,
+      toId: suggestion.to_id,
+      accept,
+      relationType: accept ? relationType : null,
+    });
+    return;
+  }
+  if (accept) {
+    const from = fallbackRecords.find((item) => item.id === suggestion.from_id);
+    const to = fallbackRecords.find((item) => item.id === suggestion.to_id);
+    if (from && to) await createRelationship({ source_id: from.id, target_id: to.id, relation_type: relationType });
+  }
 }

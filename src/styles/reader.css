@@ -638,3 +638,17 @@
   outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
 }
+.pdf-known-idea {
+  all: unset;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--accent-primary);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  border-radius: 2px;
+}
+.pdf-known-idea:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 1px; }
+.rd-known-idea-note { padding: 18px; color: var(--text-primary); }
+.rd-known-idea-note h2 { margin: 16px 0; font-size: var(--type-heading); }
+.rd-known-idea-note p { white-space: pre-wrap; margin: 0 0 8px; }

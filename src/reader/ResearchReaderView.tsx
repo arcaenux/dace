@@ -22,6 +22,8 @@ import { ReaderToolbar } from "./ReaderToolbar.tsx";
 import { ReaderDivider } from "./ReaderDivider.tsx";
 import { ConnectExcerptModal } from "./ConnectExcerptModal.tsx";
 import { useSettings } from "../settings/SettingsContext.tsx";
+import * as knowledgeApi from "../knowledge/knowledgeApi.ts";
+import type { KnowledgeRecord, KnowledgeRecordSummary } from "../knowledge/types.ts";
 import { loadSpeedReadExtra } from "../extras/registry.ts";
 import { useAdaptiveReaderLayout } from "./useAdaptiveReaderLayout.ts";
 import { useReaderNote } from "./useReaderNote.ts";
@@ -142,6 +144,8 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
 }) => {
   const { settings } = useSettings();
   const speedReadEnabled = settings.extras.speedRead;
+  const [knownIdeas, setKnownIdeas] = useState<KnowledgeRecordSummary[]>([]);
+  const [knownIdeaNote, setKnownIdeaNote] = useState<KnowledgeRecord | null>(null);
   const [activeAttachment, setActiveAttachment] = useState<AttachmentSummary | null>(null);
 
   const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
@@ -204,6 +208,31 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
   const setReaderMode = layout.setMode;
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!settings.knowledge.knownIdeasInReader) {
+      setKnownIdeas([]);
+      return () => { cancelled = true; };
+    }
+    void knowledgeApi.listRecords(undefined, 5000, 0)
+      .then((records) => { if (!cancelled) setKnownIdeas(records); })
+      .catch(() => { if (!cancelled) setKnownIdeas([]); });
+    return () => { cancelled = true; };
+  }, [settings.knowledge.knownIdeasInReader]);
+
+  const handleOpenKnownIdea = useCallback(async (recordId: string) => {
+    try {
+      const record = await knowledgeApi.getRecord(recordId);
+      if (!record) return;
+      setKnownIdeaNote(record);
+      setDrawerTab("highlights");
+      if (!layout.isNarrow) layout.setMode("research");
+      else layout.setMode("writing");
+    } catch (error) {
+      onShowNotice(error instanceof Error ? error.message : "Could not open note");
+    }
+  }, [layout.isNarrow, layout.setMode, onShowNotice]);
   const note = useReaderNote(activeAttachment, { onSaveError: onShowNotice });
   // Excerpt markers are scanned over the whole note. Defer that work so a
   // long document never blocks the keystroke that produced the update.
@@ -956,6 +985,8 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
                 speedReadEnabled={speedReadEnabled}
                 continuousScroll={continuousScroll}
                 onContinuousScrollChange={handleContinuousScrollChange}
+                knownIdeas={knownIdeas}
+                onOpenKnownIdea={handleOpenKnownIdea}
               />
             ) : (
               <div className="reader-surface-state">
@@ -1034,6 +1065,8 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
                 onUpdateAttachmentMetadata={handleUpdateAttachmentMetadata}
                 isDocumentInfoOpen={isDocumentInfoOpen}
                 onCloseDocumentInfo={() => setIsDocumentInfoOpen(false)}
+                knownIdeaNote={knownIdeaNote}
+                onCloseKnownIdea={() => setKnownIdeaNote(null)}
               />
             </div>
           )}

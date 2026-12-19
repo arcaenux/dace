@@ -1,16 +1,21 @@
 import { FC, useState, useEffect, useCallback, KeyboardEvent } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import {
   KnowledgeRecordSummary,
   RecordRelationshipsResponse,
   RelationType,
+  LinkSuggestionItem,
 } from "./types";
 import { RELATION_TYPES, getRelationMeta } from "./relationshipConstants";
 import * as api from "./knowledgeApi";
+import { isTauriEnvironment } from "../focus/tauriWindow.ts";
+import { useSettings } from "../settings/SettingsContext.tsx";
 
 interface RecordRelationshipsPanelProps {
   recordId: string;
   recordTitle: string;
+  refreshKey?: string;
   onNavigateToRecord: (targetId: string) => void;
   onShowNotice: (msg: string) => void;
 }
@@ -18,6 +23,7 @@ interface RecordRelationshipsPanelProps {
 export const RecordRelationshipsPanel: FC<RecordRelationshipsPanelProps> = ({
   recordId,
   recordTitle,
+  refreshKey,
   onNavigateToRecord,
   onShowNotice,
 }) => {
@@ -37,6 +43,10 @@ export const RecordRelationshipsPanel: FC<RecordRelationshipsPanelProps> = ({
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [suggestions, setSuggestions] = useState<LinkSuggestionItem[]>([]);
+  const [suggestionTypes, setSuggestionTypes] = useState<Record<string, RelationType>>({});
+  const [suggestionsBusy, setSuggestionsBusy] = useState<string | null>(null);
+  const { settings } = useSettings();
 
   // Load relationships for the current record
   const loadRelationships = useCallback(async () => {
@@ -48,9 +58,39 @@ export const RecordRelationshipsPanel: FC<RecordRelationshipsPanelProps> = ({
     }
   }, [recordId]);
 
+  const loadSuggestions = useCallback(async () => {
+    if (settings.knowledge.linkSuggestions === "off") { setSuggestions([]); return; }
+    try { setSuggestions(await api.listLinkSuggestions(recordId)); }
+    catch (err) { console.error("[RecordRelationshipsPanel] Failed to load suggestions:", err); }
+  }, [recordId, settings.knowledge.linkSuggestions]);
+
   useEffect(() => {
     loadRelationships();
   }, [loadRelationships]);
+
+  useEffect(() => {
+    loadSuggestions();
+    const timers = [window.setTimeout(loadSuggestions, 300), window.setTimeout(loadSuggestions, 900)];
+    let unlisten: (() => void) | null = null;
+    if (isTauriEnvironment()) {
+      void listen<string>("dace:link-suggestions-updated", (event) => {
+        if (event.payload === recordId) { void loadSuggestions(); void loadRelationships(); }
+      }).then((stop) => { unlisten = stop; });
+    }
+    return () => { timers.forEach(window.clearTimeout); unlisten?.(); };
+  }, [loadSuggestions, loadRelationships, refreshKey, recordId]);
+
+  const handleSuggestionDecision = async (suggestion: LinkSuggestionItem, accept: boolean) => {
+    const key = `${suggestion.from_id}:${suggestion.to_id}`;
+    setSuggestionsBusy(key);
+    try {
+      await api.decideLinkSuggestion(suggestion, accept, suggestionTypes[key] ?? "related_to");
+      onShowNotice(accept ? "Note connection added" : "Suggestion dismissed");
+      await Promise.all([loadSuggestions(), loadRelationships()]);
+    } catch (error) {
+      onShowNotice(`Could not update suggestion: ${error instanceof Error ? error.message : error}`);
+    } finally { setSuggestionsBusy(null); }
+  };
 
   // Open inline form and load candidate records
   const handleOpenAddForm = async () => {
@@ -186,6 +226,42 @@ export const RecordRelationshipsPanel: FC<RecordRelationshipsPanelProps> = ({
           </button>
         </div>
       </div>
+
+      {settings.knowledge.linkSuggestions !== "off" && (
+        <section className="link-suggestions" aria-label="Related notes">
+          <h4>Related <span className="relationships-count-badge">{suggestions.length}</span></h4>
+          {suggestions.length === 0 ? (
+            <p className="rd-panel-empty">Related notes appear after you save a note.</p>
+          ) : suggestions.map((suggestion) => {
+            const key = `${suggestion.from_id}:${suggestion.to_id}`;
+            const otherId = suggestion.from_id === recordId ? suggestion.to_id : suggestion.from_id;
+            const otherTitle = suggestion.from_id === recordId ? suggestion.to_title : suggestion.from_title;
+            return (
+              <article className="link-suggestion-card" key={key}>
+                <button type="button" className="link-suggestion-open" onClick={() => onNavigateToRecord(otherId)}>
+                  <strong>{otherTitle}</strong>
+                  <span>{suggestion.reason}</span>
+                  {suggestion.preview && <small>{suggestion.preview}</small>}
+                </button>
+                <label className="link-suggestion-type">
+                  <span>Connect as</span>
+                  <select
+                    aria-label={`Relationship type for ${otherTitle}`}
+                    value={suggestionTypes[key] ?? "related_to"}
+                    onChange={(event) => setSuggestionTypes((current) => ({ ...current, [key]: event.target.value as RelationType }))}
+                  >
+                    {RELATION_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
+                  </select>
+                </label>
+                <div className="link-suggestion-actions">
+                  <button type="button" disabled={suggestionsBusy === key} onClick={() => void handleSuggestionDecision(suggestion, true)}>Accept</button>
+                  <button type="button" disabled={suggestionsBusy === key} onClick={() => void handleSuggestionDecision(suggestion, false)}>Dismiss</button>
+                </div>
+              </article>
+            );
+          })}
+        </section>
+      )}
 
       {/* Expanded content */}
       {isExpanded && (

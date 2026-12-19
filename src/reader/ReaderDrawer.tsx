@@ -31,6 +31,7 @@ import type { ShowNotice } from "../core/notices.ts";
 import * as readerApi from "./readerApi.ts";
 import * as attachmentsApi from "../attachments/attachmentsApi.ts";
 import * as knowledgeApi from "../knowledge/knowledgeApi.ts";
+import type { KnowledgeRecord } from "../knowledge/types.ts";
 import { NoteExcerpt } from "./noteExcerpts.ts";
 import { ReaderNoteSaveStatus } from "./useReaderNote.ts";
 
@@ -80,6 +81,8 @@ interface ReaderDrawerProps {
   ) => Promise<AttachmentSummary | null>;
   isDocumentInfoOpen: boolean;
   onCloseDocumentInfo: () => void;
+  knownIdeaNote?: KnowledgeRecord | null;
+  onCloseKnownIdea?: () => void;
 }
 
 interface NoteEditorProps {
@@ -616,6 +619,8 @@ export const ReaderDrawer: FC<ReaderDrawerProps> = ({
   onUpdateAttachmentMetadata,
   isDocumentInfoOpen,
   onCloseDocumentInfo,
+  knownIdeaNote = null,
+  onCloseKnownIdea,
 }) => {
   const [linkedRecords, setLinkedRecords] = useState<Array<{ id: string; title: string }>>([]);
   const [isConfirmingDocumentDelete, setIsConfirmingDocumentDelete] = useState(false);
@@ -804,7 +809,13 @@ export const ReaderDrawer: FC<ReaderDrawerProps> = ({
 
       <div className={`reader-drawer-content rd-body view-${activeTab}`} ref={contentScrollRef}>
         {activeTab === "highlights" && (
-          <NoteEditor
+          knownIdeaNote ? (
+            <article className="rd-known-idea-note">
+              <button type="button" className="rd-text-btn" onClick={onCloseKnownIdea}>← Back to source note</button>
+              <h2>{knownIdeaNote.title}</h2>
+              <div>{knownIdeaNote.content.split("\n").map((line, index) => <p key={index}>{line || " "}</p>)}</div>
+            </article>
+          ) : <NoteEditor
             hasNote={hasNote}
             noteTitle={noteTitle}
             noteContent={noteContent}
