@@ -227,3 +227,16 @@ Stage 4a ships; keep reading them for older backups and note files.
 - [x] Docs, architecture map and stage report updated
 - [x] Run complete quality gates and record results in the stage report
 - [x] Commit and push `feat/stage-7a-review`
+
+## Stage 7b - Semantic links and meaning search
+
+- [x] Migration 15 adds chunk metadata, sqlite-vec storage and semantic suggestions
+- [x] Add the opt-in local model flow, SHA-256 verification and local indexing
+- [x] Embed changed notes and highlights in background batches; pause while typing
+- [x] Search notes and highlights by meaning and show semantic Related links
+- [x] Exclude semantic rows from backups and rebuild the index after restore
+- [x] Finish full stage quality checks and review warnings; report recorded
+- [x] Commit and push `feat/stage-7b-semantic-links`
+- Note: Migration 13 constrains `link_suggestions.layer` to `(1, 3)`. Migration
+  15 stores semantic rows in `semantic_link_suggestions` and adapts them to
+  layer 2 through the Related API, preserving the additive-only migration rule.

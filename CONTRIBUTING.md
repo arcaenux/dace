@@ -198,6 +198,11 @@ single-page and continuous views, while `ContinuousPdfViewer` virtualizes page
 canvas and text layers around the viewport. `pdfVirtualization.ts` contains
 the page geometry and range calculations. Keep page slots stable when adding
 rendering changes so far-away pages do not shift the reader's scroll position.
+
+Meaning search lives in `src-tauri/src/semantic.rs`. It embeds note and
+highlight text locally with fastembed, stores rebuildable vectors in sqlite-vec,
+and joins its suggestion rows into the existing Related results. Do not put
+note content into network requests or backup archives.
 The per-document page view and position are persisted through `reading_state`.
 
 Typography settings preserve `appFont` for Interface and `textFont` for

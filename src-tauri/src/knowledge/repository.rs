@@ -339,6 +339,43 @@ impl KnowledgeRepository {
                 state,
             });
         }
+        let mut semantic = conn
+            .prepare(
+                "SELECT s.from_id,s.to_id,f.title,t.title,t.content,s.score,s.state
+             FROM semantic_link_suggestions s
+             JOIN records f ON f.id=s.from_id JOIN records t ON t.id=s.to_id
+             WHERE (s.from_id=?1 OR s.to_id=?1) AND s.state='suggested'
+             ORDER BY s.score DESC,t.title COLLATE NOCASE",
+            )
+            .map_err(|e| format!("Could not load semantic note links: {e}"))?;
+        let semantic_rows = semantic
+            .query_map(params![record_id], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, String>(4)?,
+                    row.get::<_, f64>(5)?,
+                    row.get::<_, String>(6)?,
+                ))
+            })
+            .map_err(|e| e.to_string())?;
+        for row in semantic_rows {
+            let (from_id, to_id, from_title, to_title, content, score, state) =
+                row.map_err(|e| e.to_string())?;
+            result.push(LinkSuggestionItem {
+                from_id,
+                to_id,
+                from_title,
+                to_title,
+                preview: Self::make_preview(&content),
+                layer: 2,
+                reason: "similar meaning".into(),
+                score,
+                state,
+            });
+        }
         Ok(result)
     }
 
@@ -354,7 +391,12 @@ impl KnowledgeRepository {
         }
         let tx = conn.transaction().map_err(|e| e.to_string())?;
         let changed=tx.execute("UPDATE link_suggestions SET state=?1,updated_at=?2 WHERE from_id=?3 AND to_id=?4 AND state='suggested'",params![state,chrono::Utc::now().to_rfc3339(),from_id,to_id]).map_err(|e|e.to_string())?;
-        if changed == 0 {
+        let semantic_changed = if changed == 0 {
+            tx.execute("UPDATE semantic_link_suggestions SET state=?1,updated_at=?2 WHERE from_id=?3 AND to_id=?4 AND state='suggested'", params![state, chrono::Utc::now().to_rfc3339(), from_id, to_id]).map_err(|e| e.to_string())?
+        } else {
+            0
+        };
+        if changed == 0 && semantic_changed == 0 {
             return Err("This suggestion is no longer available".into());
         }
         if state == "accepted" {
@@ -1918,6 +1960,51 @@ mod tests {
                     && item.layer == 3
                     && item.reason == "quotes same highlight")
         );
+    }
+
+    #[test]
+    fn semantic_suggestions_share_related_actions_with_layer_two() {
+        let db = Database::init_in_memory().expect("in-memory DB init failed");
+        let mut conn = db.conn.lock().unwrap();
+        let make_note = |conn: &mut Connection, title: &str| {
+            KnowledgeRepository::create_record(
+                conn,
+                CreateRecordPayload {
+                    title: title.into(),
+                    content: "A concise note body.".into(),
+                    tags: None,
+                    kind: None,
+                    source_id: None,
+                    aliases: None,
+                },
+                db.has_fts5,
+            )
+            .unwrap()
+        };
+        let from = make_note(&mut conn, "Mutual exclusion");
+        let to = make_note(&mut conn, "Printer access");
+        conn.execute(
+            "INSERT INTO semantic_link_suggestions (from_id,to_id,score,updated_at) VALUES (?1,?2,0.88,'now')",
+            params![from.id, to.id],
+        ).unwrap();
+
+        let related = KnowledgeRepository::list_link_suggestions(&conn, &from.id).unwrap();
+        let suggestion = related.iter().find(|item| item.to_id == to.id).unwrap();
+        assert_eq!(suggestion.layer, 2);
+        assert_eq!(suggestion.reason, "similar meaning");
+
+        KnowledgeRepository::set_link_suggestion_state(
+            &mut conn, &from.id, &to.id, "accepted", None,
+        )
+        .unwrap();
+        let relation_count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM record_relationships WHERE source_id=?1 AND target_id=?2",
+                params![from.id, to.id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(relation_count, 1);
     }
 
     #[test]

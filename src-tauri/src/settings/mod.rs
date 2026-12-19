@@ -205,6 +205,7 @@ pub struct ExtrasSettings {
     pub daily_review: bool,
     #[serde(default = "default_review_important_highlights")]
     pub review_important_highlights: bool,
+    pub related_by_meaning: bool,
 }
 
 fn default_daily_review() -> bool {
@@ -223,6 +224,7 @@ impl Default for ExtrasSettings {
             speed_read: false,
             daily_review: true,
             review_important_highlights: true,
+            related_by_meaning: false,
         }
     }
 }

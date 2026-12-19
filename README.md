@@ -21,7 +21,7 @@ folder you can choose. There is no account, no subscription and no telemetry.
 | **Library and documents panel** | See all your documents with status, progress, highlights and tags, and sort them into groups up to three levels deep. The same list opens beside any workspace (`Ctrl+Shift+E`). Search by title, author, file name, tag or group; filter by tag; select several and drag them onto a group; drop files on a group to import into it |
 | **Reader** | Read PDFs (up to 500 MB), Word (`.docx`) and PowerPoint (`.pptx`) files, Markdown and text files; import several documents at once, including by dropping them on the window; scroll PDFs continuously or use single-page view; highlight passages by type; write a note beside the document; optionally underline known note titles and aliases. The Reader remembers your page, zoom, fit width, exact scroll position, page view and layout for each document |
 | **Connections** | An interactive map of your notes and the relationships between them |
-| **Extras** | Daily review is on by default; Terminal, Side browser and Speed Read are opt-in. Extras load only while enabled |
+| **Extras** | Daily review is on by default; Terminal, Side browser, Speed Read and Related by meaning are opt-in. Extras load only while enabled. Meaning search downloads a ~23 MB local model only after confirmation |
 | **Settings** | Appearance, four configurable font roles, startup, editor, Extras, knowledge link suggestions and Reader ideas, documents and storage (including the vault folder), backup and recovery, updates |
 
 ### Writing
@@ -37,6 +37,7 @@ folder you can choose. There is no account, no subscription and no telemetry.
 - Type `[[` while writing to find another note and create a readable `[[Note title]]` link. Linked notes appear under **Mentioned in**, and **Connections** shows these links alongside typed connections.
 - Use **All**, **Source notes**, **Concepts** or **Inbox** to filter the notes list. Reader notes keep their document link, and notes made from excerpts are concepts.
 - Press `Ctrl+Shift+N` (or `Cmd+Shift+N` on macOS) from anywhere to add a line to **Inbox** without leaving the current workspace.
+- In Search Everything, choose **by meaning** to find notes and highlights by local semantic similarity. In **Settings → Extras**, enable **Related by meaning** and confirm the ~23 MB model download first; note text is never uploaded.
 - Reader tools are **Notes**, **Highlights** and **Outline**. Document details are in the toolbar menu; notes link back to other notes. Notes side tools show **Outline**, **Links** and **Info**, with a button to open **Connections** on the current note.
 - Set note aliases in **Info**. The **Related** panel suggests whole-word title or alias mentions and notes sharing a document, group or highlight. Accept a suggestion and choose its connection type, or dismiss it. In **Settings → Knowledge links**, choose Off, Suggest or Auto-link exact titles, and turn Reader underlines on or off.
 - Optional tools live in **Settings → Extras**. Terminal, Side browser and Speed Read start off and load only after you switch them on.
@@ -71,6 +72,10 @@ folder you can choose. There is no account, no subscription and no telemetry.
   from `Ctrl+K`, to search documents, notes, highlights and comments, and text
   inside supported documents. Document text is indexed locally in the
   background and the index is rebuilt after restoring a backup.
+- **Meaning search.** After you opt in under Settings → Extras, Dace downloads
+  a verified, quantized all-MiniLM-L6-v2 model into its app data folder. Search
+  vectors are local, rebuildable and omitted from backups. A restore rebuilds
+  them in the background. Turning the extra off deletes the model and vectors.
 
 Dace's own data folder is `%APPDATA%\com.dace.app` on Windows and
 `~/.local/share/com.dace.app` on Linux.
@@ -82,6 +87,9 @@ Dace works offline. It only goes online to:
 - check GitHub Releases for a signed update (shortly after launch, and from
   **Settings → About**), and
 - load the sites you open in the side browser.
+- download the quantized all-MiniLM-L6-v2 model from Hugging Face after you
+  enable and confirm **Related by meaning**. Note and highlight text is embedded
+  and searched locally; it is never uploaded.
 
 ---
 

@@ -55,7 +55,8 @@ pub fn create_record(
         KnowledgeRepository::create_record(&mut conn, payload, db.has_fts5)?
     };
     mirror_note(&vault, &record);
-    schedule_link_suggestions(app, record.id.clone());
+    schedule_link_suggestions(app.clone(), record.id.clone());
+    crate::semantic::schedule_item(app, "note", record.id.clone(), record.content.clone());
     Ok(record)
 }
 
@@ -98,7 +99,8 @@ pub fn append_inbox_line(
         KnowledgeRepository::append_inbox_line(&mut conn, &line, db.has_fts5)?
     };
     mirror_note(&vault, &record);
-    schedule_link_suggestions(app, record.id.clone());
+    schedule_link_suggestions(app.clone(), record.id.clone());
+    crate::semantic::schedule_item(app, "note", record.id.clone(), record.content.clone());
     Ok(record)
 }
 
@@ -181,7 +183,8 @@ pub fn update_record(
         KnowledgeRepository::update_record(&mut conn, payload, db.has_fts5)?
     };
     mirror_note(&vault, &record);
-    schedule_link_suggestions(app, record.id.clone());
+    schedule_link_suggestions(app.clone(), record.id.clone());
+    crate::semantic::schedule_item(app, "note", record.id.clone(), record.content.clone());
     Ok(record)
 }
 
@@ -261,6 +264,7 @@ pub fn delete_record(
             .conn
             .lock()
             .map_err(|e| format!("Mutex lock error: {}", e))?;
+        crate::semantic::remove_item_index(&conn, "note", &id)?;
         KnowledgeRepository::delete_record(&mut conn, &id, db.has_fts5)?
     };
     if deleted {

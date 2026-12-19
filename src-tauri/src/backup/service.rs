@@ -88,6 +88,26 @@ pub fn snapshot_database(db: &Database, temp_db_path: &Path) -> Result<(), Strin
             .map_err(|e| format!("Failed to omit document search index from backup: {e}"))?;
     }
 
+    // Semantic embeddings and links are rebuildable and contain derived vectors.
+    // Keep their schema but leave their rows out of exported snapshots.
+    for table in [
+        "semantic_vectors",
+        "semantic_chunks",
+        "semantic_link_suggestions",
+    ] {
+        let exists: bool = dest
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name=?1)",
+                [table],
+                |row| row.get(0),
+            )
+            .map_err(|e| format!("Failed to inspect semantic index in snapshot: {e}"))?;
+        if exists {
+            dest.execute(&format!("DELETE FROM {table}"), [])
+                .map_err(|e| format!("Failed to omit semantic index from backup: {e}"))?;
+        }
+    }
+
     // Quick integrity check on snapshot
     let integrity: String = dest
         .query_row("PRAGMA quick_check;", [], |row| row.get(0))

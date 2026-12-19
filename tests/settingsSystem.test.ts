@@ -102,7 +102,7 @@ test("7. Older extras remain enabled when used and daily review defaults on", ()
   const legacySideBrowser = normalizeSettings({}, true);
   assert.equal(legacySideBrowser.extras.sideBrowser, true);
   assert.equal(normalizeSettings({}, false, true).extras.speedRead, true);
-  assert.deepEqual(normalizeSettings(null).extras, { terminal: false, sideBrowser: false, speedRead: false, dailyReview: true, reviewImportantHighlights: true });
+  assert.deepEqual(normalizeSettings(null).extras, { terminal: false, sideBrowser: false, speedRead: false, dailyReview: true, reviewImportantHighlights: true, relatedByMeaning: false });
   assert.equal(normalizeSettings({ extras: { dailyReview: false, reviewImportantHighlights: false } }).extras.dailyReview, false);
   assert.equal(normalizeSettings({ extras: { reviewImportantHighlights: false } }).extras.reviewImportantHighlights, false);
   assert.equal(normalizeSettings({}).extras.speedRead, false);

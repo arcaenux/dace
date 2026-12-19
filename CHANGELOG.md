@@ -10,6 +10,9 @@ and Dace uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **Meaning search and related notes.** After confirmation, Dace downloads a
+  verified local model. Search can find notes and highlights by meaning, and
+  Related can suggest similar notes. Text stays on this computer.
 - **Daily review.** Return to up to five due highlights, concept notes and
   `Question == Answer` cards from Home. Rate Again, Hard, Good or Easy; recall
   mode hides PDF highlights until revealed.

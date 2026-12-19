@@ -35,6 +35,11 @@ Alt+1 through Alt+6 follow that order. The top bar opens Settings → Extras.
 Side browser and Speed Read are also optional extras and load only when
 enabled.
 
+Meaning search is controlled by the `relatedByMeaning` setting. Settings starts
+the user-confirmed model download; `semantic.rs` owns local embedding, semantic
+search and the background index worker. Search Everything has a separate “by
+meaning” option.
+
 Cross-view actions travel through intents in `src/core/appIntents.ts`. The
 save registry in `src/core/saveRegistry.ts` coordinates pending writes before
 the app closes.
@@ -79,6 +84,11 @@ version. Migrations are additive and recorded in `schema_migrations`.
   existing readers to continuous pages.
 - `document_text` stores extracted page text for local full-text search. It is
   a derived index, excluded from backup snapshots, and rebuilt after restore.
+- Migration 15 adds `semantic_chunks`, the sqlite-vec `semantic_vectors` virtual
+  table, and `semantic_link_suggestions`. These derived rows are excluded from
+  backup snapshots and rebuilt when meaning search is enabled after restore.
+  Semantic rows surface through the existing Related API as layer 2 with reason
+  “similar meaning”; migration 13's layer constraint is preserved.
 
 Migration 13 adds aliases and `link_suggestions`. Knowledge settings choose Off,
 Suggest or Auto-link exact title matches; a separate switch controls known-idea

@@ -24,6 +24,8 @@ import { KnowledgeRecord, MentionedInItem, SaveStatus } from "./types";
 import { useDismissable } from "../core/useDismissable";
 import { useSettings } from "../settings/SettingsContext";
 import { extractFlashcards } from "../extras/dailyReview/flashcards.ts";
+import { invoke } from "@tauri-apps/api/core";
+import { isTauriEnvironment } from "../focus/tauriWindow.ts";
 
 export interface RecordEditorHandle {
   flushSave: () => Promise<boolean>;
@@ -578,6 +580,7 @@ export const RecordEditor = forwardRef<RecordEditorHandle, RecordEditorProps>(fu
               wikiNotes={wikiNotes}
               onOpenWikiNote={onOpenWikiNote}
               onCreateWikiNote={onCreateWikiNote}
+              onTypingChange={(typing) => { if (isTauriEnvironment()) void invoke("set_semantic_typing", { active: typing }).catch(() => {}); }}
             />
             <section className="kd-mentioned-in" aria-label="Mentioned in">
               <h2>Mentioned in</h2>

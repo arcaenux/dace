@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use crate::attachments::models::title_from_file_name;
 
 /// Highest schema migration version this build knows how to open.
-pub const SCHEMA_VERSION: i64 = 14;
+pub const SCHEMA_VERSION: i64 = 15;
 
 pub struct Database {
     pub conn: Mutex<Connection>,
@@ -14,9 +14,25 @@ pub struct Database {
 }
 
 impl Database {
+    fn register_vec_extension() {
+        static REGISTERED: std::sync::Once = std::sync::Once::new();
+        REGISTERED.call_once(|| unsafe {
+            let extension = std::mem::transmute::<
+                *const (),
+                unsafe extern "C" fn(
+                    *mut rusqlite::ffi::sqlite3,
+                    *mut *mut std::os::raw::c_char,
+                    *const rusqlite::ffi::sqlite3_api_routines,
+                ) -> std::os::raw::c_int,
+            >(sqlite_vec::sqlite3_vec_init as *const ());
+            rusqlite::ffi::sqlite3_auto_extension(Some(extension));
+        });
+    }
+
     /// Initializes a database connection at the specified file path,
     /// applies necessary PRAGMAs (WAL mode, foreign keys), and runs migrations.
     pub fn init<P: AsRef<Path>>(path: P) -> Result<Self, String> {
+        Self::register_vec_extension();
         let path_ref = path.as_ref();
         let conn = Connection::open(path_ref)
             .map_err(|e| format!("Failed to open SQLite database: {}", e))?;
@@ -64,6 +80,7 @@ impl Database {
     /// Creates an in-memory database instance (primarily for automated testing).
     #[allow(dead_code)]
     pub fn init_in_memory() -> Result<Self, String> {
+        Self::register_vec_extension();
         let conn = Connection::open_in_memory()
             .map_err(|e| format!("Failed to open in-memory DB: {}", e))?;
         conn.execute_batch(
@@ -628,6 +645,43 @@ impl Database {
             tx.commit()?;
         }
 
+        // Migration 15: local semantic embeddings and their rebuildable suggestions.
+        if current_version < 15 && target_version >= 15 {
+            let tx = conn.unchecked_transaction()?;
+            tx.execute_batch(
+                "CREATE TABLE semantic_chunks (
+                    id INTEGER PRIMARY KEY,
+                    item_type TEXT NOT NULL CHECK (item_type IN ('note', 'highlight')),
+                    item_id TEXT NOT NULL,
+                    chunk_index INTEGER NOT NULL CHECK (chunk_index >= 0),
+                    content_hash TEXT NOT NULL,
+                    UNIQUE (item_type, item_id, chunk_index)
+                 );
+                 CREATE INDEX idx_semantic_chunks_item ON semantic_chunks(item_type, item_id);
+                 CREATE VIRTUAL TABLE semantic_vectors USING vec0(embedding float[384] distance_metric=cosine);
+                 CREATE TABLE semantic_link_suggestions (
+                    from_id TEXT NOT NULL,
+                    to_id TEXT NOT NULL,
+                    score REAL NOT NULL CHECK (score >= 0 AND score <= 1),
+                    state TEXT NOT NULL DEFAULT 'suggested'
+                        CHECK (state IN ('suggested', 'accepted', 'dismissed')),
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (from_id, to_id),
+                    CHECK (from_id != to_id),
+                    FOREIGN KEY (from_id) REFERENCES records(id) ON DELETE CASCADE,
+                    FOREIGN KEY (to_id) REFERENCES records(id) ON DELETE CASCADE
+                 );
+                 CREATE INDEX idx_semantic_suggestions_to_state
+                    ON semantic_link_suggestions(to_id, state, score DESC);",
+            )?;
+            let now = chrono::Utc::now().to_rfc3339();
+            tx.execute(
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, ?2)",
+                params![15, now],
+            )?;
+            tx.commit()?;
+        }
+
         Ok(has_fts5)
     }
 }
@@ -654,6 +708,7 @@ mod tests {
 
     #[test]
     fn migration_6_upgrades_realistic_v5_database_and_fills_titles() {
+        Database::register_vec_extension();
         let temp = TempDirGuard::new("migration6");
         let db_path = temp.0.join("dace.db");
 
@@ -748,7 +803,7 @@ mod tests {
         {
             let conn = db.conn.lock().unwrap();
             assert_eq!(Database::schema_version(&conn).unwrap(), SCHEMA_VERSION);
-            assert_eq!(SCHEMA_VERSION, 14);
+            assert_eq!(SCHEMA_VERSION, 15);
 
             // Original rows survive unchanged.
             let record_title: String = conn
@@ -1026,11 +1081,11 @@ mod tests {
         {
             let conn = db.conn.lock().unwrap();
             Database::run_migrations_up_to(&conn, 8).expect("rerun v8 migration");
-            assert_eq!(Database::schema_version(&conn).unwrap(), 14);
+            assert_eq!(Database::schema_version(&conn).unwrap(), 15);
             let migrations: i64 = conn
                 .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
                 .unwrap();
-            assert_eq!(migrations, 14);
+            assert_eq!(migrations, 15);
             let members: i64 = conn
                 .query_row("SELECT COUNT(*) FROM collection_items", [], |r| r.get(0))
                 .unwrap();
@@ -1046,6 +1101,7 @@ mod tests {
 
     #[test]
     fn migration_13_preserves_v5_rows_and_adds_aliases_and_suggestions() {
+        Database::register_vec_extension();
         let temp = TempDirGuard::new("migration13");
         let path = temp.0.join("dace.db");
         let now = "2026-12-01T10:00:00Z";
@@ -1318,8 +1374,16 @@ mod tests {
             assert_eq!(Database::schema_version(&conn).unwrap(), 13);
             Database::run_migrations_up_to(&conn, 14).expect("apply migration 14");
             assert_eq!(Database::schema_version(&conn).unwrap(), 14);
+            Database::run_migrations_up_to(&conn, 15).expect("apply migration 15");
+            assert_eq!(Database::schema_version(&conn).unwrap(), 15);
             conn.execute("INSERT INTO review_items (item_type,item_id,due_at) VALUES ('highlight','hl-1',?1)", params![now]).unwrap();
-            Database::run_migrations_up_to(&conn, 14).expect("rerun migration 14");
+            Database::run_migrations_up_to(&conn, 15).expect("rerun migrations through 15");
+            assert_eq!(
+                conn.query_row("SELECT COUNT(*) FROM semantic_chunks", [], |r| r
+                    .get::<_, i64>(0))
+                    .unwrap(),
+                0
+            );
             assert_eq!(
                 conn.query_row("SELECT COUNT(*) FROM review_items", [], |r| r
                     .get::<_, i64>(0))
@@ -1468,7 +1532,7 @@ mod tests {
                 conn.query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r
                     .get::<_, i64>(0))
                     .unwrap(),
-                14
+                15
             );
             assert_eq!(conn.query_row("SELECT COUNT(*) FROM link_suggestions WHERE from_id='note-1' AND to_id='note-2' AND state='dismissed'", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
             assert_eq!(
