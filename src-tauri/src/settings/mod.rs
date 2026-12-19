@@ -203,6 +203,22 @@ pub struct ExtrasSettings {
     pub speed_read: bool,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum LinkSuggestionsMode {
+    Off,
+    #[default]
+    Suggest,
+    AutoLink,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct KnowledgeSettings {
+    pub link_suggestions: LinkSuggestionsMode,
+    pub known_ideas_in_reader: bool,
+}
+
 impl Default for DocumentsSettings {
     fn default() -> Self {
         Self {
@@ -221,6 +237,7 @@ pub struct AppSettings {
     pub editor: EditorSettings,
     pub documents: DocumentsSettings,
     pub extras: ExtrasSettings,
+    pub knowledge: KnowledgeSettings,
 }
 
 impl Default for AppSettings {
@@ -232,6 +249,7 @@ impl Default for AppSettings {
             editor: EditorSettings::default(),
             documents: DocumentsSettings::default(),
             extras: ExtrasSettings::default(),
+            knowledge: KnowledgeSettings::default(),
         }
     }
 }
@@ -566,6 +584,11 @@ mod tests {
         assert_eq!(normalized.appearance.text_font, "Georgia");
         assert_eq!(normalized.appearance.heading_font, "EB Garamond");
         assert_eq!(normalized.appearance.code_font, "System Monospace");
+        assert_eq!(
+            normalized.knowledge.link_suggestions,
+            LinkSuggestionsMode::Suggest
+        );
+        assert!(!normalized.knowledge.known_ideas_in_reader);
     }
 
     #[test]

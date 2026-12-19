@@ -242,6 +242,7 @@ mod tests {
                 tags: Some(vec!["physics".to_string()]),
                 kind: None,
                 source_id: None,
+                aliases: None,
             },
             db.has_fts5,
         )

@@ -543,6 +543,7 @@ impl ReaderRepository {
             tags: Vec::new(),
             kind: "concept".to_string(),
             source_id: None,
+            aliases: Vec::new(),
         })
     }
 

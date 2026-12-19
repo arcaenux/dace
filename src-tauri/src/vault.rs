@@ -388,6 +388,7 @@ mod tests {
             tags: vec!["paper".to_string(), "reader-note:abc".to_string()],
             kind: "note".to_string(),
             source_id: None,
+            aliases: Vec::new(),
         }
     }
 

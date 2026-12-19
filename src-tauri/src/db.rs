@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use crate::attachments::models::title_from_file_name;
 
 /// Highest schema migration version this build knows how to open.
-pub const SCHEMA_VERSION: i64 = 12;
+pub const SCHEMA_VERSION: i64 = 13;
 
 pub struct Database {
     pub conn: Mutex<Connection>,
@@ -573,6 +573,36 @@ impl Database {
             tx.commit()?;
         }
 
+        // Migration 13: note aliases and persisted link suggestions.
+        if current_version < 13 && target_version >= 13 {
+            let tx = conn.unchecked_transaction()?;
+            tx.execute_batch(
+                "ALTER TABLE records ADD COLUMN aliases TEXT NOT NULL DEFAULT '[]';
+                 CREATE TABLE link_suggestions (
+                    from_id TEXT NOT NULL,
+                    to_id TEXT NOT NULL,
+                    layer INTEGER NOT NULL CHECK (layer IN (1, 3)),
+                    reason TEXT NOT NULL,
+                    score REAL NOT NULL CHECK (score >= 0 AND score <= 1),
+                    state TEXT NOT NULL DEFAULT 'suggested'
+                        CHECK (state IN ('suggested', 'accepted', 'dismissed')),
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (from_id, to_id),
+                    CHECK (from_id != to_id),
+                    FOREIGN KEY (from_id) REFERENCES records(id) ON DELETE CASCADE,
+                    FOREIGN KEY (to_id) REFERENCES records(id) ON DELETE CASCADE
+                 );
+                 CREATE INDEX idx_link_suggestions_to_state
+                    ON link_suggestions(to_id, state, score DESC);",
+            )?;
+            let now = chrono::Utc::now().to_rfc3339();
+            tx.execute(
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, ?2)",
+                params![13, now],
+            )?;
+            tx.commit()?;
+        }
+
         Ok(has_fts5)
     }
 }
@@ -693,7 +723,7 @@ mod tests {
         {
             let conn = db.conn.lock().unwrap();
             assert_eq!(Database::schema_version(&conn).unwrap(), SCHEMA_VERSION);
-            assert_eq!(SCHEMA_VERSION, 12);
+            assert_eq!(SCHEMA_VERSION, 13);
 
             // Original rows survive unchanged.
             let record_title: String = conn
@@ -971,11 +1001,11 @@ mod tests {
         {
             let conn = db.conn.lock().unwrap();
             Database::run_migrations_up_to(&conn, 8).expect("rerun v8 migration");
-            assert_eq!(Database::schema_version(&conn).unwrap(), 12);
+            assert_eq!(Database::schema_version(&conn).unwrap(), 13);
             let migrations: i64 = conn
                 .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
                 .unwrap();
-            assert_eq!(migrations, 12);
+            assert_eq!(migrations, 13);
             let members: i64 = conn
                 .query_row("SELECT COUNT(*) FROM collection_items", [], |r| r.get(0))
                 .unwrap();
@@ -990,8 +1020,8 @@ mod tests {
     }
 
     #[test]
-    fn migration_12_preserves_v5_rows_and_defaults_reader_to_continuous_scroll() {
-        let temp = TempDirGuard::new("migration12");
+    fn migration_13_preserves_v5_rows_and_adds_aliases_and_suggestions() {
+        let temp = TempDirGuard::new("migration13");
         let path = temp.0.join("dace.db");
         let now = "2026-12-01T10:00:00Z";
         {
@@ -1259,6 +1289,21 @@ mod tests {
                 continuous_scroll, 1,
                 "existing readers default to continuous pages"
             );
+            Database::run_migrations_up_to(&conn, 13).expect("apply migration 13");
+            assert_eq!(Database::schema_version(&conn).unwrap(), 13);
+            assert_eq!(
+                conn.query_row("SELECT aliases FROM records WHERE id='note-1'", [], |row| {
+                    row.get::<_, String>(0)
+                })
+                .unwrap(),
+                "[]"
+            );
+            conn.execute(
+                "INSERT INTO link_suggestions (from_id,to_id,layer,reason,score,state,updated_at)
+                 VALUES ('note-1','note-2',1,'mentions Research note',0.95,'dismissed',?1)",
+                params![now],
+            )
+            .unwrap();
             let note_columns: Vec<String> = {
                 let mut stmt = conn.prepare("PRAGMA table_info(records)").unwrap();
                 stmt.query_map([], |r| r.get(1))
@@ -1306,8 +1351,8 @@ mod tests {
                 .unwrap(),
                 1
             );
-            // Migrations 11 and 12 add derived text and a reader preference;
-            // realistic v5 library rows remain intact after the v5 -> v12 upgrade.
+            // Migrations 11 to 13 add derived text and suggestion metadata;
+            // realistic v5 library rows remain intact after the complete upgrade.
             assert_eq!(
                 conn.query_row("SELECT content FROM records WHERE id='note-1'", [], |r| {
                     r.get::<_, String>(0)
@@ -1382,14 +1427,15 @@ mod tests {
                     .unwrap(),
                 2
             );
-            Database::run_migrations_up_to(&conn, 12).expect("rerun migration 12");
+            Database::run_migrations_up_to(&conn, 13).expect("rerun migration 13");
             assert_eq!(conn.query_row("SELECT text FROM document_text WHERE attachment_id='doc-1' AND CAST(page AS INTEGER)=87", [], |r| r.get::<_, String>(0)).unwrap(), "rebuildable page text");
             assert_eq!(
                 conn.query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r
                     .get::<_, i64>(0))
                     .unwrap(),
-                12
+                13
             );
+            assert_eq!(conn.query_row("SELECT COUNT(*) FROM link_suggestions WHERE from_id='note-1' AND to_id='note-2' AND state='dismissed'", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
             assert_eq!(
                 conn.query_row("SELECT COUNT(*) FROM records", [], |r| r.get::<_, i64>(0))
                     .unwrap(),

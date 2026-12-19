@@ -1,3 +1,4 @@
+use super::models::LinkSuggestionItem;
 use super::models::{
     CreateRecordPayload, CreateRelationshipPayload, GraphEdge, GraphNode, KnowledgeGraphData,
     KnowledgeRecord, KnowledgeRecordSummary, MentionedInItem, RecordRelationshipItem,
@@ -9,6 +10,374 @@ use uuid::Uuid;
 pub struct KnowledgeRepository;
 
 impl KnowledgeRepository {
+    fn clean_aliases(aliases: Option<Vec<String>>) -> Result<Vec<String>, String> {
+        let mut result = Vec::new();
+        for alias in aliases.unwrap_or_default() {
+            let alias = alias.split_whitespace().collect::<Vec<_>>().join(" ");
+            if alias.is_empty() {
+                continue;
+            }
+            if alias.chars().count() > 120 {
+                return Err("Aliases must be 120 characters or fewer".into());
+            }
+            if !result
+                .iter()
+                .any(|existing: &String| existing.eq_ignore_ascii_case(&alias))
+            {
+                result.push(alias);
+            }
+        }
+        if result.len() > 30 {
+            return Err("A note can have at most 30 aliases".into());
+        }
+        Ok(result)
+    }
+
+    fn get_aliases(conn: &Connection, record_id: &str) -> Result<Vec<String>, String> {
+        let raw: String = conn
+            .query_row(
+                "SELECT aliases FROM records WHERE id=?1",
+                params![record_id],
+                |row| row.get(0),
+            )
+            .map_err(|e| format!("Failed to read note aliases: {e}"))?;
+        Ok(serde_json::from_str(&raw).unwrap_or_default())
+    }
+
+    fn fold_for_link_match(value: &str) -> String {
+        let mut folded = String::with_capacity(value.len());
+        for lower in value.chars().flat_map(char::to_lowercase) {
+            let replacement = match lower {
+                'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą' => "a",
+                'æ' => "ae",
+                'ç' | 'ć' | 'č' | 'ĉ' | 'ċ' => "c",
+                'ď' | 'đ' => "d",
+                'è' | 'é' | 'ê' | 'ë' | 'ē' | 'ĕ' | 'ė' | 'ę' | 'ě' => "e",
+                'ĝ' | 'ğ' | 'ġ' | 'ģ' => "g",
+                'ĥ' | 'ħ' => "h",
+                'ì' | 'í' | 'î' | 'ï' | 'ĩ' | 'ī' | 'ĭ' | 'į' | 'ı' => "i",
+                'ĵ' => "j",
+                'ķ' | 'ĸ' => "k",
+                'ĺ' | 'ļ' | 'ľ' | 'ŀ' | 'ł' => "l",
+                'ñ' | 'ń' | 'ņ' | 'ň' | 'ŋ' => "n",
+                'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø' | 'ō' | 'ŏ' | 'ő' => "o",
+                'œ' => "oe",
+                'ŕ' | 'ŗ' | 'ř' => "r",
+                'ś' | 'ŝ' | 'ş' | 'š' => "s",
+                'ß' => "ss",
+                'ť' | 'ţ' | 'ŧ' => "t",
+                'ù' | 'ú' | 'û' | 'ü' | 'ũ' | 'ū' | 'ŭ' | 'ů' | 'ű' | 'ų' => "u",
+                'ŵ' => "w",
+                'ý' | 'ÿ' | 'ŷ' => "y",
+                'ź' | 'ż' | 'ž' => "z",
+                '\u{0300}'..='\u{036f}' => "",
+                _ => {
+                    folded.push(lower);
+                    continue;
+                }
+            };
+            folded.push_str(replacement);
+        }
+        folded
+    }
+
+    fn prose_without_code_or_links(content: &str) -> String {
+        let mut output = String::with_capacity(content.len());
+        let mut fenced = false;
+        for line in content.lines() {
+            let trimmed = line.trim_start();
+            if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+                fenced = !fenced;
+                output.push('\n');
+                continue;
+            }
+            if fenced {
+                continue;
+            }
+            let chars: Vec<char> = line.chars().collect();
+            let mut index = 0;
+            let mut inline_code = false;
+            while index < chars.len() {
+                if chars[index] == '`' {
+                    inline_code = !inline_code;
+                    index += 1;
+                    continue;
+                }
+                if inline_code {
+                    index += 1;
+                    continue;
+                }
+                if chars[index..].starts_with(&['[', '[']) {
+                    while index < chars.len() && !chars[index..].starts_with(&[']', ']']) {
+                        index += 1;
+                    }
+                    index = (index + 2).min(chars.len());
+                    continue;
+                }
+                if chars[index] == '[' {
+                    let mut close = index + 1;
+                    while close < chars.len() && chars[close] != ']' {
+                        close += 1;
+                    }
+                    if close + 1 < chars.len() && chars[close + 1] == '(' {
+                        while close < chars.len() && chars[close] != ')' {
+                            close += 1;
+                        }
+                        index = (close + 1).min(chars.len());
+                        continue;
+                    }
+                }
+                output.push(chars[index]);
+                index += 1;
+            }
+            output.push('\n');
+        }
+        output
+    }
+
+    fn contains_whole_word_phrase(content: &str, phrase: &str) -> bool {
+        if phrase.chars().count() < 4 {
+            return false;
+        }
+        let haystack = Self::fold_for_link_match(&Self::prose_without_code_or_links(content));
+        let needle = Self::fold_for_link_match(phrase);
+        if needle.is_empty() {
+            return false;
+        }
+        haystack.match_indices(&needle).any(|(start, matched)| {
+            let end = start + matched.len();
+            let before = haystack[..start].chars().next_back();
+            let after = haystack[end..].chars().next();
+            !before.is_some_and(|character| character.is_alphanumeric() || character == '_')
+                && !after.is_some_and(|character| character.is_alphanumeric() || character == '_')
+        })
+    }
+
+    fn has_link_between(conn: &Connection, from_id: &str, to_id: &str) -> Result<bool, String> {
+        conn.query_row(
+            "SELECT EXISTS(
+                SELECT 1 FROM note_links WHERE (from_id=?1 AND to_id=?2) OR (from_id=?2 AND to_id=?1)
+                UNION ALL
+                SELECT 1 FROM record_relationships WHERE (source_id=?1 AND target_id=?2) OR (source_id=?2 AND target_id=?1)
+            )",
+            params![from_id, to_id],
+            |row| row.get(0),
+        ).map_err(|e| format!("Failed to check existing note links: {e}"))
+    }
+
+    pub fn update_record_aliases(
+        conn: &Connection,
+        record_id: &str,
+        aliases: Vec<String>,
+    ) -> Result<Vec<String>, String> {
+        let clean = Self::clean_aliases(Some(aliases))?;
+        let encoded = serde_json::to_string(&clean)
+            .map_err(|e| format!("Could not encode note aliases: {e}"))?;
+        let updated = conn
+            .execute(
+                "UPDATE records SET aliases=?1, updated_at=?2 WHERE id=?3",
+                params![encoded, chrono::Utc::now().to_rfc3339(), record_id],
+            )
+            .map_err(|e| format!("Failed to save note aliases: {e}"))?;
+        if updated == 0 {
+            return Err("Note not found".into());
+        }
+        Ok(clean)
+    }
+
+    pub fn refresh_link_suggestions(
+        conn: &mut Connection,
+        record_id: &str,
+        mode: &str,
+    ) -> Result<(), String> {
+        if mode == "off" {
+            return Ok(());
+        }
+        let content: String = conn
+            .query_row(
+                "SELECT content FROM records WHERE id=?1",
+                params![record_id],
+                |row| row.get(0),
+            )
+            .map_err(|e| format!("Could not load saved note for link suggestions: {e}"))?;
+        let mut candidates: std::collections::HashMap<String, (i64, String, f64)> =
+            std::collections::HashMap::new();
+        let mut stmt = conn
+            .prepare("SELECT id,title,aliases FROM records WHERE id != ?1")
+            .map_err(|e| e.to_string())?;
+        let notes = stmt
+            .query_map(params![record_id], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            })
+            .map_err(|e| e.to_string())?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?;
+        drop(stmt);
+        let prose = Self::prose_without_code_or_links(&content);
+        for (target_id, target_title, aliases_raw) in &notes {
+            let aliases: Vec<String> = serde_json::from_str(aliases_raw).unwrap_or_default();
+            let exact_title_match = Self::contains_whole_word_phrase(&prose, target_title);
+            let alias_match = aliases
+                .iter()
+                .any(|term| Self::contains_whole_word_phrase(&prose, term));
+            if (exact_title_match || alias_match)
+                && !Self::has_link_between(conn, record_id, target_id)?
+            {
+                if mode == "auto-link" {
+                    if exact_title_match {
+                        conn.execute("INSERT OR IGNORE INTO record_relationships (id,source_id,target_id,relation_type,description,created_at) VALUES (?1,?2,?3,'related_to',?4,?5)", params![Uuid::new_v4().to_string(),record_id,target_id,format!("Auto-linked title mention: {target_title}"),chrono::Utc::now().to_rfc3339()])
+                            .map_err(|e| format!("Failed to create exact title link: {e}"))?;
+                    } else {
+                        candidates.insert(
+                            target_id.clone(),
+                            (1, format!("mentions {target_title}"), 0.95),
+                        );
+                    }
+                } else {
+                    candidates.insert(
+                        target_id.clone(),
+                        (1, format!("mentions {target_title}"), 0.95),
+                    );
+                }
+            }
+        }
+
+        let structured_queries = [
+            ("same document", 0.75, "SELECT DISTINCT other.id FROM records other WHERE other.id != ?1 AND (
+                (EXISTS(SELECT 1 FROM record_attachments a JOIN record_attachments b ON a.attachment_id=b.attachment_id WHERE a.record_id=?1 AND b.record_id=other.id)) OR
+                (EXISTS(SELECT 1 FROM records a JOIN records b ON a.source_id=b.source_id WHERE a.id=?1 AND b.id=other.id AND a.source_id IS NOT NULL)) OR
+                (EXISTS(SELECT 1 FROM record_tags a JOIN tags ta ON ta.id=a.tag_id JOIN record_tags b ON b.record_id=other.id JOIN tags tb ON tb.id=b.tag_id WHERE a.record_id=?1 AND ta.name LIKE 'reader-note:%' AND ta.name=tb.name)))"),
+            ("same group", 0.65, "SELECT DISTINCT other.item_id FROM collection_items current JOIN collection_items other ON current.collection_id=other.collection_id WHERE current.item_type='note' AND other.item_type='note' AND current.item_id=?1 AND other.item_id != ?1"),
+            ("quotes same highlight", 0.60, "SELECT DISTINCT other.record_id FROM highlight_records current JOIN highlight_records other ON current.highlight_id=other.highlight_id WHERE current.record_id=?1 AND other.record_id != ?1"),
+        ];
+        for (reason, score, query) in structured_queries {
+            let mut stmt = conn
+                .prepare(query)
+                .map_err(|e| format!("Could not inspect related notes: {e}"))?;
+            let ids = stmt
+                .query_map(params![record_id], |row| row.get::<_, String>(0))
+                .map_err(|e| e.to_string())?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|e| e.to_string())?;
+            for target_id in ids {
+                if Self::has_link_between(conn, record_id, &target_id)? {
+                    continue;
+                }
+                candidates
+                    .entry(target_id)
+                    .or_insert_with(|| (3, reason.to_string(), score));
+            }
+        }
+
+        let tx = conn
+            .transaction()
+            .map_err(|e| format!("Suggestion transaction failed: {e}"))?;
+        tx.execute(
+            "DELETE FROM link_suggestions WHERE from_id=?1 AND state='suggested'",
+            params![record_id],
+        )
+        .map_err(|e| e.to_string())?;
+        let now = chrono::Utc::now().to_rfc3339();
+        for (target_id, (layer, reason, score)) in candidates {
+            if Self::has_link_between(&tx, record_id, &target_id)? {
+                continue;
+            }
+            let pair_exists: bool = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM link_suggestions WHERE (from_id=?1 AND to_id=?2) OR (from_id=?2 AND to_id=?1))",
+                params![record_id, target_id],
+                |row| row.get(0),
+            ).map_err(|e| format!("Could not check existing suggestion pair: {e}"))?;
+            if pair_exists {
+                continue;
+            }
+            tx.execute("INSERT INTO link_suggestions (from_id,to_id,layer,reason,score,state,updated_at) VALUES (?1,?2,?3,?4,?5,'suggested',?6)
+                ON CONFLICT(from_id,to_id) DO UPDATE SET layer=excluded.layer,reason=excluded.reason,score=excluded.score,updated_at=excluded.updated_at WHERE link_suggestions.state='suggested'", params![record_id,target_id,layer,reason,score,now])
+                .map_err(|e| format!("Could not store link suggestion: {e}"))?;
+        }
+        tx.commit()
+            .map_err(|e| format!("Could not save link suggestions: {e}"))
+    }
+
+    pub fn list_link_suggestions(
+        conn: &Connection,
+        record_id: &str,
+    ) -> Result<Vec<LinkSuggestionItem>, String> {
+        let mut stmt = conn.prepare("SELECT s.from_id,s.to_id,f.title,t.title,t.content,s.layer,s.reason,s.score,s.state FROM link_suggestions s JOIN records f ON f.id=s.from_id JOIN records t ON t.id=s.to_id WHERE (s.from_id=?1 OR s.to_id=?1) AND s.state='suggested' ORDER BY s.score DESC,t.title COLLATE NOCASE")
+            .map_err(|e| format!("Could not load related notes: {e}"))?;
+        let rows = stmt
+            .query_map(params![record_id], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, String>(4)?,
+                    row.get::<_, i64>(5)?,
+                    row.get::<_, String>(6)?,
+                    row.get::<_, f64>(7)?,
+                    row.get::<_, String>(8)?,
+                ))
+            })
+            .map_err(|e| e.to_string())?;
+        let mut result = Vec::new();
+        for row in rows {
+            let (from_id, to_id, from_title, to_title, content, layer, reason, score, state) =
+                row.map_err(|e| e.to_string())?;
+            result.push(LinkSuggestionItem {
+                from_id,
+                to_id,
+                from_title,
+                to_title,
+                preview: Self::make_preview(&content),
+                layer,
+                reason,
+                score,
+                state,
+            });
+        }
+        Ok(result)
+    }
+
+    pub fn set_link_suggestion_state(
+        conn: &mut Connection,
+        from_id: &str,
+        to_id: &str,
+        state: &str,
+        relation_type: Option<&str>,
+    ) -> Result<(), String> {
+        if !matches!(state, "accepted" | "dismissed") {
+            return Err("Invalid link suggestion action".into());
+        }
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        let changed=tx.execute("UPDATE link_suggestions SET state=?1,updated_at=?2 WHERE from_id=?3 AND to_id=?4 AND state='suggested'",params![state,chrono::Utc::now().to_rfc3339(),from_id,to_id]).map_err(|e|e.to_string())?;
+        if changed == 0 {
+            return Err("This suggestion is no longer available".into());
+        }
+        if state == "accepted" {
+            let relation_type = relation_type.unwrap_or("related_to").trim().to_lowercase();
+            if !matches!(
+                relation_type.as_str(),
+                "related_to"
+                    | "builds_on"
+                    | "depends_on"
+                    | "explains"
+                    | "example_of"
+                    | "part_of"
+                    | "contrasts_with"
+                    | "applies_to"
+            ) {
+                return Err("Invalid relationship type".into());
+            }
+            tx.execute("INSERT OR IGNORE INTO record_relationships (id,source_id,target_id,relation_type,description,created_at) VALUES (?1,?2,?3,?4,NULL,?5)",params![Uuid::new_v4().to_string(),from_id,to_id,relation_type,chrono::Utc::now().to_rfc3339()]).map_err(|e|format!("Could not create note connection: {e}"))?;
+        }
+        tx.commit()
+            .map_err(|e| format!("Could not save suggestion decision: {e}"))
+    }
+
     fn sentence_around(content: &str, target_title: &str) -> String {
         let needle = format!("[[{}]]", target_title);
         let Some(position) = content.find(&needle) else {
@@ -363,6 +732,9 @@ impl KnowledgeRepository {
             .source_id
             .map(|id| id.trim().to_string())
             .filter(|id| !id.is_empty());
+        let aliases = Self::clean_aliases(payload.aliases)?;
+        let aliases_json = serde_json::to_string(&aliases)
+            .map_err(|e| format!("Could not encode note aliases: {e}"))?;
         if kind == "source_note" {
             if let Some(id) = source_id.as_deref() {
                 let exists: bool = tx
@@ -382,8 +754,8 @@ impl KnowledgeRepository {
 
         // 1. Insert Record
         tx.execute(
-            "INSERT INTO records (id, title, content, created_at, updated_at, kind, source_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![record_id, payload.title.trim(), payload.content, now, now, kind, source_id],
+            "INSERT INTO records (id, title, content, created_at, updated_at, kind, source_id, aliases) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![record_id, payload.title.trim(), payload.content, now, now, kind, source_id, aliases_json],
         ).map_err(|e| format!("Failed to insert record: {}", e))?;
 
         // 2. Insert into FTS5 index if enabled
@@ -448,12 +820,13 @@ impl KnowledgeRepository {
             tags: final_tags,
             kind,
             source_id,
+            aliases,
         })
     }
 
     pub fn get_record(conn: &Connection, id: &str) -> Result<Option<KnowledgeRecord>, String> {
         let mut stmt = conn
-            .prepare("SELECT id, title, content, created_at, updated_at, kind, source_id FROM records WHERE id = ?1")
+            .prepare("SELECT id, title, content, created_at, updated_at, kind, source_id, aliases FROM records WHERE id = ?1")
             .map_err(|e| format!("Statement error: {}", e))?;
 
         let record_result = stmt.query_row(params![id], |row| {
@@ -465,12 +838,14 @@ impl KnowledgeRepository {
                 row.get::<_, String>(4)?,
                 row.get::<_, String>(5)?,
                 row.get::<_, Option<String>>(6)?,
+                row.get::<_, String>(7)?,
             ))
         });
 
         match record_result {
-            Ok((id, title, content, created_at, updated_at, kind, source_id)) => {
+            Ok((id, title, content, created_at, updated_at, kind, source_id, aliases_raw)) => {
                 let tags = Self::get_tags_for_record(conn, &id)?;
+                let aliases = serde_json::from_str(&aliases_raw).unwrap_or_default();
                 Ok(Some(KnowledgeRecord {
                     id,
                     title,
@@ -480,6 +855,7 @@ impl KnowledgeRepository {
                     tags,
                     kind,
                     source_id,
+                    aliases,
                 }))
             }
             Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
@@ -533,6 +909,7 @@ impl KnowledgeRepository {
                 let preview = Self::make_preview(&content);
                 let tags = Self::get_tags_for_record(conn, &id)?;
                 let (kind, source_id) = Self::get_record_kind(conn, &id)?;
+                let aliases = Self::get_aliases(conn, &id)?;
                 summaries.push(KnowledgeRecordSummary {
                     id,
                     title,
@@ -542,6 +919,7 @@ impl KnowledgeRepository {
                     tags,
                     kind,
                     source_id,
+                    aliases,
                 });
             }
         } else {
@@ -564,6 +942,7 @@ impl KnowledgeRepository {
                 let preview = Self::make_preview(&content);
                 let tags = Self::get_tags_for_record(conn, &id)?;
                 let (kind, source_id) = Self::get_record_kind(conn, &id)?;
+                let aliases = Self::get_aliases(conn, &id)?;
                 summaries.push(KnowledgeRecordSummary {
                     id,
                     title,
@@ -573,6 +952,7 @@ impl KnowledgeRepository {
                     tags,
                     kind,
                     source_id,
+                    aliases,
                 });
             }
         }
@@ -592,10 +972,10 @@ impl KnowledgeRepository {
             .map_err(|e| format!("Transaction error: {}", e))?;
 
         // 1. Verify existence and retrieve created_at
-        let created_at: String = match tx.query_row(
-            "SELECT created_at FROM records WHERE id = ?1",
+        let (created_at, existing_aliases): (String, String) = match tx.query_row(
+            "SELECT created_at, aliases FROM records WHERE id = ?1",
             params![payload.id],
-            |row| row.get(0),
+            |row| Ok((row.get(0)?, row.get(1)?)),
         ) {
             Ok(ca) => ca,
             Err(rusqlite::Error::QueryReturnedNoRows) => {
@@ -605,9 +985,16 @@ impl KnowledgeRepository {
         };
 
         // 2. Update record
+        let aliases = if payload.aliases.is_some() {
+            Self::clean_aliases(payload.aliases)?
+        } else {
+            serde_json::from_str(&existing_aliases).unwrap_or_default()
+        };
+        let aliases_json = serde_json::to_string(&aliases)
+            .map_err(|e| format!("Could not encode note aliases: {e}"))?;
         tx.execute(
-            "UPDATE records SET title = ?1, content = ?2, updated_at = ?3 WHERE id = ?4",
-            params![payload.title.trim(), payload.content, now, payload.id],
+            "UPDATE records SET title = ?1, content = ?2, aliases = ?3, updated_at = ?4 WHERE id = ?5",
+            params![payload.title.trim(), payload.content, aliases_json, now, payload.id],
         )
         .map_err(|e| format!("Failed to update record: {}", e))?;
 
@@ -693,6 +1080,7 @@ impl KnowledgeRepository {
             tags: final_tags,
             kind,
             source_id,
+            aliases,
         })
     }
 
@@ -769,6 +1157,7 @@ impl KnowledgeRepository {
                         let preview = Self::make_preview(&content);
                         let tags = Self::get_tags_for_record(conn, &id).unwrap_or_default();
                         let (kind, source_id) = Self::get_record_kind(conn, &id)?;
+                        let aliases = Self::get_aliases(conn, &id)?;
                         results.push(KnowledgeRecordSummary {
                             id,
                             title,
@@ -778,6 +1167,7 @@ impl KnowledgeRepository {
                             tags,
                             kind,
                             source_id,
+                            aliases,
                         });
                     }
                     if !results.is_empty() {
@@ -817,6 +1207,7 @@ impl KnowledgeRepository {
             let preview = Self::make_preview(&content);
             let tags = Self::get_tags_for_record(conn, &id)?;
             let (kind, source_id) = Self::get_record_kind(conn, &id)?;
+            let aliases = Self::get_aliases(conn, &id)?;
             results.push(KnowledgeRecordSummary {
                 id,
                 title,
@@ -826,6 +1217,7 @@ impl KnowledgeRepository {
                 tags,
                 kind,
                 source_id,
+                aliases,
             });
         }
 
@@ -1166,6 +1558,33 @@ impl KnowledgeRepository {
             }
         }
 
+        let mut suggestion_stmt = conn.prepare(
+            "SELECT from_id,to_id,reason,updated_at FROM link_suggestions WHERE state='suggested' ORDER BY updated_at ASC",
+        ).map_err(|e| format!("Prepare suggested edges error: {e}"))?;
+        let suggestion_rows = suggestion_stmt
+            .query_map([], |row| {
+                Ok(GraphEdge {
+                    id: format!(
+                        "suggestion:{}:{}",
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?
+                    ),
+                    source: row.get(0)?,
+                    target: row.get(1)?,
+                    relation_type: "suggested".to_string(),
+                    description: Some(row.get(2)?),
+                    created_at: row.get(3)?,
+                    edge_kind: Some("suggestion".to_string()),
+                })
+            })
+            .map_err(|e| e.to_string())?;
+        for item in suggestion_rows {
+            let edge = item.map_err(|e| e.to_string())?;
+            if node_ids.contains(&edge.source) && node_ids.contains(&edge.target) {
+                edges.push(edge);
+            }
+        }
+
         Ok(KnowledgeGraphData { nodes, edges })
     }
 }
@@ -1212,6 +1631,7 @@ mod tests {
                 tags: None,
                 kind: Some("concept".to_string()),
                 source_id: None,
+                aliases: None,
             },
             db.has_fts5,
         )
@@ -1224,6 +1644,7 @@ mod tests {
                 tags: None,
                 kind: None,
                 source_id: None,
+                aliases: None,
             },
             db.has_fts5,
         )
@@ -1263,6 +1684,7 @@ mod tests {
                 title: "Deadlock II".to_string(),
                 content: target.content.clone(),
                 tags: None,
+                aliases: None,
             },
             db.has_fts5,
         )
@@ -1300,6 +1722,201 @@ mod tests {
                 .any(|edge| edge.edge_kind.as_deref() == Some("typed")
                     && edge.source == source.id
                     && edge.target == target.id)
+        );
+    }
+
+    #[test]
+    fn suggestions_match_prose_aliases_and_keep_user_decisions() {
+        let db = Database::init_in_memory().expect("in-memory DB init failed");
+        let mut conn = db.conn.lock().unwrap();
+        let deadlock = KnowledgeRepository::create_record(
+            &mut conn,
+            CreateRecordPayload {
+                title: "Deadlock".into(),
+                content: "Concurrency note referencing Saved thought.".into(),
+                tags: None,
+                kind: None,
+                source_id: None,
+                aliases: None,
+            },
+            db.has_fts5,
+        )
+        .unwrap();
+        let cafe = KnowledgeRepository::create_record(
+            &mut conn,
+            CreateRecordPayload {
+                title: "Queue theory".into(),
+                content: "Queue note".into(),
+                tags: None,
+                kind: None,
+                source_id: None,
+                aliases: Some(vec!["Café Queue".into()]),
+            },
+            db.has_fts5,
+        )
+        .unwrap();
+        let source = KnowledgeRepository::create_record(&mut conn, CreateRecordPayload {
+            title: "Saved thought".into(),
+            content: "This causes a deadlock. `Deadlock` in code is ignored.\n```\nDeadlock\n```\nCafe queue is useful, but cafe queues are different.".into(),
+            tags: None, kind: None, source_id: None, aliases: None,
+        }, db.has_fts5).unwrap();
+
+        KnowledgeRepository::refresh_link_suggestions(&mut conn, &source.id, "suggest").unwrap();
+        KnowledgeRepository::refresh_link_suggestions(&mut conn, &deadlock.id, "suggest").unwrap();
+        let suggestions = KnowledgeRepository::list_link_suggestions(&conn, &source.id).unwrap();
+        assert_eq!(suggestions.len(), 2);
+        assert!(
+            suggestions
+                .iter()
+                .any(|item| item.to_id == deadlock.id && item.reason == "mentions Deadlock")
+        );
+        assert!(
+            suggestions
+                .iter()
+                .any(|item| item.to_id == cafe.id && item.reason == "mentions Queue theory")
+        );
+        let graph = KnowledgeRepository::get_knowledge_graph(&conn).unwrap();
+        assert!(
+            graph
+                .edges
+                .iter()
+                .any(|edge| edge.edge_kind.as_deref() == Some("suggestion"))
+        );
+
+        KnowledgeRepository::set_link_suggestion_state(
+            &mut conn,
+            &source.id,
+            &deadlock.id,
+            "dismissed",
+            None,
+        )
+        .unwrap();
+        KnowledgeRepository::set_link_suggestion_state(
+            &mut conn,
+            &source.id,
+            &cafe.id,
+            "accepted",
+            Some("builds_on"),
+        )
+        .unwrap();
+        KnowledgeRepository::refresh_link_suggestions(&mut conn, &source.id, "suggest").unwrap();
+        assert!(
+            KnowledgeRepository::list_link_suggestions(&conn, &source.id)
+                .unwrap()
+                .is_empty()
+        );
+        let dismissed: String = conn
+            .query_row(
+                "SELECT state FROM link_suggestions WHERE from_id=?1 AND to_id=?2",
+                params![source.id, deadlock.id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(dismissed, "dismissed");
+        let relation: String = conn.query_row("SELECT relation_type FROM record_relationships WHERE source_id=?1 AND target_id=?2", params![source.id, cafe.id], |row| row.get(0)).unwrap();
+        assert_eq!(relation, "builds_on");
+
+        let auto_source = KnowledgeRepository::create_record(
+            &mut conn,
+            CreateRecordPayload {
+                title: "Auto title".into(),
+                content: "A DEADLOCK appears here.".into(),
+                tags: None,
+                kind: None,
+                source_id: None,
+                aliases: None,
+            },
+            db.has_fts5,
+        )
+        .unwrap();
+        KnowledgeRepository::refresh_link_suggestions(&mut conn, &auto_source.id, "auto-link")
+            .unwrap();
+        let auto_relation: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM record_relationships WHERE source_id=?1 AND target_id=?2",
+                params![auto_source.id, deadlock.id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(auto_relation, 1);
+    }
+
+    #[test]
+    fn suggestions_include_shared_documents_groups_and_highlights() {
+        let db = Database::init_in_memory().expect("in-memory DB init failed");
+        let mut conn = db.conn.lock().unwrap();
+        let make_note = |conn: &mut rusqlite::Connection, title: &str| {
+            KnowledgeRepository::create_record(
+                conn,
+                CreateRecordPayload {
+                    title: title.into(),
+                    content: "No textual overlap here.".into(),
+                    tags: None,
+                    kind: None,
+                    source_id: None,
+                    aliases: None,
+                },
+                db.has_fts5,
+            )
+            .unwrap()
+        };
+        let source = make_note(&mut conn, "Current note");
+        let document_note = make_note(&mut conn, "Document note");
+        let group_note = make_note(&mut conn, "Group note");
+        let highlight_note = make_note(&mut conn, "Highlight note");
+        let now = chrono::Utc::now().to_rfc3339();
+        conn.execute("INSERT INTO attachments (id,file_name,mime_type,file_size,sha256_hash,storage_path,created_at,updated_at) VALUES ('structure-doc','paper.pdf','application/pdf',1,'hash','hash/paper.pdf',?1,?1)", params![now]).unwrap();
+        conn.execute(
+            "INSERT INTO record_attachments VALUES (?1,'structure-doc',?2)",
+            params![source.id, now],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO record_attachments VALUES (?1,'structure-doc',?2)",
+            params![document_note.id, now],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO collections (id,name,created_at) VALUES ('study-group','Study group',?1)",
+            params![now],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO collection_items VALUES ('study-group','note',?1,?2)",
+            params![source.id, now],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO collection_items VALUES ('study-group','note',?1,?2)",
+            params![group_note.id, now],
+        )
+        .unwrap();
+        conn.execute("INSERT INTO highlights (id,attachment_id,doc_sha256,page_number,selected_text,anchor_data,highlight_type,color,created_at,updated_at) VALUES ('shared-highlight','structure-doc','hash',1,'same quote','{}','important',NULL,?1,?1)", params![now]).unwrap();
+        conn.execute(
+            "INSERT INTO highlight_records VALUES ('shared-highlight',?1,NULL,?2)",
+            params![source.id, now],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO highlight_records VALUES ('shared-highlight',?1,NULL,?2)",
+            params![highlight_note.id, now],
+        )
+        .unwrap();
+
+        KnowledgeRepository::refresh_link_suggestions(&mut conn, &source.id, "suggest").unwrap();
+        let suggestions = KnowledgeRepository::list_link_suggestions(&conn, &source.id).unwrap();
+        assert!(suggestions.iter().any(|item| item.to_id == document_note.id
+            && item.layer == 3
+            && item.reason == "same document"));
+        assert!(suggestions.iter().any(|item| item.to_id == group_note.id
+            && item.layer == 3
+            && item.reason == "same group"));
+        assert!(
+            suggestions
+                .iter()
+                .any(|item| item.to_id == highlight_note.id
+                    && item.layer == 3
+                    && item.reason == "quotes same highlight")
         );
     }
 
@@ -1344,6 +1961,7 @@ mod tests {
                 tags: Some(vec!["epistemology".to_string(), "architecture".to_string()]),
                 kind: None,
                 source_id: None,
+                aliases: None,
             },
             db.has_fts5,
         ).expect("create_record failed");
@@ -1380,6 +1998,7 @@ mod tests {
                 title: "Epistemic Architecture v2".to_string(),
                 content: "Updated atomic content with rigorous verification.".to_string(),
                 tags: Some(vec!["epistemology".to_string(), "verification".to_string()]),
+                aliases: None,
             },
             db.has_fts5,
         )
@@ -1433,6 +2052,7 @@ mod tests {
                     tags: Some(vec!["persistence".to_string(), "sqlite".to_string()]),
                     kind: None,
                     source_id: None,
+                    aliases: None,
                 },
                 db.has_fts5,
             )
@@ -1494,6 +2114,7 @@ mod tests {
                     tags: Some(vec!["quantum".to_string(), "physics".to_string()]),
                     kind: None,
                     source_id: None,
+                    aliases: None,
                 },
                 db.has_fts5,
             )
@@ -1508,6 +2129,7 @@ mod tests {
                     tags: Some(vec!["ai".to_string(), "machine-learning".to_string()]),
                     kind: None,
                     source_id: None,
+                aliases: None,
                 },
                 db.has_fts5,
             ).expect("create rec2 failed");
@@ -1533,6 +2155,7 @@ mod tests {
                     title: "Quantum Information Theory".to_string(),
                     content: "Entanglement and quantum teleportation form the basis of communication protocols.".to_string(),
                     tags: Some(vec!["quantum".to_string(), "information".to_string()]),
+                aliases: None,
                 },
                 db.has_fts5,
             ).expect("update rec1 failed");
@@ -1599,6 +2222,7 @@ mod tests {
                 tags: None,
                 kind: None,
                 source_id: None,
+                aliases: None,
             },
             db.has_fts5,
         )
@@ -1612,6 +2236,7 @@ mod tests {
                 tags: None,
                 kind: None,
                 source_id: None,
+                aliases: None,
             },
             db.has_fts5,
         )
@@ -1778,6 +2403,7 @@ mod tests {
                     tags: None,
                     kind: None,
                     source_id: None,
+                    aliases: None,
                 },
                 db.has_fts5,
             )
@@ -1792,6 +2418,7 @@ mod tests {
                     tags: None,
                     kind: None,
                     source_id: None,
+                    aliases: None,
                 },
                 db.has_fts5,
             )
@@ -1862,6 +2489,7 @@ mod tests {
                 tags: Some(vec!["isolated".to_string()]),
                 kind: None,
                 source_id: None,
+                aliases: None,
             },
             db.has_fts5,
         )
@@ -1883,6 +2511,7 @@ mod tests {
                 tags: None,
                 kind: None,
                 source_id: None,
+                aliases: None,
             },
             db.has_fts5,
         )
@@ -1896,6 +2525,7 @@ mod tests {
                 tags: None,
                 kind: None,
                 source_id: None,
+                aliases: None,
             },
             db.has_fts5,
         )
@@ -1909,6 +2539,7 @@ mod tests {
                 tags: None,
                 kind: None,
                 source_id: None,
+                aliases: None,
             },
             db.has_fts5,
         )
