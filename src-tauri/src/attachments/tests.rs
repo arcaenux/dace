@@ -153,6 +153,11 @@ fn test_repository_attachment_and_record_association_lifecycle() {
     AttachmentRepository::associate_attachment(&conn, "rec-2", &att.id).unwrap();
     let associated_records = AttachmentRepository::get_associated_records(&conn, &att.id).unwrap();
     assert_eq!(associated_records.len(), 2);
+    conn.execute(
+        "INSERT INTO document_text (attachment_id,page,text) VALUES (?1,1,'indexed text')",
+        [&att.id],
+    )
+    .unwrap();
 
     // 4. Disassociate from rec-1: attachment must remain in database
     let disassociated =
@@ -173,6 +178,14 @@ fn test_repository_attachment_and_record_association_lifecycle() {
 
     let att_gone = AttachmentRepository::get_attachment(&conn, &att.id).unwrap();
     assert!(att_gone.is_none());
+    let indexed_rows: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM document_text WHERE attachment_id=?1",
+            [&att.id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(indexed_rows, 0, "document deletion removes indexed text");
 }
 
 #[test]
@@ -378,7 +391,11 @@ fn library_lists_progress_and_opening_never_undoes_done() {
             },
         )
     };
-    let load = || AttachmentRepository::list_library_sources(&conn).unwrap().remove(0);
+    let load = || {
+        AttachmentRepository::list_library_sources(&conn)
+            .unwrap()
+            .remove(0)
+    };
 
     set("reading", true).unwrap();
     let (source, path) = load();
@@ -390,8 +407,16 @@ fn library_lists_progress_and_opening_never_undoes_done() {
 
     set("done", false).unwrap();
     set("reading", true).unwrap();
-    assert_eq!(load().0.status, "done", "opening a finished document keeps it Done");
+    assert_eq!(
+        load().0.status,
+        "done",
+        "opening a finished document keeps it Done"
+    );
     set("reading", false).unwrap();
-    assert_eq!(load().0.status, "reading", "choosing Reading in the Library always applies");
+    assert_eq!(
+        load().0.status,
+        "reading",
+        "choosing Reading in the Library always applies"
+    );
     assert!(set("archived", false).is_err());
 }

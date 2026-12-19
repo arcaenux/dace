@@ -387,6 +387,20 @@ impl AttachmentRepository {
         let tx = conn
             .unchecked_transaction()
             .map_err(|e| format!("Failed to start delete: {}", e))?;
+        let has_document_text: bool = tx
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='document_text')",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap_or(false);
+        if has_document_text {
+            tx.execute(
+                "DELETE FROM document_text WHERE attachment_id = ?1",
+                params![attachment_id],
+            )
+            .map_err(|e| format!("Failed to remove document search text: {}", e))?;
+        }
         tx.execute(
             "DELETE FROM collection_items WHERE item_type = 'source' AND item_id = ?1",
             params![attachment_id],

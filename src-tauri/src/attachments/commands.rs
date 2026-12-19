@@ -1,10 +1,12 @@
+use rusqlite::params;
 use std::fs::File;
 use std::path::Path;
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 
 use super::models::{
-    Attachment, AttachmentDetails, AttachmentSummary, ImportAttachmentResult, LibrarySource,
+    Attachment, AttachmentDetails, AttachmentSummary, DocumentIndexCandidate,
+    DocumentIndexProgress, DocumentTextPage, ImportAttachmentResult, LibrarySource,
     UpdateAttachmentMetadataInput, title_from_file_name,
 };
 use super::office::{self, OfficeKind};
@@ -306,6 +308,37 @@ fn attachment_details_from(
 ) -> Result<AttachmentDetails, String> {
     let (file_exists, integrity_ok) = storage.verify_integrity(&att.storage_path, &att.sha256_hash);
     let associated_records = AttachmentRepository::get_associated_records(conn, &att.id)?;
+    let supported = is_searchable_document(&att.file_name, &att.mime_type);
+    let has_index: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM document_text WHERE attachment_id=?1 AND CAST(page AS INTEGER)=-1)",
+            [&att.id],
+            |row| row.get(0),
+        )
+        .unwrap_or(false);
+    let index_failed: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM document_text WHERE attachment_id=?1 AND CAST(page AS INTEGER)=-2)",
+            [&att.id],
+            |row| row.get(0),
+        )
+        .unwrap_or(false);
+    let searchable_pages: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM document_text WHERE attachment_id=?1 AND CAST(page AS INTEGER)>0 AND trim(text)!=''",
+            [&att.id],
+            |row| row.get(0),
+        )
+        .unwrap_or(0);
+    let search_text_status = if !supported {
+        "not-applicable"
+    } else if !has_index {
+        if index_failed { "error" } else { "indexing" }
+    } else if searchable_pages == 0 {
+        "no-text"
+    } else {
+        "ready"
+    };
 
     Ok(AttachmentDetails {
         id: att.id.clone(),
@@ -321,7 +354,219 @@ fn attachment_details_from(
         file_exists,
         integrity_ok,
         associated_records,
+        search_text_status: search_text_status.to_string(),
     })
+}
+
+fn is_searchable_document(file_name: &str, mime_type: &str) -> bool {
+    let lower = file_name.to_ascii_lowercase();
+    mime_type == "application/pdf"
+        || lower.ends_with(".pdf")
+        || lower.ends_with(".docx")
+        || lower.ends_with(".pptx")
+        || lower.ends_with(".md")
+        || lower.ends_with(".markdown")
+        || lower.ends_with(".txt")
+        || lower.ends_with(".json")
+        || lower.ends_with(".csv")
+}
+
+#[tauri::command]
+pub fn list_pending_document_indexes(
+    db: State<'_, Database>,
+    limit: Option<i64>,
+) -> Result<Vec<DocumentIndexCandidate>, String> {
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Database lock poisoned: {e}"))?;
+    let limit = limit.unwrap_or(2).clamp(1, 4);
+    let mut stmt = conn
+        .prepare(
+            "SELECT a.id,a.file_name,a.mime_type,
+                COALESCE((SELECT MAX(CAST(dt.page AS INTEGER)) FROM document_text dt
+                          WHERE dt.attachment_id=a.id AND CAST(dt.page AS INTEGER)>0),0)+1
+         FROM attachments a
+         WHERE (lower(a.file_name) LIKE '%.pdf' OR lower(a.file_name) LIKE '%.docx'
+             OR lower(a.file_name) LIKE '%.pptx' OR lower(a.file_name) LIKE '%.md'
+             OR lower(a.file_name) LIKE '%.markdown' OR lower(a.file_name) LIKE '%.txt'
+             OR lower(a.file_name) LIKE '%.json' OR lower(a.file_name) LIKE '%.csv')
+           AND NOT EXISTS (SELECT 1 FROM document_text dt WHERE dt.attachment_id=a.id
+                           AND CAST(dt.page AS INTEGER) IN (-1,-2))
+         ORDER BY a.created_at,a.id LIMIT ?1",
+        )
+        .map_err(|e| format!("Could not prepare pending document index query: {e}"))?;
+    let rows = stmt
+        .query_map([limit], |row| {
+            let file_name: String = row.get(1)?;
+            Ok(DocumentIndexCandidate {
+                attachment_id: row.get(0)?,
+                is_pdf: file_name.to_ascii_lowercase().ends_with(".pdf"),
+                file_name,
+                mime_type: row.get(2)?,
+                next_page: row.get(3)?,
+            })
+        })
+        .map_err(|e| format!("Could not list pending document indexes: {e}"))?;
+    rows.map(|row| row.map_err(|e| format!("Could not read document index candidate: {e}")))
+        .collect()
+}
+
+#[tauri::command]
+pub fn get_document_index_progress(
+    db: State<'_, Database>,
+) -> Result<DocumentIndexProgress, String> {
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Database lock poisoned: {e}"))?;
+    let total: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM attachments WHERE lower(file_name) LIKE '%.pdf' OR lower(file_name) LIKE '%.docx'
+          OR lower(file_name) LIKE '%.pptx' OR lower(file_name) LIKE '%.md' OR lower(file_name) LIKE '%.markdown'
+          OR lower(file_name) LIKE '%.txt' OR lower(file_name) LIKE '%.json' OR lower(file_name) LIKE '%.csv'",
+        [], |row| row.get(0),
+    ).map_err(|e| format!("Could not count searchable documents: {e}"))?;
+    let completed: i64 = conn.query_row(
+        "SELECT COUNT(DISTINCT attachment_id) FROM document_text WHERE CAST(page AS INTEGER) IN (-1,-2)",
+        [], |row| row.get(0),
+    ).map_err(|e| format!("Could not count indexed documents: {e}"))?;
+    Ok(DocumentIndexProgress { completed, total })
+}
+
+#[tauri::command]
+pub fn save_document_text_pages(
+    db: State<'_, Database>,
+    attachment_id: String,
+    pages: Vec<DocumentTextPage>,
+) -> Result<(), String> {
+    if pages.is_empty() || pages.len() > 20 {
+        return Err("Document text batches must contain between 1 and 20 pages.".into());
+    }
+    let total_bytes = pages
+        .iter()
+        .try_fold(0usize, |total, page| {
+            if page.page < 1 || page.text.len() > 2_000_000 {
+                return None;
+            }
+            total.checked_add(page.text.len())
+        })
+        .ok_or_else(|| {
+            "Document text batch contains an invalid page or oversized text.".to_string()
+        })?;
+    if total_bytes > 8_000_000 {
+        return Err("Document text batch is larger than 8 MB.".into());
+    }
+    let mut conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Database lock poisoned: {e}"))?;
+    let tx = conn
+        .transaction()
+        .map_err(|e| format!("Could not start document text batch: {e}"))?;
+    let exists: bool = tx
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM attachments WHERE id=?1)",
+            [&attachment_id],
+            |row| row.get(0),
+        )
+        .map_err(|e| format!("Could not validate attachment: {e}"))?;
+    if !exists {
+        return Err("Document was removed before its text could be indexed.".into());
+    }
+    for item in pages {
+        tx.execute(
+            "DELETE FROM document_text WHERE attachment_id=?1 AND CAST(page AS INTEGER)=?2",
+            params![attachment_id, item.page],
+        )
+        .map_err(|e| format!("Could not replace indexed page: {e}"))?;
+        tx.execute(
+            "INSERT INTO document_text (attachment_id,page,text) VALUES (?1,?2,?3)",
+            params![attachment_id, item.page, item.text],
+        )
+        .map_err(|e| format!("Could not save indexed page: {e}"))?;
+    }
+    tx.commit()
+        .map_err(|e| format!("Could not commit document text batch: {e}"))
+}
+
+#[tauri::command]
+pub fn complete_document_text_index(
+    db: State<'_, Database>,
+    attachment_id: String,
+    page_count: i32,
+) -> Result<(), String> {
+    if !(1..=1_000_000).contains(&page_count) {
+        return Err("Document page count is outside the supported range.".into());
+    }
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Database lock poisoned: {e}"))?;
+    let exists: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM attachments WHERE id=?1)",
+            [&attachment_id],
+            |row| row.get(0),
+        )
+        .map_err(|e| format!("Could not validate attachment: {e}"))?;
+    if !exists {
+        return Err("Document no longer exists.".into());
+    }
+    let indexed_pages: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM document_text WHERE attachment_id=?1 AND CAST(page AS INTEGER)>0",
+            [&attachment_id],
+            |row| row.get(0),
+        )
+        .map_err(|e| format!("Could not inspect indexed pages: {e}"))?;
+    if indexed_pages < page_count as i64 {
+        return Err("Document indexing cannot finish before every page is saved.".into());
+    }
+    conn.execute(
+        "DELETE FROM document_text WHERE attachment_id=?1 AND CAST(page AS INTEGER)=-1",
+        [&attachment_id],
+    )
+    .map_err(|e| format!("Could not replace document index marker: {e}"))?;
+    conn.execute(
+        "INSERT INTO document_text (attachment_id,page,text) VALUES (?1,-1,?2)",
+        params![attachment_id, page_count.to_string()],
+    )
+    .map_err(|e| format!("Could not finish document text index: {e}"))?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn fail_document_text_index(
+    db: State<'_, Database>,
+    attachment_id: String,
+    reason: String,
+) -> Result<(), String> {
+    let reason = reason.chars().take(200).collect::<String>();
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Database lock poisoned: {e}"))?;
+    let exists: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM attachments WHERE id=?1)",
+            [&attachment_id],
+            |row| row.get(0),
+        )
+        .map_err(|e| format!("Could not validate attachment: {e}"))?;
+    if !exists {
+        return Err("Document no longer exists.".into());
+    }
+    conn.execute(
+        "DELETE FROM document_text WHERE attachment_id=?1 AND CAST(page AS INTEGER)=-2",
+        [&attachment_id],
+    )
+    .map_err(|e| format!("Could not replace document index error: {e}"))?;
+    conn.execute(
+        "INSERT INTO document_text (attachment_id,page,text) VALUES (?1,-2,?2)",
+        params![attachment_id, reason],
+    )
+    .map_err(|e| format!("Could not record document index error: {e}"))?;
+    Ok(())
 }
 
 #[tauri::command]
@@ -486,6 +731,40 @@ pub fn read_attachment_document_text(
         return Err("This file is larger than 100 MB, too large to show in Dace.".into());
     }
     super::office::office_to_markdown(kind, &bytes)
+}
+
+/// Reads a bounded, local document source for the rebuildable search index.
+#[tauri::command]
+pub fn read_document_text_for_index(
+    db: State<'_, Database>,
+    storage: State<'_, AttachmentStorage>,
+    attachment_id: String,
+) -> Result<String, String> {
+    const MAX_INDEX_BYTES: usize = 100 * 1024 * 1024;
+    let (file_name, storage_path) = {
+        let conn = db
+            .conn
+            .lock()
+            .map_err(|e| format!("Database lock poisoned: {e}"))?;
+        let attachment = AttachmentRepository::get_attachment(&conn, &attachment_id)?
+            .ok_or_else(|| format!("Attachment {attachment_id} not found"))?;
+        (attachment.file_name, attachment.storage_path)
+    };
+    if !is_searchable_document(&file_name, "") {
+        return Err("This document type is not supported by text indexing.".into());
+    }
+    if let Some(kind) = OfficeKind::from_file_name(&file_name) {
+        let bytes = storage.read_bytes(&storage_path, MAX_INDEX_BYTES + 1)?;
+        if bytes.len() > MAX_INDEX_BYTES {
+            return Err("This document is larger than the 100 MB indexing limit.".into());
+        }
+        return office::office_to_markdown(kind, &bytes);
+    }
+    let bytes = storage.read_bytes(&storage_path, MAX_INDEX_BYTES + 1)?;
+    if bytes.len() > MAX_INDEX_BYTES {
+        return Err("This document is larger than the 100 MB indexing limit.".into());
+    }
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 #[tauri::command]

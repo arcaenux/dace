@@ -5,11 +5,11 @@ use std::path::{Path, PathBuf};
 use crate::attachments::storage::AttachmentStorage;
 use crate::db::Database;
 
-use super::archive::{
-    sanitize_archive_path, sha256_file, validate_backup, write_backup, ArchiveFile,
-    AttachmentEntry, BackupManifest, BackupTotals, DatabaseEntry, BACKUP_FORMAT, BACKUP_FORMAT_VERSION,
-};
 use super::BackupResult;
+use super::archive::{
+    ArchiveFile, AttachmentEntry, BACKUP_FORMAT, BACKUP_FORMAT_VERSION, BackupManifest,
+    BackupTotals, DatabaseEntry, sanitize_archive_path, sha256_file, validate_backup, write_backup,
+};
 
 pub type ProgressCallback = dyn Fn(&str, usize, usize, &str) + Send + Sync;
 
@@ -74,12 +74,29 @@ pub fn snapshot_database(db: &Database, temp_db_path: &Path) -> Result<(), Strin
             .map_err(|e| format!("Failed to create consistent database snapshot: {}", e))?;
     }
 
+    // Document text is a rebuildable index. Keep its schema in the snapshot,
+    // but never copy extracted document contents into a backup.
+    let has_document_text: bool = dest
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='document_text')",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|e| format!("Failed to inspect document search index in snapshot: {e}"))?;
+    if has_document_text {
+        dest.execute("DELETE FROM document_text", [])
+            .map_err(|e| format!("Failed to omit document search index from backup: {e}"))?;
+    }
+
     // Quick integrity check on snapshot
     let integrity: String = dest
         .query_row("PRAGMA quick_check;", [], |row| row.get(0))
         .map_err(|e| format!("Failed to verify database snapshot: {}", e))?;
     if integrity != "ok" {
-        return Err(format!("Database snapshot integrity check failed: {}", integrity));
+        return Err(format!(
+            "Database snapshot integrity check failed: {}",
+            integrity
+        ));
     }
 
     Ok(())
@@ -97,15 +114,23 @@ pub fn create_backup_with_progress(
         }
     };
 
-    let dest = if destination_path.extension().and_then(|e| e.to_str()).is_some() {
+    let dest = if destination_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some()
+    {
         destination_path.to_path_buf()
     } else {
         destination_path.with_extension("dacebackup")
     };
 
     if let Some(parent) = dest.parent() {
-        fs::create_dir_all(parent)
-            .map_err(|e| format!("Failed to create backup destination directory {:?}: {}", parent, e))?;
+        fs::create_dir_all(parent).map_err(|e| {
+            format!(
+                "Failed to create backup destination directory {:?}: {}",
+                parent, e
+            )
+        })?;
     }
 
     let work_dir = dest
@@ -130,7 +155,12 @@ pub fn create_backup_with_progress(
                 .map_err(|e| format!("Failed to read schema version: {}", e))?
         };
 
-        report("inventory", 0, 1, "Collecting managed attachment inventory…");
+        report(
+            "inventory",
+            0,
+            1,
+            "Collecting managed attachment inventory…",
+        );
         let rows = {
             let conn = db
                 .conn
@@ -166,7 +196,10 @@ pub fn create_backup_with_progress(
             );
 
             let rel = sanitize_archive_path(&row.storage_path).map_err(|e| {
-                format!("Invalid attachment storage path '{}': {}", row.storage_path, e)
+                format!(
+                    "Invalid attachment storage path '{}': {}",
+                    row.storage_path, e
+                )
             })?;
             let full_path = storage
                 .resolve_path(&row.storage_path)
