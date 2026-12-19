@@ -53,4 +53,5 @@
 ## 7. Branch, commits and push
 
 - Branch: `feat/stage-7a-review`, based on `main` containing Stage 6.
-- Commit list and final push status will be recorded here after the stage commits are created and the branch is pushed.
+- Commits: `7d44b87 feat(review): add daily review and recall mode`; `6479d18 docs(stage-7a): record daily review completion`.
+- Push: pushed to `origin/feat/stage-7a-review`. The final report and plan status update are included in the pushed branch.

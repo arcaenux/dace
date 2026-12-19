@@ -226,4 +226,4 @@ Stage 4a ships; keep reading them for older backups and note files.
 - [x] Backup snapshot test includes review schedule rows
 - [x] Docs, architecture map and stage report updated
 - [x] Run complete quality gates and record results in the stage report
-- [ ] Commit and push `feat/stage-7a-review`
+- [x] Commit and push `feat/stage-7a-review`
