@@ -26,6 +26,7 @@ export interface AttachmentDetails {
   file_exists: boolean;
   integrity_ok: boolean;
   associated_records: string[];
+  search_text_status: "indexing" | "ready" | "no-text" | "error" | "not-applicable";
 }
 
 export interface UpdateAttachmentMetadataInput {

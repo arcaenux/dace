@@ -102,6 +102,7 @@ function createFallbackImport(options: {
     updated_at: now,
     integrity_ok: true,
     associated_records: options.recordId ? [options.recordId] : [],
+    search_text_status: "indexing",
   };
   fallbackAttachments.unshift(details);
   if (options.bytes) {
@@ -364,6 +365,13 @@ export async function readAttachmentBytes(attachmentId: string): Promise<Uint8Ar
 
   const stored = fallbackBytes.get(attachmentId);
   return stored ? new Uint8Array(stored) : new Uint8Array(0);
+}
+
+export async function readDocumentTextForIndex(attachmentId: string): Promise<string> {
+  if (isTauriEnvironment()) {
+    return await invoke<string>("read_document_text_for_index", { attachmentId });
+  }
+  return "";
 }
 
 export async function readAttachmentDataUrl(attachmentId: string): Promise<string> {

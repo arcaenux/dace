@@ -19,6 +19,7 @@ interface KeyboardShortcutsProps {
   onToggleColorMode?: () => void;
   onToggleAssistant?: () => void;
   onToggleDocuments?: () => void;
+  onOpenSearch?: () => void;
 }
 
 /** Hides the browser engine's right-click menu outside text (see keyRules). */
@@ -51,6 +52,7 @@ export function useKeyboardShortcuts({
   onToggleColorMode,
   onToggleAssistant,
   onToggleDocuments,
+  onOpenSearch,
 }: KeyboardShortcutsProps) {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -195,10 +197,10 @@ export function useKeyboardShortcuts({
         return;
       }
 
-      // 7. Ctrl+Shift+F: Search Knowledge Records
+      // 7. Ctrl+Shift+F: Search everything
       if (modifier && e.shiftKey && (e.key === "f" || e.key === "F") && !e.altKey) {
         e.preventDefault();
-        requestIntent({ type: "search-records" });
+        onOpenSearch?.();
         return;
       }
 
@@ -259,5 +261,6 @@ export function useKeyboardShortcuts({
     onToggleColorMode,
     onToggleAssistant,
     onToggleDocuments,
+    onOpenSearch,
   ]);
 }

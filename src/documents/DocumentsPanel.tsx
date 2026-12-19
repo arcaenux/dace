@@ -1,6 +1,7 @@
 import { FC, PointerEvent as ReactPointerEvent, useEffect, useState } from "react";
 import { Maximize2, X } from "lucide-react";
 import { DocumentsExplorer, type DocumentsExplorerProps } from "./DocumentsExplorer.tsx";
+import type { DocumentIndexUiProgress } from "./documentTextApi.ts";
 
 const WIDTH_KEY = "dace.documents.panel.width";
 const MIN_WIDTH = 240;
@@ -19,10 +20,11 @@ function readWidth(): number {
 interface DocumentsPanelProps extends Omit<DocumentsExplorerProps, "variant"> {
   onClose: () => void;
   onOpenLibrary: () => void;
+  indexingProgress: DocumentIndexUiProgress;
 }
 
 /** The documents tree docked beside any workspace. */
-export const DocumentsPanel: FC<DocumentsPanelProps> = ({ onClose, onOpenLibrary, ...explorer }) => {
+export const DocumentsPanel: FC<DocumentsPanelProps> = ({ onClose, onOpenLibrary, indexingProgress, ...explorer }) => {
   const [width, setWidth] = useState(readWidth);
 
   useEffect(() => {
@@ -70,6 +72,11 @@ export const DocumentsPanel: FC<DocumentsPanelProps> = ({ onClose, onOpenLibrary
           <X size={14} strokeWidth={1.8} aria-hidden="true" />
         </button>
       </header>
+      {indexingProgress.active && indexingProgress.total > 0 && (
+        <div className="document-index-progress" role="status" aria-live="polite">
+          Indexing {Math.min(indexingProgress.completed + 1, indexingProgress.total)} of {indexingProgress.total}
+        </div>
+      )}
       <DocumentsExplorer variant="panel" {...explorer} />
       <div
         className="docs-panel-resize"

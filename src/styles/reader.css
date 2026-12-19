@@ -158,6 +158,9 @@
   white-space: pre;
   cursor: text;
   transform-origin: 0% 0%;
+}.pdf-text-layer span.pdf-search-match {
+  background: rgba(var(--brand-blue-rgb), 0.52);
+  box-shadow: 0 0 0 1px rgba(var(--brand-blue-rgb), 0.72);
 }.pdf-text-layer ::selection {
   background: rgba(var(--brand-blue-rgb), 0.45);
 }/* Highlights overlay layer */

@@ -15,7 +15,7 @@ export interface WorkspaceActivity {
   plannedMilestone?: string;
 }
 
-export type OverlayType = "command-palette" | "shortcut-reference" | "contextual-panel" | "quick-open" | "quick-capture" | null;
+export type OverlayType = "command-palette" | "global-search" | "shortcut-reference" | "contextual-panel" | "quick-open" | "quick-capture" | null;
 
 export interface CommandItem {
   id: string;
