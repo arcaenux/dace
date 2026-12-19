@@ -55,6 +55,8 @@
 - `npm run build` — passed. Vite reported bundle-size and existing dynamic
   import notices; it emitted the production bundle successfully.
 - `cargo test --manifest-path src-tauri/Cargo.toml` — passed, 94 tests.
+- After adding an explicit index-row deletion assertion, the focused attachment
+  deletion test passed, 1 test.
 - `cargo clippy --manifest-path src-tauri/Cargo.toml` — passed with 25
   warnings, equal to the measured main baseline of 25.
 - The Rust search performance test indexed 5,000 pages, found its unique match
@@ -97,6 +99,7 @@
   - `9e162bd feat(search): add rebuildable document text index`
   - `9129eb1 feat(search): add unified library search dialog`
   - `2b25905 docs: record Stage 5a search everything`
-  - `docs: confirm Stage 5a branch push` (this report update)
+  - `0020dbe docs: confirm Stage 5a branch push`
+  - `docs: record focused deletion verification` (this report update)
 - Push: pushed to `origin/feat/stage-5a-search-everything`. No merge request or
   main-branch merge was made.
