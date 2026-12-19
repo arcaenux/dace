@@ -96,6 +96,7 @@
 - Commits:
   - `9e162bd feat(search): add rebuildable document text index`
   - `9129eb1 feat(search): add unified library search dialog`
-  - `docs: record Stage 5a search everything` (this report and documentation)
-- Push: this stage branch will be pushed to `origin` after the documentation
-  commit; no merge request or main-branch merge was made.
+  - `2b25905 docs: record Stage 5a search everything`
+  - `docs: confirm Stage 5a branch push` (this report update)
+- Push: pushed to `origin/feat/stage-5a-search-everything`. No merge request or
+  main-branch merge was made.
