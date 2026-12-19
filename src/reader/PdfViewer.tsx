@@ -85,6 +85,9 @@ export interface PdfViewerProps {
   onContinuousScrollChange: (continuous: boolean) => void;
   knownIdeas?: KnowledgeRecordSummary[];
   onOpenKnownIdea?: (recordId: string) => void;
+  recallMode?: boolean;
+  revealedHighlightIds?: string[];
+  onRevealHighlight?: (id: string) => void;
 }
 
 interface SelectionCapture {
@@ -98,6 +101,9 @@ const SinglePagePdfViewer: FC<PdfViewerProps> = ({
   attachmentId,
   documentTitle,
   highlights,
+  recallMode = false,
+  revealedHighlightIds = [],
+  onRevealHighlight,
   currentPage,
   totalPages,
   onPageChange,
@@ -682,7 +688,10 @@ const SinglePagePdfViewer: FC<PdfViewerProps> = ({
             return anchor.rects.map((rect, index) => (
               <div
                 key={`${highlight.id}-${index}`}
-                className={`highlight-box type-${highlight.highlight_type} ${
+                role="button"
+                tabIndex={recallMode && !revealedHighlightIds.includes(highlight.id) ? 0 : -1}
+                aria-label={`Reveal ${highlight.highlight_type} highlight`}
+                className={`highlight-box type-${highlight.highlight_type} ${recallMode && !revealedHighlightIds.includes(highlight.id) ? "is-recall-hidden" : ""} ${
                   selectedHighlightId === highlight.id ? "is-selected" : ""
                 }`}
                 style={{
@@ -696,7 +705,14 @@ const SinglePagePdfViewer: FC<PdfViewerProps> = ({
                 }`}
                 onClick={(event: ReactMouseEvent) => {
                   event.stopPropagation();
+                  if (recallMode && !revealedHighlightIds.includes(highlight.id)) onRevealHighlight?.(highlight.id);
                   callbacksRef.current.onHighlightSelected?.(highlight.id);
+                }}
+                onKeyDown={(event) => {
+                  if ((event.key === "Enter" || event.key === " ") && recallMode && !revealedHighlightIds.includes(highlight.id)) {
+                    event.preventDefault();
+                    onRevealHighlight?.(highlight.id);
+                  }
                 }}
               />
             ));

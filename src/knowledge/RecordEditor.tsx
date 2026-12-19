@@ -23,6 +23,7 @@ import { visibleNoteTags } from "../reader/noteSaveState.ts";
 import { KnowledgeRecord, MentionedInItem, SaveStatus } from "./types";
 import { useDismissable } from "../core/useDismissable";
 import { useSettings } from "../settings/SettingsContext";
+import { extractFlashcards } from "../extras/dailyReview/flashcards.ts";
 
 export interface RecordEditorHandle {
   flushSave: () => Promise<boolean>;
@@ -562,6 +563,11 @@ export const RecordEditor = forwardRef<RecordEditorHandle, RecordEditorProps>(fu
           </div>
 
           <div className="kd-body">
+            {extractFlashcards(content).map((card) => (
+              <span key={card.hash} className="kd-meta-text" title="This line is a Daily review flashcard">
+                Card · {card.question}
+              </span>
+            ))}
             <RichTextEditor
               ref={bodyEditorRef}
               value={content}

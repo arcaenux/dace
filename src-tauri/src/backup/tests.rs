@@ -184,6 +184,7 @@ fn test_database_snapshot_consistency_and_wal_committed_transactions() {
             "INSERT INTO link_suggestions (from_id,to_id,layer,reason,score,state,updated_at) VALUES ('rec-1','rec-2',1,'mentions Committed B',0.95,'dismissed','2026-12-01T10:00:00Z')",
             [],
         ).expect("insert dismissed suggestion");
+        conn.execute("INSERT INTO review_items(item_type,item_id,due_at,stability,difficulty,reps,lapses) VALUES ('highlight','hl-1','2026-12-19T00:00:00Z',2.0,4.0,1,0)", []).expect("insert review schedule");
     }
 
     let snapshot_path = temp.path().join("snapshot.db");
@@ -200,6 +201,14 @@ fn test_database_snapshot_consistency_and_wal_committed_transactions() {
         })
         .expect("read committed row");
     assert_eq!(title, "Committed C");
+    let review_count: i64 = snap_conn
+        .query_row(
+            "SELECT COUNT(*) FROM review_items WHERE item_type='highlight' AND item_id='hl-1'",
+            [],
+            |r| r.get(0),
+        )
+        .expect("review schedule in snapshot");
+    assert_eq!(review_count, 1);
     let dismissed: String = snap_conn
         .query_row(
             "SELECT state FROM link_suggestions WHERE from_id='rec-1' AND to_id='rec-2'",

@@ -94,7 +94,7 @@ test("6. Device font preferences are retained and sanitised", () => {
   assert.equal(unsafe.appearance.textFont, "Inter");
 });
 
-test("7. Older settings enable extras already in use and new installs keep them off", () => {
+test("7. Older extras remain enabled when used and daily review defaults on", () => {
   const legacyTerminal = normalizeSettings({ general: { lastActiveActivity: "terminal" } });
   assert.equal(legacyTerminal.extras.terminal, true);
   assert.equal(legacyTerminal.general.lastActiveActivity, "terminal");
@@ -102,7 +102,9 @@ test("7. Older settings enable extras already in use and new installs keep them 
   const legacySideBrowser = normalizeSettings({}, true);
   assert.equal(legacySideBrowser.extras.sideBrowser, true);
   assert.equal(normalizeSettings({}, false, true).extras.speedRead, true);
-  assert.deepEqual(normalizeSettings(null).extras, { terminal: false, sideBrowser: false, speedRead: false });
+  assert.deepEqual(normalizeSettings(null).extras, { terminal: false, sideBrowser: false, speedRead: false, dailyReview: true, reviewImportantHighlights: true });
+  assert.equal(normalizeSettings({ extras: { dailyReview: false, reviewImportantHighlights: false } }).extras.dailyReview, false);
+  assert.equal(normalizeSettings({ extras: { reviewImportantHighlights: false } }).extras.reviewImportantHighlights, false);
   assert.equal(normalizeSettings({}).extras.speedRead, false);
 
   const explicitOff = normalizeSettings({
@@ -113,7 +115,7 @@ test("7. Older settings enable extras already in use and new installs keep them 
 });
 
 test("8. Each built-in extra declares commands, note blocks, views and settings", () => {
-  assert.deepEqual(EXTRA_MANIFESTS.map((extra) => extra.id), ["terminal", "sideBrowser", "speedRead"]);
+  assert.deepEqual(EXTRA_MANIFESTS.map((extra) => extra.id), ["terminal", "sideBrowser", "speedRead", "dailyReview"]);
   for (const extra of EXTRA_MANIFESTS) {
     assert.ok(Array.isArray(extra.commands));
     assert.ok(Array.isArray(extra.noteBlocks));

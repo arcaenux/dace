@@ -33,6 +33,32 @@
   margin: 0 auto;
 }
 
+.dace-app .home-review-notice {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--hairline);
+  color: var(--body-ink);
+  font-size: 13px;
+}
+.dace-app .home-review-notice span { flex: 1; }
+.dace-app .home-review-notice button,
+.dace-app .daily-review button {
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 5px;
+  background: var(--surface-card);
+  color: var(--ink);
+  cursor: pointer;
+}
+.dace-app .home-review-notice button:focus-visible,
+.dace-app .daily-review button:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; }
+.dace-app .daily-review { grid-column: 1 / -1; padding: 18px; border: 1px solid var(--hairline); background: var(--surface-card); }
+.dace-app .daily-review > div { display: flex; gap: 8px; flex-wrap: wrap; }
+
 /* --------------------------------------------------------------------------
    Clock
    -------------------------------------------------------------------------- */

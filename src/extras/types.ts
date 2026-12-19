@@ -9,5 +9,5 @@ export interface ExtraManifest {
   settings: readonly string[];
 }
 
-export type BuiltInExtraId = "terminal" | "sideBrowser" | "speedRead";
+export type BuiltInExtraId = "terminal" | "sideBrowser" | "speedRead" | "dailyReview";
 

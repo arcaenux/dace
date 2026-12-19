@@ -62,6 +62,9 @@ interface PdfPageLayerProps {
   scale: number;
   highlights: Highlight[];
   selectedHighlightId: string | null;
+  recallMode: boolean;
+  revealedHighlightIds: string[];
+  onRevealHighlight?: (id: string) => void;
   searchText: string;
   knownIdeas: NonNullable<PdfViewerProps["knownIdeas"]>;
   onOpenKnownIdea?: PdfViewerProps["onOpenKnownIdea"];
@@ -84,6 +87,9 @@ const PdfPageLayer: FC<PdfPageLayerProps> = ({
   pageSize,
   scale,
   highlights,
+  recallMode = false,
+  revealedHighlightIds = [],
+  onRevealHighlight,
   selectedHighlightId,
   searchText,
   knownIdeas,
@@ -226,7 +232,10 @@ const PdfPageLayer: FC<PdfPageLayerProps> = ({
           return anchor.rects.map((rect, index) => (
             <div
               key={`${highlight.id}-${index}`}
-              className={`highlight-box type-${highlight.highlight_type}${selectedHighlightId === highlight.id ? " is-selected" : ""}`}
+              role="button"
+              tabIndex={recallMode && !revealedHighlightIds.includes(highlight.id) ? 0 : -1}
+              aria-label={`Reveal ${highlight.highlight_type} highlight`}
+              className={`highlight-box type-${highlight.highlight_type}${recallMode && !revealedHighlightIds.includes(highlight.id) ? " is-recall-hidden" : ""}${selectedHighlightId === highlight.id ? " is-selected" : ""}`}
               style={{
                 left: `${rect.left * scale}px`,
                 top: `${rect.top * scale}px`,
@@ -236,7 +245,14 @@ const PdfPageLayer: FC<PdfPageLayerProps> = ({
               title={`${highlight.highlight_type.toUpperCase()}: "${highlight.selected_text}"${highlight.annotation ? `\nNote: ${highlight.annotation.content}` : ""}`}
               onClick={(event: ReactMouseEvent) => {
                 event.stopPropagation();
+                if (recallMode && !revealedHighlightIds.includes(highlight.id)) onRevealHighlight?.(highlight.id);
                 callbacksRef.current.onHighlightSelected?.(highlight.id);
+              }}
+              onKeyDown={(event) => {
+                if ((event.key === "Enter" || event.key === " ") && recallMode && !revealedHighlightIds.includes(highlight.id)) {
+                  event.preventDefault();
+                  onRevealHighlight?.(highlight.id);
+                }
               }}
             />
           ));
@@ -265,6 +281,9 @@ export const ContinuousPdfViewer: FC<PdfViewerProps> = ({
   attachmentId,
   documentTitle,
   highlights,
+  recallMode = false,
+  revealedHighlightIds = [],
+  onRevealHighlight,
   currentPage,
   onPageChange,
   onTotalPagesDetected,
@@ -746,6 +765,9 @@ export const ContinuousPdfViewer: FC<PdfViewerProps> = ({
                   scale={zoom}
                   highlights={pageHighlights}
                   selectedHighlightId={selectedHighlightId}
+                  recallMode={recallMode}
+                  revealedHighlightIds={revealedHighlightIds}
+                  onRevealHighlight={onRevealHighlight}
                   searchText={searchText}
                   knownIdeas={knownIdeas}
                   onOpenKnownIdea={onOpenKnownIdea}

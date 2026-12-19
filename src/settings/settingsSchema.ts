@@ -65,7 +65,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     defaultBackupDirectory: null,
     openImportedDocuments: true,
   },
-  extras: { terminal: false, sideBrowser: false, speedRead: false },
+  extras: { terminal: false, sideBrowser: false, speedRead: false, dailyReview: true, reviewImportantHighlights: true },
   knowledge: { linkSuggestions: "suggest", knownIdeasInReader: false },
 };
 
@@ -210,6 +210,8 @@ export function normalizeSettings(
       speedRead: typeof extras.speedRead === "boolean"
         ? extras.speedRead
         : legacySpeedReadUsed,
+      dailyReview: typeof extras.dailyReview === "boolean" ? extras.dailyReview : true,
+      reviewImportantHighlights: typeof extras.reviewImportantHighlights === "boolean" ? extras.reviewImportantHighlights : true,
     },
     knowledge: {
       linkSuggestions: pick(knowledge.linkSuggestions, ["off", "suggest", "auto-link"], "suggest"),

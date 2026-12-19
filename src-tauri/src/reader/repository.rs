@@ -74,6 +74,25 @@ impl ReaderRepository {
             }
         }
 
+        // Preserve the user's preference while enrolling important/definition
+        // highlights in the independent scheduling table.
+        if matches!(input.highlight_type.as_str(), "important" | "definition") {
+            let should_remember: bool = tx.query_row(
+                "SELECT COALESCE(json_extract(value, '$.extras.reviewImportantHighlights'), 1) FROM app_settings WHERE key = 'app-settings.v1'",
+                [], |row| row.get(0),
+            ).unwrap_or(true);
+            if should_remember {
+                tx.execute(
+                    "INSERT INTO review_items(item_type,item_id,due_at) VALUES('highlight',?1,?2)",
+                    params![
+                        highlight_id,
+                        (chrono::Utc::now() + chrono::Duration::days(1)).to_rfc3339()
+                    ],
+                )
+                .map_err(|e| format!("Could not add highlight to review: {e}"))?;
+            }
+        }
+
         tx.commit().map_err(|e| format!("Commit error: {}", e))?;
 
         Ok(Highlight {
@@ -193,6 +212,17 @@ impl ReaderRepository {
 
         if rows_affected == 0 {
             return Err(format!("Highlight {} not found", highlight_id));
+        }
+
+        if matches!(highlight_type, "important" | "definition") {
+            let should_remember: bool = conn.query_row(
+                "SELECT COALESCE(json_extract(value, '$.extras.reviewImportantHighlights'), 1) FROM app_settings WHERE key = 'app-settings.v1'",
+                [], |row| row.get(0),
+            ).unwrap_or(true);
+            if should_remember {
+                conn.execute("INSERT INTO review_items(item_type,item_id,due_at) VALUES('highlight',?1,?2) ON CONFLICT DO NOTHING", params![highlight_id,(chrono::Utc::now() + chrono::Duration::days(1)).to_rfc3339()])
+                    .map_err(|e| format!("Could not add highlight to review: {e}"))?;
+            }
         }
 
         Ok(())

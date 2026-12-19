@@ -228,6 +228,11 @@ than reaching into another view's state. Add settings conversion and behavior
 tests when upgrading a saved preference. See [docs/EXTRAS.md](docs/EXTRAS.md)
 for the API and a complete implementation guide.
 
+Daily review scheduling state belongs in SQLite's `review_items`, not note
+content. Parse `Question == Answer` lines without rewriting Markdown and derive
+card IDs from the note ID plus a short question hash. Keep scheduler logic in
+Rust and expose it through small Tauri commands.
+
 ### Intent system
 
 Cross-view communication uses a typed intent queue owned by `WorkspaceShell`. Components never call each other directly — they dispatch an intent request (`requestIntent`) and the shell routes it to the correct target view when it mounts.

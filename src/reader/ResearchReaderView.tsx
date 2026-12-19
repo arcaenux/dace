@@ -159,6 +159,8 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
   const [highlights, setHighlights] = useState<Highlight[]>([]);
   const [outline, setOutline] = useState<OutlineItem[]>([]);
   const [selectedHighlightId, setSelectedHighlightId] = useState<string | null>(null);
+  const [recallMode, setRecallMode] = useState(false);
+  const [revealedHighlightIds, setRevealedHighlightIds] = useState<string[]>([]);
   const [annotationRequestId, setAnnotationRequestId] = useState<string | null>(null);
   const [pdfPageText, setPdfPageText] = useState<{ page: number; text: string } | null>(null);
   const [speedRead, setSpeedRead] = useState<{ text: string; label: string } | null>(null);
@@ -910,6 +912,8 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
             onSpeedRead={() => handleSpeedRead()}
             showSpeedRead={speedReadEnabled}
             isNarrow={layout.isNarrow}
+            recallMode={recallMode}
+            onRecallModeChange={(enabled) => { setRecallMode(enabled); setRevealedHighlightIds([]); }}
           />
         </div>
 
@@ -960,6 +964,9 @@ export const ResearchReaderView: FC<ResearchReaderViewProps> = ({
                 attachmentId={activeAttachment.id}
                 documentTitle={attachmentDisplayTitle(activeAttachment)}
                 highlights={highlights}
+                recallMode={recallMode}
+                revealedHighlightIds={revealedHighlightIds}
+                onRevealHighlight={(id: string) => setRevealedHighlightIds((current) => current.includes(id) ? current : [...current, id])}
                 currentPage={currentPage}
                 totalPages={totalPages}
                 onPageChange={handlePageChange}
