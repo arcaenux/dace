@@ -27,7 +27,7 @@ The migration test builds a realistic version 5 database, upgrades it step by st
 - `npm ci` — passed.
 - `npm test` — passed, 190 tests.
 - `npx tsc --noEmit` — passed.
-- `npm run build` — passed. Vite reported its existing large-bundle advisory and a mixed static/dynamic import advisory for the Tauri event module.
+- `npm run build` — passed. Vite reported a large-bundle advisory and a mixed static/dynamic import advisory for the Tauri event module.
 - `cargo test --manifest-path src-tauri/Cargo.toml` — passed, 96 tests.
 - `cargo clippy --manifest-path src-tauri/Cargo.toml` — passed with 25 warnings; main baseline was 25.
 - `git diff --check` — passed.
@@ -56,5 +56,6 @@ The migration test builds a realistic version 5 database, upgrades it step by st
   - `351577a` — `feat(knowledge): suggest links between notes`
   - `bdae3a6` — `feat(reader): show known ideas and link suggestions`
   - `17f1ba4` — `docs: describe Stage 6 note links`
-  - The report commit is `docs: record Stage 6 report`.
-- Push status: pending; the finished branch will be pushed after this report is committed.
+- `518327b` — `docs: record Stage 6 report`
+- The final report update is committed as `docs: record Stage 6 push status`.
+- Push status: pushed to `origin/feat/stage-6-auto-linking`, including this report update.
