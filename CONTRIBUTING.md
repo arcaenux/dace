@@ -193,6 +193,13 @@ Before marking your PR ready for review, confirm:
 
 ## Architecture Overview
 
+PDF presentation lives under `src/reader/`: `PdfViewer` switches between
+single-page and continuous views, while `ContinuousPdfViewer` virtualizes page
+canvas and text layers around the viewport. `pdfVirtualization.ts` contains
+the page geometry and range calculations. Keep page slots stable when adding
+rendering changes so far-away pages do not shift the reader's scroll position.
+The per-document page view and position are persisted through `reading_state`.
+
 Typography settings preserve `appFont` for Interface and `textFont` for
 Reading, and add `headingFont` and `codeFont`. Keep CSS font declarations on
 the role tokens in `src/styles/tokens.css`; do not add literal font stacks to

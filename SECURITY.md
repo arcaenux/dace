@@ -38,7 +38,7 @@ they are used in CSS.
 
 - **Local storage.** Notes, note kinds, source document links, wiki links,
   note and document tags, groups, highlights, relationships, document
-  titles/authors and reading positions are kept in a
+  titles/authors, reading positions and per-document PDF page view preferences are kept in a
   SQLite database in Dace's data folder
   (`%APPDATA%\com.dace.app` on Windows,
   `~/.local/share/com.dace.app` on Linux). Imported documents are kept there
