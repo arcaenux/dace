@@ -43,6 +43,10 @@ they are used in CSS.
   (`%APPDATA%\com.dace.app` on Windows,
   `~/.local/share/com.dace.app` on Linux). Imported documents are kept there
   too, or in the vault folder you choose.
+- **Search index.** Extracted document text is stored in the same local
+  database to support offline search. It is derived from imported documents,
+  excluded from `.dacebackup` files, and rebuilt in the background after a
+  restore. It is never sent over the network.
 - **No account, no telemetry.** Dace does not send your notes, documents or
   usage data anywhere.
 - **Backups are not encrypted.** A `.dacebackup` file contains your whole

@@ -255,6 +255,15 @@ TypeScript API modules (knowledgeApi.ts, attachmentsApi.ts, readerApi.ts, vaultA
 React components (src/knowledge/, src/reader/, …)
 ```
 
+### Document text search
+
+`document_text` is a rebuildable, local SQLite full-text index. The frontend
+indexer extracts PDF pages through pdf.js and saves small batches through the
+attachments API; Rust extracts supported text and Office files. Missing pages
+resume on the next run. Backups deliberately omit these derived rows, so a
+restore repopulates the index in the background. Search results use the shared
+shell dialog and open matching documents in the Reader.
+
 ### Tags and groups
 
 The SQLite `tags` table is shared by notes (`record_tags`) and documents
