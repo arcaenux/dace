@@ -57,6 +57,12 @@ write note content through raw HTML. Persist preferences in
 | Terminal | `terminal` | Local shell workspace and `nav:terminal` command |
 | Side browser | `sideBrowser` | Docked web panel and `assistant:toggle` command |
 | Speed Read | `speedRead` | Reader passage and page playback |
+| Daily review | `dailyReview` | Home queue for saved highlights, concept notes and `Question == Answer` flashcards |
+
+Daily review is enabled by default for new settings. Its separate
+`reviewImportantHighlights` preference controls automatic enrollment of
+Important and Definition highlights; any highlight can also be enrolled with
+**Remember this**.
 
 For compatibility, old settings with `general.lastActiveActivity` set to
 `terminal` enable Terminal. An old `dace.assistant.open` value of `1` enables

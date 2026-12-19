@@ -10,6 +10,9 @@ and Dace uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **Daily review.** Return to up to five due highlights, concept notes and
+  `Question == Answer` cards from Home. Rate Again, Hard, Good or Easy; recall
+  mode hides PDF highlights until revealed.
 - **Note connections.** Notes suggest links from whole-word title or alias
   mentions, shared documents, groups and highlights. Review each suggestion,
   accept it with a relationship type, or dismiss it. Connections can show

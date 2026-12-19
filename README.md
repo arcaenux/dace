@@ -17,10 +17,11 @@ folder you can choose. There is no account, no subscription and no telemetry.
 |------|--------------|
 | **Home** | A clock and date, your most recent note to continue, recent notes, and quick ways into each workspace |
 | **Notes** | Write and organise notes: a docked library with search, tag and note-kind filters, a clean writing page, and side tools for Outline, Links and Info. Link notes with `[[title]]`, review suggested connections, add aliases, see incoming mentions, and share the document groups tree |
+| **Daily review** | Return to saved highlights, concept notes and `Question == Answer` flashcards from Home with spaced repetition. Recall mode blurs PDF highlights until you reveal each one. |
 | **Library and documents panel** | See all your documents with status, progress, highlights and tags, and sort them into groups up to three levels deep. The same list opens beside any workspace (`Ctrl+Shift+E`). Search by title, author, file name, tag or group; filter by tag; select several and drag them onto a group; drop files on a group to import into it |
 | **Reader** | Read PDFs (up to 500 MB), Word (`.docx`) and PowerPoint (`.pptx`) files, Markdown and text files; import several documents at once, including by dropping them on the window; scroll PDFs continuously or use single-page view; highlight passages by type; write a note beside the document; optionally underline known note titles and aliases. The Reader remembers your page, zoom, fit width, exact scroll position, page view and layout for each document |
 | **Connections** | An interactive map of your notes and the relationships between them |
-| **Extras** | Enable optional Terminal, Side browser and Speed Read tools in Settings. All start off, and load only when enabled |
+| **Extras** | Daily review is on by default; Terminal, Side browser and Speed Read are opt-in. Extras load only while enabled |
 | **Settings** | Appearance, four configurable font roles, startup, editor, Extras, knowledge link suggestions and Reader ideas, documents and storage (including the vault folder), backup and recovery, updates |
 
 ### Writing
@@ -194,7 +195,7 @@ dace/
 ├── src/                     React + TypeScript frontend
 │   ├── workspace/           App shell, navigation rail, top bar, home screen
 │   ├── knowledge/           Notes workspace, aliases, wiki links, suggestions and Inbox capture
-│   ├── extras/              Optional tool manifests and dynamically loaded views
+│   ├── extras/              Optional tool manifests and dynamic views, including Daily review
 │   ├── editor/              Rich-text writing editor (shared by Desk and Reader)
 │   ├── library/             Library view and Quick Open
 │   ├── documents/           Shared document and note group tree, search, dragging, import
@@ -214,6 +215,7 @@ dace/
 │   │   ├── knowledge/       Records, aliases, suggestions, tags, relationships and graph
 │   │   ├── attachments/     Content-addressed document storage; Word/PowerPoint to text
 │   │   ├── reader/          Highlights, annotations, excerpts
+│   │   ├── review.rs        SM-2 schedule for highlights, concepts and cards
 │   │   ├── backup/          Backup export and safe restore
 │   │   ├── vault.rs         Vault folder and Markdown note files
 │   │   ├── assistant.rs     Side browser view

@@ -215,3 +215,15 @@ Stage 4a ships; keep reading them for older backups and note files.
 - [x] Keep link suggestions and dismissals in backups, with export coverage
 - [x] Record quality checks and manual desktop steps in the stage report
 - [x] Commit and push the finished stage branch
+
+## Stage 7a - Daily review and recall
+
+- [x] Migration 14 adds additive `review_items` schedule storage
+- [x] Home review extra schedules highlights, concept notes and flashcards with SM-2
+- [x] Important and Definition highlights enroll by setting; Remember this enrolls any highlight
+- [x] `Question == Answer` cards keep Markdown unchanged and use note ID plus question hash
+- [x] Reader Recall mode blurs PDF highlights until clicked
+- [x] Backup snapshot test includes review schedule rows
+- [x] Docs, architecture map and stage report updated
+- [x] Run complete quality gates and record results in the stage report
+- [ ] Commit and push `feat/stage-7a-review`

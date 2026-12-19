@@ -54,6 +54,10 @@ they are used in CSS.
   the local database after saves. Reader idea matches use the locally rendered
   PDF text layer. This adds no network requests; suggestions are stored in the
   database and included in ordinary backups.
+- **Daily review.** Highlight references, card IDs and scheduling dates are
+  stored locally in `review_items`; question and answer text stays in the
+  existing note or highlight. Review adds no network requests, and its table is
+  included in local backups.
 - **Backups are not encrypted.** A `.dacebackup` file contains your whole
   library in readable form; keep it somewhere you trust.
 

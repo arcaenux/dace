@@ -29,6 +29,7 @@ The Notes context panel's Info view edits aliases and its Related view manages
 suggestions; Connections can show suggested edges with a dashed line toggle.
 When a Reader known idea is opened, ReaderDrawer shows that note beside the PDF.
 
+The Home view hosts the lazily loaded DailyReviewExtra when its setting is on.
 The rail order is Home, Library, Reader, Notes, Connections and Settings.
 Alt+1 through Alt+6 follow that order. The top bar opens Settings → Extras.
 Side browser and Speed Read are also optional extras and load only when
@@ -117,3 +118,9 @@ stay page-relative so selection and navigation work in either presentation.
 views and settings. `src/extras/registry.ts` imports manifests only; individual
 views use lazy `import()` calls after their setting is enabled. The built-ins
 are documented in [EXTRAS.md](EXTRAS.md).
+
+The Daily review extra is rendered on Home when enabled. `review_items` stores
+SM-2 schedule state by `(item_type, item_id)`; highlight and concept content is
+read from its source tables, while flashcards are parsed from note Markdown and
+identified by note ID plus question hash. Recall mode is view state in Reader;
+it blurs each PDF highlight overlay until that highlight is clicked.
