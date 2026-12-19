@@ -54,6 +54,13 @@ export interface ExtrasSettings {
   speedRead: boolean;
 }
 
+export type LinkSuggestionsMode = "off" | "suggest" | "auto-link";
+
+export interface KnowledgeSettings {
+  linkSuggestions: LinkSuggestionsMode;
+  knownIdeasInReader: boolean;
+}
+
 export interface AppSettings {
   general: GeneralSettings;
   appearance: AppearanceSettings;
@@ -61,6 +68,7 @@ export interface AppSettings {
   editor: EditorSettings;
   documents: DocumentsSettings;
   extras: ExtrasSettings;
+  knowledge: KnowledgeSettings;
 }
 
 export interface StorageInfo {
@@ -85,4 +93,4 @@ export interface AppInfo {
   buildMode: string;
 }
 
-export type SettingsSectionId = "general" | "appearance" | "workspace" | "editor" | "extras" | "storage" | "backup" | "about";
+export type SettingsSectionId = "general" | "appearance" | "workspace" | "editor" | "extras" | "knowledge" | "storage" | "backup" | "about";

@@ -285,6 +285,19 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
     [activeRecord, allRecords, onShowNotice, refreshTags, selectedTag]
   );
 
+  const handleSaveAliases = useCallback(async (aliases: string[]) => {
+    if (!activeRecord) return;
+    try {
+      const saved = await api.updateRecordAliases(activeRecord.id, aliases);
+      setActiveRecord((current) => current?.id === activeRecord.id ? { ...current, aliases: saved } : current);
+      setAllRecords((current) => current.map((record) => record.id === activeRecord.id ? { ...record, aliases: saved } : record));
+      onShowNotice("Note aliases saved");
+    } catch (error) {
+      onShowNotice(`Could not save note aliases: ${error instanceof Error ? error.message : error}`);
+      throw error;
+    }
+  }, [activeRecord, onShowNotice]);
+
   // Select a record to edit with strict switching protection
   const handleSelectRecord = useCallback(
     async (id: string) => {
@@ -660,6 +673,7 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
               isFocusSpace={isFocusSpace}
               onNavigateToRecord={handleNavigateToRecord}
               onShowNotice={onShowNotice}
+              onSaveAliases={handleSaveAliases}
               onOpenExcerptInReader={onOpenInReader}
               onJumpToLine={(line) => editorRef.current?.jumpToLine(line)}
               view={panelView}

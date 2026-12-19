@@ -1,4 +1,4 @@
-import { FC } from "react";
+import { FC, useEffect, useState } from "react";
 import {
   Info,
   Link2,
@@ -63,6 +63,7 @@ interface KnowledgeContextPanelProps {
   onOpenExcerptInReader?: (attachmentId: string, pageNumber: number) => void;
   onJumpToLine: (line: number) => void;
   onClose?: () => void;
+  onSaveAliases?: (aliases: string[]) => Promise<void>;
 }
 
 const formatMetadataDate = (value: string): string => {
@@ -90,7 +91,11 @@ export const KnowledgeContextPanel: FC<KnowledgeContextPanelProps> = ({
   onOpenExcerptInReader,
   onJumpToLine,
   onClose,
+  onSaveAliases,
 }) => {
+  const [aliasText, setAliasText] = useState((record.aliases ?? []).join(", "));
+  const [aliasesSaving, setAliasesSaving] = useState(false);
+  useEffect(() => setAliasText((record.aliases ?? []).join(", ")), [record.id, record.aliases]);
   if (isFocusSpace) return null;
   const isOpen = view !== null;
   const meta = DESK_PANEL_VIEWS.find((item) => item.id === view);
@@ -142,6 +147,7 @@ export const KnowledgeContextPanel: FC<KnowledgeContextPanelProps> = ({
                   key={record.id}
                   recordId={record.id}
                   recordTitle={record.title}
+                  refreshKey={record.updated_at}
                   onNavigateToRecord={onNavigateToRecord}
                   onShowNotice={onShowNotice}
                 />
@@ -174,6 +180,28 @@ export const KnowledgeContextPanel: FC<KnowledgeContextPanelProps> = ({
                 )}
                 <dt>Tags</dt>
                 <dd>{visibleNoteTags(record.tags).length > 0 ? visibleNoteTags(record.tags).map((tag) => `#${tag}`).join("  ") : "None"}</dd>
+                <dt>Aliases</dt>
+                <dd className="kd-alias-editor">
+                  <textarea
+                    value={aliasText}
+                    onChange={(event) => setAliasText(event.target.value)}
+                    aria-label="Note aliases"
+                    placeholder="Add alternate names, separated by commas"
+                    rows={3}
+                  />
+                  <button
+                    type="button"
+                    disabled={!onSaveAliases || aliasesSaving || aliasText === (record.aliases ?? []).join(", ")}
+                    onClick={() => {
+                      if (!onSaveAliases) return;
+                      setAliasesSaving(true);
+                      const aliases = aliasText.split(/[\n,]/).map((value) => value.trim()).filter(Boolean);
+                      void onSaveAliases(aliases).catch(() => {}).finally(() => setAliasesSaving(false));
+                    }}
+                  >
+                    {aliasesSaving ? "Savingâ€¦" : "Save aliases"}
+                  </button>
+                </dd>
               </dl>
             )}
 

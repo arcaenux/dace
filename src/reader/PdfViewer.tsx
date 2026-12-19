@@ -24,6 +24,8 @@ import {
 } from "./readerSelection.ts";
 import { pdfItemsToText } from "./speedRead.ts";
 import { ContinuousPdfViewer } from "./ContinuousPdfViewer.tsx";
+import type { KnowledgeRecordSummary } from "../knowledge/types.ts";
+import { decorateKnownIdeaTextLayer } from "./knownIdeas.ts";
 
 // Configure workerSrc — this deliberately preserves the existing worker setup.
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
@@ -81,6 +83,8 @@ export interface PdfViewerProps {
   searchText?: string;
   continuousScroll: boolean;
   onContinuousScrollChange: (continuous: boolean) => void;
+  knownIdeas?: KnowledgeRecordSummary[];
+  onOpenKnownIdea?: (recordId: string) => void;
 }
 
 interface SelectionCapture {
@@ -118,6 +122,8 @@ const SinglePagePdfViewer: FC<PdfViewerProps> = ({
   onSpeedRead,
   speedReadEnabled = true,
   searchText = "",
+  knownIdeas = [],
+  onOpenKnownIdea,
 }) => {
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [basePageWidth, setBasePageWidth] = useState<number>(0);
@@ -367,6 +373,12 @@ const SinglePagePdfViewer: FC<PdfViewerProps> = ({
       span.classList.toggle("pdf-search-match", terms.some((term) => content.includes(term)));
     }
   }, [searchText, currentPage, textLayerRevision]);
+
+  useEffect(() => {
+    if (!onOpenKnownIdea) return;
+    const layer = textLayerRef.current;
+    if (layer) decorateKnownIdeaTextLayer(layer, knownIdeas, onOpenKnownIdea);
+  }, [knownIdeas, onOpenKnownIdea, textLayerRevision]);
 
   // Fit-to-width is debounced and skipped mid-drag so resizing cannot trigger a
   // cascade of page rerenders.

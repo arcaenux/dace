@@ -147,6 +147,18 @@
   z-index: 25;
   animation: graphCardFadeIn var(--duration-normal) var(--ease-standard);
 }
+.graph-suggestions-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2) auto;
+  width: fit-content;
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+.graph-suggestions-toggle input { accent-color: var(--accent-primary); }
+.graph-suggestions-toggle input:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 
 @keyframes graphCardFadeIn {from {
     opacity: 0;

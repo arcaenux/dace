@@ -7,6 +7,7 @@ export interface KnowledgeRecord {
   tags: string[];
   kind: NoteKind;
   source_id: string | null;
+  aliases?: string[];
 }
 
 export interface KnowledgeRecordSummary {
@@ -18,6 +19,7 @@ export interface KnowledgeRecordSummary {
   tags: string[];
   kind: NoteKind;
   source_id: string | null;
+  aliases?: string[];
 }
 
 export type NoteKind = "note" | "source_note" | "concept" | "inbox";
@@ -28,6 +30,7 @@ export interface CreateRecordPayload {
   tags?: string[];
   kind?: NoteKind;
   source_id?: string | null;
+  aliases?: string[];
 }
 
 export interface UpdateRecordPayload {
@@ -35,6 +38,7 @@ export interface UpdateRecordPayload {
   title: string;
   content: string;
   tags?: string[];
+  aliases?: string[];
 }
 
 export interface TagItem {
@@ -95,7 +99,7 @@ export interface GraphEdge {
   relation_type: string;
   description: string | null;
   created_at: string;
-  edge_kind?: "typed" | "note";
+  edge_kind?: "typed" | "note" | "suggestion";
 }
 
 export interface MentionedInItem {
@@ -108,4 +112,16 @@ export interface MentionedInItem {
 export interface KnowledgeGraphData {
   nodes: GraphNode[];
   edges: GraphEdge[];
+}
+
+export interface LinkSuggestionItem {
+  from_id: string;
+  to_id: string;
+  from_title: string;
+  to_title: string;
+  preview: string;
+  layer: 1 | 3;
+  reason: string;
+  score: number;
+  state: "suggested" | "accepted" | "dismissed";
 }

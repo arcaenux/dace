@@ -21,6 +21,7 @@ import {
   type PassageRect,
 } from "./readerSelection.ts";
 import { pdfItemsToText } from "./speedRead.ts";
+import { decorateKnownIdeaTextLayer } from "./knownIdeas.ts";
 import {
   buildPdfPageLayout,
   mostVisiblePdfPage,
@@ -62,6 +63,8 @@ interface PdfPageLayerProps {
   highlights: Highlight[];
   selectedHighlightId: string | null;
   searchText: string;
+  knownIdeas: NonNullable<PdfViewerProps["knownIdeas"]>;
+  onOpenKnownIdea?: PdfViewerProps["onOpenKnownIdea"];
   selectionRange: SelectionCapture | null;
   annotationType: HighlightType | null;
   speedReadEnabled: boolean;
@@ -83,6 +86,8 @@ const PdfPageLayer: FC<PdfPageLayerProps> = ({
   highlights,
   selectedHighlightId,
   searchText,
+  knownIdeas,
+  onOpenKnownIdea,
   selectionRange,
   annotationType,
   speedReadEnabled,
@@ -191,6 +196,12 @@ const PdfPageLayer: FC<PdfPageLayerProps> = ({
     }
   }, [searchText, textLayerRevision]);
 
+  useEffect(() => {
+    if (!onOpenKnownIdea) return;
+    const layer = textLayerRef.current;
+    if (layer) decorateKnownIdeaTextLayer(layer, knownIdeas, onOpenKnownIdea);
+  }, [knownIdeas, onOpenKnownIdea, textLayerRevision]);
+
   return (
     <div
       className="pdf-page-container pdf-continuous-page"
@@ -277,6 +288,8 @@ export const ContinuousPdfViewer: FC<PdfViewerProps> = ({
   onSpeedRead,
   speedReadEnabled = true,
   searchText = "",
+  knownIdeas = [],
+  onOpenKnownIdea,
 }) => {
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [pageSizes, setPageSizes] = useState<Array<PdfPageSize | null>>([]);
@@ -734,6 +747,8 @@ export const ContinuousPdfViewer: FC<PdfViewerProps> = ({
                   highlights={pageHighlights}
                   selectedHighlightId={selectedHighlightId}
                   searchText={searchText}
+                  knownIdeas={knownIdeas}
+                  onOpenKnownIdea={onOpenKnownIdea}
                   selectionRange={selectionRange}
                   annotationType={annotationType}
                   speedReadEnabled={speedReadEnabled}

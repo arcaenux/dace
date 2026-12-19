@@ -284,6 +284,14 @@ view after a successful mutation.
 
 `records.kind` distinguishes ordinary notes, Reader source notes, excerpt concepts and Inbox. `source_id` points a source note to its attachment; retain the `reader-note:<attachment id>` tag for compatibility until the planned follow-up release. `note_links` stores links parsed from Markdown `[[title]]` text and remains separate from typed `record_relationships`. Rebuild wiki links whenever a record's content is saved, and use API wrappers for persistence.
 
+Stage 6 adds `records.aliases` and `link_suggestions`. Refresh suggestions only
+after a saved note changes, using the background task in the knowledge command
+layer; do not scan while the editor is typing. Preserve accepted and dismissed
+rows when recalculating pending suggestions. Accepting a suggestion creates a
+typed `record_relationships` row, while a suggestion itself remains separate.
+Keep Reader idea matching on rendered text nodes and never parse document text
+as HTML.
+
 ---
 
 ## Reporting Issues

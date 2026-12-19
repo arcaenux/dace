@@ -1,15 +1,48 @@
 use super::models::{
     CreateRecordPayload, CreateRelationshipPayload, KnowledgeGraphData, KnowledgeRecord,
-    KnowledgeRecordSummary, MentionedInItem, RecordRelationshipItem, RecordRelationshipsResponse,
-    TagItem, UpdateRecordPayload,
+    KnowledgeRecordSummary, LinkSuggestionItem, MentionedInItem, RecordRelationshipItem,
+    RecordRelationshipsResponse, TagItem, UpdateRecordPayload,
 };
 use super::repository::KnowledgeRepository;
 use crate::db::Database;
 use crate::vault::{VaultState, mirror_note, remove_mirrored_note};
 use tauri::State;
+use tauri::{AppHandle, Emitter, Manager};
+
+fn schedule_link_suggestions(app: AppHandle, record_id: String) {
+    tauri::async_runtime::spawn_blocking(move || {
+        let db = app.state::<Database>();
+        let settings = crate::settings::load_settings(&db);
+        let mode = match settings {
+            Ok(settings) => match settings.knowledge.link_suggestions {
+                crate::settings::LinkSuggestionsMode::Off => "off",
+                crate::settings::LinkSuggestionsMode::Suggest => "suggest",
+                crate::settings::LinkSuggestionsMode::AutoLink => "auto-link",
+            },
+            Err(error) => {
+                eprintln!("[Knowledge] Could not read link suggestion mode: {error}");
+                return;
+            }
+        };
+        let result = db
+            .conn
+            .lock()
+            .map_err(|e| e.to_string())
+            .and_then(|mut conn| {
+                KnowledgeRepository::refresh_link_suggestions(&mut conn, &record_id, mode)
+            });
+        match result {
+            Ok(()) => {
+                let _ = app.emit("dace:link-suggestions-updated", record_id);
+            }
+            Err(error) => eprintln!("[Knowledge] Could not refresh link suggestions: {error}"),
+        }
+    });
+}
 
 #[tauri::command]
 pub fn create_record(
+    app: AppHandle,
     db: State<'_, Database>,
     vault: State<'_, VaultState>,
     payload: CreateRecordPayload,
@@ -22,6 +55,7 @@ pub fn create_record(
         KnowledgeRepository::create_record(&mut conn, payload, db.has_fts5)?
     };
     mirror_note(&vault, &record);
+    schedule_link_suggestions(app, record.id.clone());
     Ok(record)
 }
 
@@ -51,6 +85,7 @@ pub fn find_source_note(
 
 #[tauri::command]
 pub fn append_inbox_line(
+    app: AppHandle,
     db: State<'_, Database>,
     vault: State<'_, VaultState>,
     line: String,
@@ -63,6 +98,7 @@ pub fn append_inbox_line(
         KnowledgeRepository::append_inbox_line(&mut conn, &line, db.has_fts5)?
     };
     mirror_note(&vault, &record);
+    schedule_link_suggestions(app, record.id.clone());
     Ok(record)
 }
 
@@ -80,6 +116,7 @@ pub fn count_note_title_links(db: State<'_, Database>, title: String) -> Result<
 
 #[tauri::command]
 pub fn rename_note_title_links(
+    app: AppHandle,
     db: State<'_, Database>,
     vault: State<'_, VaultState>,
     old_title: String,
@@ -94,6 +131,7 @@ pub fn rename_note_title_links(
     };
     let count = records.len();
     for record in records {
+        schedule_link_suggestions(app.clone(), record.id.clone());
         mirror_note(&vault, &record);
     }
     Ok(count)
@@ -130,6 +168,7 @@ pub fn list_records(
 
 #[tauri::command]
 pub fn update_record(
+    app: AppHandle,
     db: State<'_, Database>,
     vault: State<'_, VaultState>,
     payload: UpdateRecordPayload,
@@ -142,7 +181,73 @@ pub fn update_record(
         KnowledgeRepository::update_record(&mut conn, payload, db.has_fts5)?
     };
     mirror_note(&vault, &record);
+    schedule_link_suggestions(app, record.id.clone());
     Ok(record)
+}
+
+#[tauri::command]
+pub fn update_record_aliases(
+    db: State<'_, Database>,
+    app: AppHandle,
+    record_id: String,
+    aliases: Vec<String>,
+) -> Result<Vec<String>, String> {
+    if record_id.trim().is_empty() {
+        return Err("Record id is required".into());
+    }
+    let aliases = {
+        let conn = db
+            .conn
+            .lock()
+            .map_err(|e| format!("Mutex lock error: {e}"))?;
+        KnowledgeRepository::update_record_aliases(&conn, &record_id, aliases)?
+    };
+    schedule_link_suggestions(app, record_id);
+    Ok(aliases)
+}
+
+#[tauri::command]
+pub fn list_link_suggestions(
+    db: State<'_, Database>,
+    record_id: String,
+) -> Result<Vec<LinkSuggestionItem>, String> {
+    if record_id.trim().is_empty() {
+        return Err("Record id is required".into());
+    }
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {e}"))?;
+    KnowledgeRepository::list_link_suggestions(&conn, &record_id)
+}
+
+#[tauri::command]
+pub fn decide_link_suggestion(
+    db: State<'_, Database>,
+    app: AppHandle,
+    from_id: String,
+    to_id: String,
+    accept: bool,
+    relation_type: Option<String>,
+) -> Result<(), String> {
+    if from_id.trim().is_empty() || to_id.trim().is_empty() || from_id == to_id {
+        return Err("Valid source and target notes are required".into());
+    }
+    let mut conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {e}"))?;
+    KnowledgeRepository::set_link_suggestion_state(
+        &mut conn,
+        &from_id,
+        &to_id,
+        if accept { "accepted" } else { "dismissed" },
+        relation_type.as_deref(),
+    )?;
+    drop(conn);
+    let _ = app.emit("dace:link-suggestions-updated", from_id.clone());
+    let _ = app.emit("dace:link-suggestions-updated", to_id);
+    Ok(())
 }
 
 #[tauri::command]

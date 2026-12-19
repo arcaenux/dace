@@ -28,6 +28,7 @@ import type {
   DefaultActivity,
   Density,
   EditorFormat,
+  LinkSuggestionsMode,
   ReaderModeSetting,
   SettingsSectionId,
   StartupBehavior,
@@ -224,6 +225,7 @@ const SECTIONS: Array<{ id: SettingsSectionId; label: string; hint: string }> = 
   { id: "workspace", label: "Workspace", hint: "Navigation and reader" },
   { id: "editor", label: "Editor", hint: "Writing behaviour" },
   { id: "extras", label: "Extras", hint: "Optional tools" },
+  { id: "knowledge", label: "Knowledge links", hint: "Suggestions and Reader ideas" },
   { id: "storage", label: "Documents & storage", hint: "Local data information" },
   { id: "backup", label: "Backup & recovery", hint: "Archives and restore" },
   { id: "about", label: "About", hint: "Version and platform" },
@@ -690,6 +692,35 @@ export function SettingsView({ onExportBackup, onRestoreBackup, initialSection =
               </div>
             ))}
           </div>
+        );
+
+      case "knowledge":
+        return (
+          <>
+            <Field label="Note link suggestions" description="Find exact title mentions and shared context after a note is saved.">
+              <select
+                value={settings.knowledge.linkSuggestions}
+                onChange={(event) => patch((current) => ({
+                  ...current,
+                  knowledge: { ...current.knowledge, linkSuggestions: event.target.value as LinkSuggestionsMode },
+                }))}
+              >
+                <option value="off">Off</option>
+                <option value="suggest">Suggest</option>
+                <option value="auto-link">Auto-link exact title matches</option>
+              </select>
+            </Field>
+            <Field label="Known ideas in Reader" description="Underline note titles and aliases in PDF text. Hover for a preview; choose an underline to open the note beside the page.">
+              <Toggle
+                label="Known ideas in Reader"
+                checked={settings.knowledge.knownIdeasInReader}
+                onChange={(checked) => patch((current) => ({
+                  ...current,
+                  knowledge: { ...current.knowledge, knownIdeasInReader: checked },
+                }))}
+              />
+            </Field>
+          </>
         );
 
       case "storage":

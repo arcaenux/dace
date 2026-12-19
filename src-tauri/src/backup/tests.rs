@@ -180,6 +180,10 @@ fn test_database_snapshot_consistency_and_wal_committed_transactions() {
             "INSERT INTO document_text (attachment_id,page,text) VALUES ('doc-1',87,'unique search phrase')",
             [],
         ).expect("insert rebuildable document text");
+        conn.execute(
+            "INSERT INTO link_suggestions (from_id,to_id,layer,reason,score,state,updated_at) VALUES ('rec-1','rec-2',1,'mentions Committed B',0.95,'dismissed','2026-12-01T10:00:00Z')",
+            [],
+        ).expect("insert dismissed suggestion");
     }
 
     let snapshot_path = temp.path().join("snapshot.db");
@@ -196,6 +200,14 @@ fn test_database_snapshot_consistency_and_wal_committed_transactions() {
         })
         .expect("read committed row");
     assert_eq!(title, "Committed C");
+    let dismissed: String = snap_conn
+        .query_row(
+            "SELECT state FROM link_suggestions WHERE from_id='rec-1' AND to_id='rec-2'",
+            [],
+            |row| row.get(0),
+        )
+        .expect("suggestion state in snapshot");
+    assert_eq!(dismissed, "dismissed", "backups must retain dismissals");
     let indexed_rows: i64 = snap_conn
         .query_row("SELECT COUNT(*) FROM document_text", [], |r| r.get(0))
         .unwrap();
@@ -235,6 +247,14 @@ fn test_database_snapshot_consistency_and_wal_committed_transactions() {
         archived_count, 4,
         "archive snapshot should reflect committed state at backup time"
     );
+    let archived_dismissal: String = archived_conn
+        .query_row(
+            "SELECT state FROM link_suggestions WHERE from_id='rec-1' AND to_id='rec-2'",
+            [],
+            |row| row.get(0),
+        )
+        .expect("suggestion decision in archive");
+    assert_eq!(archived_dismissal, "dismissed");
     let archived_index_rows: i64 = archived_conn
         .query_row("SELECT COUNT(*) FROM document_text", [], |r| r.get(0))
         .expect("archived document index count");

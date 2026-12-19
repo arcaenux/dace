@@ -65,6 +65,7 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
   // Graph Data
   const [graphData, setGraphData] = useState<KnowledgeGraphData>({ nodes: [], edges: [] });
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [showSuggestedLinks, setShowSuggestedLinks] = useState(true);
 
   // Camera Pan and Zoom
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -203,6 +204,7 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
 
     // 3. Render Directed Relationship Edges
     for (const link of links) {
+      if (link.edgeKind === "suggestion" && (!showSuggestedLinks || settings.knowledge.linkSuggestions === "off")) continue;
       if (!link.sourceNode || !link.targetNode) continue;
       const s = link.sourceNode;
       const t = link.targetNode;
@@ -215,7 +217,10 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
       let strokeStyle = `rgba(${palette.neutral300Rgb}, 0.22)`;
       let lineWidth = 1.2;
 
-      if (link.edgeKind === "note") {
+      if (link.edgeKind === "suggestion") {
+        strokeStyle = `rgba(${palette.brandRgb}, 0.58)`;
+        lineWidth = 1;
+      } else if (link.edgeKind === "note") {
         strokeStyle = `rgba(${palette.neutral300Rgb}, 0.12)`;
         lineWidth = 0.8;
       }
@@ -233,7 +238,7 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
 
       ctx.strokeStyle = strokeStyle;
       ctx.lineWidth = lineWidth / zoom;
-      ctx.setLineDash(link.edgeKind === "note" ? [4 / zoom, 4 / zoom] : []);
+      ctx.setLineDash(link.edgeKind === "suggestion" ? [3 / zoom, 5 / zoom] : link.edgeKind === "note" ? [4 / zoom, 4 / zoom] : []);
       ctx.beginPath();
       ctx.moveTo(s.x, s.y);
       ctx.lineTo(t.x, t.y);
@@ -244,7 +249,7 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
       const dx = t.x - s.x;
       const dy = t.y - s.y;
       const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist > 25 && link.edgeKind !== "note") {
+      if (dist > 25 && link.edgeKind !== "note" && link.edgeKind !== "suggestion") {
         // Place arrow at 62% along the line
         const arrowDist = dist * 0.62;
         const arrowX = s.x + (dx / dist) * arrowDist;
@@ -428,6 +433,8 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
     neighborSet,
     settings.appearance.appFont,
     settings.appearance.colorMode,
+    showSuggestedLinks,
+    settings.knowledge.linkSuggestions,
   ]);
 
   // Trigger animation loop whenever state changes
@@ -481,7 +488,7 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
     (worldX: number, worldY: number): SimLink | null => {
       const links = simulationRef.current.links;
       for (const link of links) {
-        if (!link.sourceNode || !link.targetNode) continue;
+        if (!link.sourceNode || !link.targetNode || (link.edgeKind === "suggestion" && (!showSuggestedLinks || settings.knowledge.linkSuggestions === "off"))) continue;
         const s = link.sourceNode;
         const t = link.targetNode;
 
@@ -504,7 +511,7 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
       }
       return null;
     },
-    []
+    [showSuggestedLinks, settings.knowledge.linkSuggestions]
   );
 
   // Mouse Handlers
@@ -841,6 +848,12 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
 
       {/* 3. Floating Contextual Action Header (Top Right) */}
       <div className="graph-top-actions">
+        {settings.knowledge.linkSuggestions !== "off" && (
+          <label className="graph-suggestions-toggle">
+            <input type="checkbox" checked={showSuggestedLinks} onChange={(event) => setShowSuggestedLinks(event.target.checked)} />
+            Suggested links
+          </label>
+        )}
         <button
           type="button"
           className="desk-btn primary"

@@ -10,6 +10,7 @@ pub struct KnowledgeRecord {
     pub tags: Vec<String>,
     pub kind: String,
     pub source_id: Option<String>,
+    pub aliases: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -22,6 +23,7 @@ pub struct KnowledgeRecordSummary {
     pub tags: Vec<String>,
     pub kind: String,
     pub source_id: Option<String>,
+    pub aliases: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -33,6 +35,8 @@ pub struct CreateRecordPayload {
     pub kind: Option<String>,
     #[serde(default)]
     pub source_id: Option<String>,
+    #[serde(default)]
+    pub aliases: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -41,6 +45,21 @@ pub struct UpdateRecordPayload {
     pub title: String,
     pub content: String,
     pub tags: Option<Vec<String>>,
+    #[serde(default)]
+    pub aliases: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LinkSuggestionItem {
+    pub from_id: String,
+    pub to_id: String,
+    pub from_title: String,
+    pub to_title: String,
+    pub preview: String,
+    pub layer: i64,
+    pub reason: String,
+    pub score: f64,
+    pub state: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
