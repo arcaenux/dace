@@ -6,10 +6,11 @@ use super::models::{
 use super::repository::ReaderRepository;
 use crate::db::Database;
 use crate::knowledge::models::KnowledgeRecord;
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 
 #[tauri::command]
 pub fn create_highlight(
+    app: AppHandle,
     db: State<'_, Database>,
     input: CreateHighlightInput,
 ) -> Result<Highlight, String> {
@@ -17,7 +18,10 @@ pub fn create_highlight(
         .conn
         .lock()
         .map_err(|e| format!("Database lock poisoned: {}", e))?;
-    ReaderRepository::create_highlight(&mut conn, input)
+    let highlight = ReaderRepository::create_highlight(&mut conn, input)?;
+    drop(conn);
+    crate::semantic::schedule_highlight(app, highlight.id.clone());
+    Ok(highlight)
 }
 
 #[tauri::command]
@@ -47,16 +51,25 @@ pub fn update_highlight_type(
 }
 
 #[tauri::command]
-pub fn delete_highlight(db: State<'_, Database>, highlight_id: String) -> Result<(), String> {
+pub fn delete_highlight(
+    app: AppHandle,
+    db: State<'_, Database>,
+    highlight_id: String,
+) -> Result<(), String> {
     let conn = db
         .conn
         .lock()
         .map_err(|e| format!("Database lock poisoned: {}", e))?;
-    ReaderRepository::delete_highlight(&conn, &highlight_id)
+    crate::semantic::remove_item_index(&conn, "highlight", &highlight_id)?;
+    ReaderRepository::delete_highlight(&conn, &highlight_id)?;
+    drop(conn);
+    let _ = app.emit("dace:semantic-index-updated", highlight_id);
+    Ok(())
 }
 
 #[tauri::command]
 pub fn save_annotation(
+    app: AppHandle,
     db: State<'_, Database>,
     input: UpdateAnnotationInput,
 ) -> Result<Annotation, String> {
@@ -64,7 +77,11 @@ pub fn save_annotation(
         .conn
         .lock()
         .map_err(|e| format!("Database lock poisoned: {}", e))?;
-    ReaderRepository::save_annotation(&conn, &input.highlight_id, &input.content)
+    let highlight_id = input.highlight_id.clone();
+    let annotation = ReaderRepository::save_annotation(&conn, &input.highlight_id, &input.content)?;
+    drop(conn);
+    crate::semantic::schedule_highlight(app, highlight_id);
+    Ok(annotation)
 }
 
 #[tauri::command]
@@ -78,6 +95,7 @@ pub fn delete_annotation(db: State<'_, Database>, highlight_id: String) -> Resul
 
 #[tauri::command]
 pub fn link_highlight_to_record(
+    app: AppHandle,
     db: State<'_, Database>,
     input: LinkHighlightToRecordInput,
 ) -> Result<(), String> {
@@ -90,7 +108,11 @@ pub fn link_highlight_to_record(
         &input.highlight_id,
         &input.record_id,
         input.commentary,
-    )
+    )?;
+    let highlight_id = input.highlight_id.clone();
+    drop(conn);
+    crate::semantic::schedule_highlight(app, highlight_id);
+    Ok(())
 }
 
 #[tauri::command]

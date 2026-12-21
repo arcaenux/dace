@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { formatBytes } from "../backup/backupApi";
 import { useSettings } from "./SettingsContext";
 import { listSystemFonts } from "./fontsApi";
@@ -13,6 +14,7 @@ import {
 import { FontPicker } from "./FontPicker";
 import { readRecentFonts, rememberRecentFont } from "./fontPickerModel";
 import { pickBackupDirectory } from "./settingsApi";
+import { downloadSemanticModel, removeSemanticModel } from "./semanticApi";
 import { isTauriEnvironment } from "../focus/tauriWindow.ts";
 import { ACTIVITY_NAMES } from "../workspace/workspaceNavigation";
 import { getVaultInfo, pickVaultFolder, restartApp, setVaultLocation, type VaultInfo } from "./vaultApi";
@@ -309,6 +311,37 @@ export function SettingsView({ onExportBackup, onRestoreBackup, initialSection =
     refreshInfo,
   } = useSettings();
   const [section, setSection] = useState<SettingsSectionId>(initialSection);
+  const [semanticBusy, setSemanticBusy] = useState(false);
+  const [semanticStatus, setSemanticStatus] = useState("");
+  const [semanticError, setSemanticError] = useState("");
+  useEffect(() => {
+    if (!isTauriEnvironment()) return;
+    let unlisten: (() => void) | undefined;
+    void listen<string>("dace:semantic-progress", (event) => setSemanticStatus(event.payload)).then((stop) => { unlisten = stop; });
+    return () => unlisten?.();
+  }, []);
+
+  const toggleSemantic = async (enabled: boolean) => {
+    if (semanticBusy) return;
+    setSemanticError("");
+    if (enabled && !window.confirm("Download the ~23 MB meaning model? Note text stays on this computer; it is processed locally and never uploaded.")) return;
+    if (!enabled && !window.confirm("Turn off Related by meaning and permanently delete its downloaded model and locally built vectors?")) return;
+    setSemanticBusy(true);
+    try {
+      if (enabled) {
+        setSemanticStatus("Starting the local model download…");
+        await downloadSemanticModel();
+      } else {
+        await removeSemanticModel();
+        setSemanticStatus("The local model and meaning vectors were deleted.");
+      }
+      await update((current) => ({ ...current, extras: { ...current.extras, relatedByMeaning: enabled } }));
+    } catch (error) {
+      setSemanticError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setSemanticBusy(false);
+    }
+  };
   useEffect(() => {
     if (extrasRequestId > 0) setSection("extras");
   }, [extrasRequestId]);
@@ -694,6 +727,13 @@ export function SettingsView({ onExportBackup, onRestoreBackup, initialSection =
             <Field label="Remember important highlights automatically" description="Add Important and Definition highlights to Daily review when you create them.">
               <Toggle label="Remember important and definition highlights" checked={settings.extras.reviewImportantHighlights} onChange={(checked) => patch((current) => ({ ...current, extras: { ...current.extras, reviewImportantHighlights: checked } }))} />
             </Field>
+            <Field label="Related by meaning" description="Downloads a ~23 MB local model after you confirm. Your notes and highlights stay on this computer and are never uploaded.">
+              <Toggle label="Related by meaning" checked={settings.extras.relatedByMeaning} onChange={(enabled) => void toggleSemantic(enabled)} />
+            </Field>
+            {semanticBusy && <div role="status">{semanticStatus || "Preparing local meaning search…"}</div>}
+            {semanticBusy && <progress aria-label="Preparing local meaning search" />}
+            {semanticStatus && !semanticBusy && <div role="status">{semanticStatus}</div>}
+            {semanticError && <div role="alert">{semanticError}</div>}
           </div>
         );
 

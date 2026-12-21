@@ -8,6 +8,7 @@ pub mod migration;
 pub mod reader;
 pub mod review;
 pub mod search;
+pub mod semantic;
 pub mod settings;
 pub mod terminal;
 pub mod vault;
@@ -169,9 +170,24 @@ pub fn run() {
             }
 
             app.manage(database);
+            let semantic_state = std::sync::Arc::new(semantic::SemanticState::new(&app_data_dir));
+            app.manage(semantic_state.clone());
+            let idle_state = semantic_state.clone();
+            std::thread::spawn(move || {
+                loop {
+                    std::thread::sleep(std::time::Duration::from_secs(60));
+                    idle_state.unload_if_idle();
+                }
+            });
             app.manage(storage);
             app.manage(vault::VaultState::new(&app_data_dir));
             app.manage(std::sync::Arc::new(terminal::TerminalState::new()));
+            if settings::load_settings(&app.state::<Database>())
+                .map(|settings| settings.extras.related_by_meaning)
+                .unwrap_or(false)
+            {
+                semantic::start_rebuild(app.handle().clone(), semantic_state.clone());
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -280,7 +296,12 @@ pub fn run() {
             review::commands::list_due_review_items,
             review::commands::remember_review_item,
             review::commands::grade_review_item,
-            search::search_everything
+            search::search_everything,
+            semantic::download_semantic_model,
+            semantic::remove_semantic_model,
+            semantic::semantic_search,
+            semantic::set_semantic_typing,
+            semantic::rebuild_semantic_index
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

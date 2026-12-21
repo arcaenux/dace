@@ -83,6 +83,7 @@ interface RichTextEditorProps {
   wikiNotes?: Array<{ id: string; title: string }>;
   onOpenWikiNote?: (id: string) => void;
   onCreateWikiNote?: (title: string) => void;
+  onTypingChange?: (typing: boolean) => void;
 }
 
 const BUBBLE_GROUPS: { action: RichAction; label: string; icon: LucideIcon }[][] = [
@@ -207,7 +208,7 @@ function normalizeUrl(raw: string): string {
 }
 
 export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorProps>(function RichTextEditor(
-  { value, onChange, placeholder = "Start writing…", className = "", spellCheck = true, ariaLabel = "Note content", wikiNotes = [], onOpenWikiNote, onCreateWikiNote },
+  { value, onChange, placeholder = "Start writing…", className = "", spellCheck = true, ariaLabel = "Note content", wikiNotes = [], onOpenWikiNote, onCreateWikiNote, onTypingChange },
   ref
 ) {
   const onChangeRef = useRef(onChange);
@@ -224,6 +225,8 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
   const wikiSuggestionsRef = useRef<Array<{ id: string; title: string }>>([]);
   const openWikiRef = useRef(onOpenWikiNote);
   const createWikiRef = useRef(onCreateWikiNote);
+  const onTypingRef = useRef(onTypingChange);
+  onTypingRef.current = onTypingChange;
   const editorRef = useRef<Editor | null>(null);
   const selectMentionRef = useRef<(title: string) => void>(() => {});
   mentionRef.current = mention;
@@ -293,6 +296,10 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
         "aria-label": ariaLabel,
         role: "textbox",
         "aria-multiline": "true",
+      },
+      handleDOMEvents: {
+        focus: () => { onTypingRef.current?.(true); return false; },
+        blur: () => { onTypingRef.current?.(false); return false; },
       },
       handleKeyDown: (_view: unknown, event: globalThis.KeyboardEvent) => {
         const current = mentionRef.current;

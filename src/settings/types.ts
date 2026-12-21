@@ -54,6 +54,7 @@ export interface ExtrasSettings {
   speedRead: boolean;
   dailyReview: boolean;
   reviewImportantHighlights: boolean;
+  relatedByMeaning: boolean;
 }
 
 export type LinkSuggestionsMode = "off" | "suggest" | "auto-link";

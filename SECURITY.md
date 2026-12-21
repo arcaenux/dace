@@ -58,6 +58,13 @@ they are used in CSS.
   stored locally in `review_items`; question and answer text stays in the
   existing note or highlight. Review adds no network requests, and its table is
   included in local backups.
+- **Meaning search (opt-in).** After you explicitly confirm the download, Dace
+  obtains `Xenova/all-MiniLM-L6-v2/onnx/model_quantized.onnx` from Hugging Face.
+  The quantized ONNX model is Apache-2.0 licensed, 22,972,370 bytes, and checked
+  against SHA-256 `afdb6f1a0e45b715d0bb9b11772f032c399babd23bfc31fed1c170afc848bdb1`.
+  Notes and highlights are embedded locally and are never sent to Hugging Face
+  or another service. Embeddings are rebuildable and excluded from backups.
+  Turning the feature off removes the model cache and vector data.
 - **Backups are not encrypted.** A `.dacebackup` file contains your whole
   library in readable form; keep it somewhere you trust.
 

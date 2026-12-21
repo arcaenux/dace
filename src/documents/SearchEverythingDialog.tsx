@@ -29,6 +29,7 @@ export const SearchEverythingDialog: FC<SearchEverythingDialogProps> = ({
   const [results, setResults] = useState<SearchResult[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [byMeaning, setByMeaning] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const selectedRef = useRef<HTMLButtonElement>(null);
@@ -41,6 +42,7 @@ export const SearchEverythingDialog: FC<SearchEverythingDialogProps> = ({
     setQuery("");
     setResults([]);
     setSelectedIndex(0);
+    setByMeaning(false);
     requestAnimationFrame(() => inputRef.current?.focus());
   }, [isOpen]);
 
@@ -53,7 +55,7 @@ export const SearchEverythingDialog: FC<SearchEverythingDialogProps> = ({
     let cancelled = false;
     const timer = window.setTimeout(() => {
       setLoading(true);
-      void searchEverything(query).then((found) => {
+      void searchEverything(query, byMeaning).then((found) => {
         if (cancelled) return;
         setResults(found);
         setSelectedIndex(0);
@@ -70,7 +72,7 @@ export const SearchEverythingDialog: FC<SearchEverythingDialogProps> = ({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [isOpen, query]);
+  }, [isOpen, query, byMeaning]);
 
   useEffect(() => {
     selectedRef.current?.scrollIntoView({ block: "nearest" });
@@ -158,6 +160,7 @@ export const SearchEverythingDialog: FC<SearchEverythingDialogProps> = ({
           ))}
         </div>
         <footer className="search-everything-footer">
+          <label><input type="checkbox" checked={byMeaning} onChange={(event) => setByMeaning(event.target.checked)} /> by meaning</label>
           <span><kbd>↑</kbd><kbd>↓</kbd> move</span>
           <span><kbd>Enter</kbd> open</span>
           <span><kbd>Esc</kbd> close</span>

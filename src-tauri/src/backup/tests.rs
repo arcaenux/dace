@@ -185,6 +185,17 @@ fn test_database_snapshot_consistency_and_wal_committed_transactions() {
             [],
         ).expect("insert dismissed suggestion");
         conn.execute("INSERT INTO review_items(item_type,item_id,due_at,stability,difficulty,reps,lapses) VALUES ('highlight','hl-1','2026-12-19T00:00:00Z',2.0,4.0,1,0)", []).expect("insert review schedule");
+        conn.execute("INSERT INTO semantic_chunks(item_type,item_id,chunk_index,content_hash) VALUES ('note','rec-1',0,'hash')", []).expect("insert semantic chunk");
+        let vector = vec![0.25f32; 384]
+            .into_iter()
+            .flat_map(f32::to_le_bytes)
+            .collect::<Vec<_>>();
+        conn.execute(
+            "INSERT INTO semantic_vectors(rowid,embedding) VALUES (1,?1)",
+            [&vector],
+        )
+        .expect("insert semantic vector");
+        conn.execute("INSERT INTO semantic_link_suggestions(from_id,to_id,score,updated_at) VALUES ('rec-1','rec-2',0.9,'now')", []).expect("insert semantic suggestion");
     }
 
     let snapshot_path = temp.path().join("snapshot.db");
@@ -223,6 +234,28 @@ fn test_database_snapshot_consistency_and_wal_committed_transactions() {
     assert_eq!(
         indexed_rows, 0,
         "rebuildable document text must not be in a backup snapshot"
+    );
+    assert_eq!(
+        snap_conn
+            .query_row("SELECT COUNT(*) FROM semantic_chunks", [], |r| r
+                .get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
+    assert_eq!(
+        snap_conn
+            .query_row("SELECT COUNT(*) FROM semantic_vectors", [], |r| r
+                .get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
+    assert_eq!(
+        snap_conn
+            .query_row("SELECT COUNT(*) FROM semantic_link_suggestions", [], |r| {
+                r.get::<_, i64>(0)
+            })
+            .unwrap(),
+        0
     );
 
     // Live DB remains usable after snapshot

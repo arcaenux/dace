@@ -64,7 +64,8 @@ export async function failDocumentTextIndex(attachmentId: string, reason: string
   await invoke("fail_document_text_index", { attachmentId, reason });
 }
 
-export async function searchEverything(query: string): Promise<SearchResult[]> {
+export async function searchEverything(query: string, byMeaning = false): Promise<SearchResult[]> {
   if (!isTauriEnvironment()) return [];
+  if (byMeaning) return await invoke<SearchResult[]>("semantic_search", { query });
   return await invoke<SearchResult[]>("search_everything", { query });
 }
