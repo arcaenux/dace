@@ -34,7 +34,7 @@ base64 = "0.22"
 # Reading Word and PowerPoint files in the Research Reader.
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 quick-xml = "0.42"
-fastembed = { version = "=6.0.2", default-features = false, features = ["hf-hub-rustls-tls", "ort-download-binaries-rustls-tls"] }
+fastembed = { version = "=5.8.0", default-features = false, features = ["hf-hub-rustls-tls", "ort-download-binaries"] }
 sqlite-vec = "=0.1.9"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
