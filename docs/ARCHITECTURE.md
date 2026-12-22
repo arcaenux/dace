@@ -26,7 +26,17 @@ WorkspaceShell
 ```
 
 The Notes context panel's Info view edits aliases and its Related view manages
-suggestions; Connections can show suggested edges with a dashed line toggle.
+suggestions.
+
+Connections (`src/graph/`) is split into pure, tested layers: `graphModel`
+(edge categories from `origin`, filters, islands, explicit paths, focus,
+structure and timeline data), `graphLayout` (per-island stress or force layout,
+label-aware overlap removal, island packing, reconciliation with saved
+positions, mode layouts and camera fitting), `graphScene` (what is drawn and
+emphasised in each mode) and `graphTheme` (line styles per category). The
+canvas renderer and the React view sit on top. Positions are saved in
+`app_settings` under `connections.positions.v1` (no migration); semantic
+explanations come from `explain_semantic_link`, which reads stored vectors.
 When a Reader known idea is opened, ReaderDrawer shows that note beside the PDF.
 
 The Home view hosts the lazily loaded DailyReviewExtra when its setting is on.
