@@ -815,7 +815,7 @@ export const DocumentsExplorer: FC<DocumentsExplorerProps> = ({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={handleSearchKeyDown}
-            placeholder="Search documents, tags and groups"
+            placeholder={variant === "panel" ? "Search documents" : "Search documents, tags and groups"}
             aria-label="Search documents, tags and groups"
           />
         </label>

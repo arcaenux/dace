@@ -694,7 +694,7 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
               </button>
               {records.length > 0 && !isListOpen && (
                 <button type="button" className="kd-text-btn" onClick={() => setIsListOpen(true)}>
-                  Show library
+                  Show note list
                 </button>
               )}
             </div>
@@ -715,7 +715,7 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
             <p className="confirm-message">
               “{records.find((r) => r.id === deleteConfirmId)?.title.trim() ||
                 (activeRecord?.id === deleteConfirmId ? activeRecord.title.trim() : "") ||
-                "Untitled"}” will be permanently deleted from your library. This cannot be undone.
+                "Untitled note"}” will be permanently deleted from your library. This cannot be undone.
             </p>
             <div className="confirm-actions">
               <button

@@ -172,7 +172,7 @@ export const WorkspaceIntro: FC<WorkspaceIntroProps> = ({
           {latest && (
             <button type="button" className="home-continue" onClick={() => onOpenRecord(latest.id)}>
               <span className="home-eyebrow">Continue writing</span>
-              <span className="home-continue-title">{latest.title.trim() || "Untitled"}</span>
+              <span className="home-continue-title">{latest.title.trim() || "Untitled note"}</span>
               {latest.preview && (
                 <span className="home-continue-preview">{stripMarkdownPreview(latest.preview)}</span>
               )}
@@ -197,7 +197,7 @@ export const WorkspaceIntro: FC<WorkspaceIntroProps> = ({
                 {others.slice(0, 4).map((rec) => (
                   <li key={rec.id}>
                     <button type="button" onClick={() => onOpenRecord(rec.id)}>
-                      <span className="home-recent-title">{rec.title.trim() || "Untitled"}</span>
+                      <span className="home-recent-title">{rec.title.trim() || "Untitled note"}</span>
                       <time className="home-record-time" dateTime={rec.updated_at}>
                         {formatRelativeTime(rec.updated_at)}
                       </time>

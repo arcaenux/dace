@@ -801,7 +801,7 @@ export const WorkspaceShell: FC = () => {
       ...current,
       appearance: { ...current.appearance, colorMode: nextMode },
     }));
-    showNotice(nextMode === "dark" ? "Switched to Dark Mode" : "Switched to Light Mode");
+    showNotice(nextMode === "dark" ? "Dark mode on" : "Light mode on");
   }, [settings.appearance.colorMode, updateSettings, showNotice]);
 
   const commandList = useMemo(() => {
@@ -1068,7 +1068,7 @@ export const WorkspaceShell: FC = () => {
                   Focus Space
                 </div>
                 <div style={{ color: "var(--text-secondary)", marginTop: "4px" }}>
-                  {isFocusSpace ? "Active (Distraction-Free)" : "Standard Windowed Mode"}
+                  {isFocusSpace ? "On" : "Off"}
                 </div>
               </div>
 

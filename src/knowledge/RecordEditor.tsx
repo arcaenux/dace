@@ -401,8 +401,8 @@ export const RecordEditor = forwardRef<RecordEditorHandle, RecordEditorProps>(fu
               data-tauri-drag-region="false"
               onClick={onToggleRecordList}
               aria-expanded={isListOpen}
-              title={isListOpen ? "Hide library" : "Show library"}
-              aria-label={isListOpen ? "Hide library" : "Show library"}
+              title={isListOpen ? "Hide note list" : "Show note list"}
+              aria-label={isListOpen ? "Hide note list" : "Show note list"}
             >
               <PanelLeft size={15} strokeWidth={1.6} aria-hidden="true" />
             </button>

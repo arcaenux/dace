@@ -102,7 +102,7 @@ export const RecordListPanel: FC<RecordListPanelProps> = ({
   return (
     <aside
       className={`kd-library ${isOpen ? "is-open" : ""}`}
-      aria-label="Library"
+      aria-label="All notes"
       aria-hidden={!isOpen}
       onKeyDown={handleKeyDown}
     >
@@ -110,7 +110,7 @@ export const RecordListPanel: FC<RecordListPanelProps> = ({
         <>
           <div className="kd-library-head">
             <span className="kd-panel-title">
-              Library <span className="kd-count" data-count>{records.length}</span>
+              All notes <span className="kd-count" data-count>{records.length}</span>
             </span>
             <div className="kd-library-actions">
               <button
@@ -126,8 +126,8 @@ export const RecordListPanel: FC<RecordListPanelProps> = ({
                 type="button"
                 className="kd-icon kd-icon-sm"
                 onClick={onClose}
-                title="Hide library"
-                aria-label="Hide library"
+                title="Hide note list"
+                aria-label="Hide note list"
               >
                 <PanelLeftClose size={14} strokeWidth={1.6} aria-hidden="true" />
               </button>
@@ -215,7 +215,7 @@ export const RecordListPanel: FC<RecordListPanelProps> = ({
                     onClick={() => onSelectRecord(r.id)}
                   >
                     <div className="kd-row-top">
-                      <span className="kd-row-title">{r.title.trim() || "Untitled"}</span>
+                      <span className="kd-row-title">{r.title.trim() || "Untitled note"}</span>
                       <time className="kd-row-date" dateTime={r.updated_at}>
                         {formatRowDate(r.updated_at)}
                       </time>
@@ -227,8 +227,8 @@ export const RecordListPanel: FC<RecordListPanelProps> = ({
                             event.stopPropagation();
                             onDeleteRecord(r.id);
                           }}
-                          title={`Delete "${r.title.trim() || "Untitled"}"`}
-                          aria-label={`Delete ${r.title.trim() || "Untitled"}`}
+                          title={`Delete "${r.title.trim() || "Untitled note"}"`}
+                          aria-label={`Delete ${r.title.trim() || "Untitled note"}`}
                         >
                           <Trash2 size={12} strokeWidth={1.8} aria-hidden="true" />
                         </button>
