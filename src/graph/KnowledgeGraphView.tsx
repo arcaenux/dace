@@ -180,6 +180,12 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
     group: "graph-dropdown",
     restoreFocus: false,
   });
+  // Popovers close on Esc or an outside click; the anchor holds both the
+  // toggle button and the popover, so the toggle keeps working.
+  const viewAnchorRef = useRef<HTMLDivElement>(null);
+  const arrangeAnchorRef = useRef<HTMLDivElement>(null);
+  useDismissable(panel === "view", () => setPanel(null), viewAnchorRef, { group: "graph-popover", restoreFocus: false });
+  useDismissable(panel === "arrange", () => setPanel(null), arrangeAnchorRef, { group: "graph-popover", restoreFocus: false });
 
   useEffect(() => {
     try {
@@ -1189,7 +1195,7 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
 
       {!embedded && (
         <div className="cx-top-right">
-          <div className="cx-popover-anchor">
+          <div className="cx-popover-anchor" ref={viewAnchorRef}>
             <button
               type="button"
               className={`cx-btn ${panel === "view" ? "is-pressed" : ""}`}
@@ -1401,7 +1407,7 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
             <Crosshair size={14} aria-hidden="true" />
           </button>
           {!embedded && (
-            <div className="cx-popover-anchor">
+            <div className="cx-popover-anchor" ref={arrangeAnchorRef}>
               <button
                 type="button"
                 className={`cx-icon-btn ${panel === "arrange" ? "is-pressed" : ""}`}
