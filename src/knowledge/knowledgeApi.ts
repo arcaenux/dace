@@ -312,6 +312,9 @@ export async function getKnowledgeGraph(): Promise<KnowledgeGraphData> {
       preview: r.content.slice(0, 140),
       tags: r.tags,
       updated_at: r.updated_at,
+      created_at: r.created_at,
+      kind: r.kind,
+      search_text: r.content.replace(/\s+/g, " ").slice(0, 2000),
       connection_count: connCount,
     };
   });
@@ -323,6 +326,8 @@ export async function getKnowledgeGraph(): Promise<KnowledgeGraphData> {
     relation_type: rel.relation_type,
     description: rel.description,
     created_at: rel.created_at,
+    edge_kind: "typed",
+    origin: "manual",
   }));
 
   return { nodes, edges };

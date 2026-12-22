@@ -89,6 +89,12 @@ export interface GraphNode {
   preview: string;
   tags: string[];
   updated_at: string;
+  /** Record creation timestamp when supplied by the backend. */
+  created_at?: string;
+  /** Existing note kind: note, source_note, concept or inbox. */
+  kind?: NoteKind | string;
+  /** Bounded plain-text excerpt used for graph content search. */
+  search_text?: string;
   connection_count: number;
 }
 
@@ -100,6 +106,13 @@ export interface GraphEdge {
   description: string | null;
   created_at: string;
   edge_kind?: "typed" | "note" | "suggestion";
+  /** Stored similarity score or suggestion heuristic score, when available. */
+  score?: number;
+  /**
+   * Origin of the edge: manual, auto_link, mention, lexical, semantic,
+   * accepted_semantic or accepted_lexical.
+   */
+  origin?: string;
 }
 
 export interface MentionedInItem {
@@ -120,7 +133,7 @@ export interface LinkSuggestionItem {
   from_title: string;
   to_title: string;
   preview: string;
-  layer: 1 | 3;
+  layer: 1 | 2 | 3;
   reason: string;
   score: number;
   state: "suggested" | "accepted" | "dismissed";
