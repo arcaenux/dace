@@ -9,7 +9,18 @@ and Dace uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+---
+
+## [0.3.0] — 2026-12-22
+
 ### Added
+- **Tend: what to connect next.** A list beside the Connections map with
+  suggestions that would join separate islands or far-apart notes, notes that
+  are not linked yet (each with its best suggestion), keystone notes that alone
+  hold an island together, and islands that keep being suggested together.
+  Islands are named after their most linked note on the map, and a note's
+  suggestions now say what each link would add. Everything comes from saved
+  links and stored scores.
 - **A new Connections map.** Notes that are linked form separate islands with
   room between them, instead of one clump in the middle. Labels never overlap,
   note kinds have their own shapes, and the layout is kept between visits:
@@ -107,6 +118,18 @@ and Dace uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   duplicates, with an **Open** action for the first imported document
 
 ### Changed
+- **Fonts say what they are and change only what they name.** Four settings:
+  Interface, Notes and documents, Titles and headings, and Code. The defaults
+  are now the system's own sans-serif, serif and monospace fonts, which always
+  render as named. The old defaults, Inter and EB Garamond, were never shipped
+  with Dace, so most computers showed a different font than Settings named.
+  Settings saved with those defaults move to the system fonts once; a font you
+  choose later is kept. **Same as** choices follow the setting they name, a
+  live sample shows where each font is used, and **Use default fonts** resets
+  all four. File names, list titles, search results and empty states no longer
+  change with the title or reading font, and Connections labels follow the
+  Code font as well as the Interface font
+- The README describes the app as it is now, with screenshots
 - The workspaces are now named **Notes** and **Connections**. Alt+1 through
   Alt+6 follow Home, Library, Reader, Notes, Connections and Settings.
 - The rail shows Home, Library, Reader, Notes and Connections, with Settings
