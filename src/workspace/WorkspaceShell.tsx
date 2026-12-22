@@ -784,6 +784,8 @@ export const WorkspaceShell: FC = () => {
       setIsRailOverlayOpen((prev) => !prev);
       return;
     }
+    // Docking or collapsing replaces any temporary flyout.
+    setIsRailOverlayOpen(false);
     setIsRailCollapsed((prev) => {
       const next = !prev;
       try {
@@ -912,6 +914,9 @@ export const WorkspaceShell: FC = () => {
           compact={readerChrome.navigation === "compact" || settings.appearance.sidebarCollapsed}
           isCollapsed={isRailOverlayOpen ? false : isRailCollapsed}
           onToggleCollapse={toggleRail}
+          onOpenOverlay={() => setIsRailOverlayOpen(true)}
+          onCloseOverlay={() => setIsRailOverlayOpen(false)}
+          canPin={!isRailSuppressed && isRailCollapsed}
           isOverlayOpen={isRailOverlayOpen}
           overlayRef={railOverlayRef}
         />
