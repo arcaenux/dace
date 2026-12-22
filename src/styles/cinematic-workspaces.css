@@ -126,11 +126,11 @@
 .dace-app .graph-floating-search-bar {
   position: absolute;
   top: 16px;
-  left: 50%;
+  left: calc(var(--rail-safe-left, 0px) * 2.4 + 28px);
   z-index: 20;
-  width: min(400px, calc(100% - 280px));
-  min-width: 220px;
-  transform: translateX(-50%);
+  width: min(360px, calc(100% - var(--rail-safe-left, 0px) * 2.4 - 300px));
+  min-width: 200px;
+  transform: none;
   border: none;
   border-radius: 0;
   background: transparent;
@@ -328,7 +328,7 @@
 }
 .dace-app .workspace-stage.focus-active .graph-floating-search-bar {
   top: 14px;
-  width: min(380px, calc(100% - 280px));
+  width: min(380px, calc(100% - var(--rail-safe-left, 0px) * 2.4 - 220px));
 }
 .dace-app .workspace-stage.focus-active .graph-top-actions {
   top: 52px;
@@ -337,8 +337,8 @@
 
 @media (max-width: 960px) {
   .dace-app .workspace-stage.focus-active .graph-floating-search-bar {
-    top: 52px;
-    width: min(360px, calc(100% - 170px));
+    top: 14px;
+    width: min(360px, calc(100% - var(--rail-safe-left, 0px) * 2.4 - 160px));
   }
 }/* Planned modules keep the same grammar */
 .dace-app .activity-placeholder {
@@ -359,7 +359,7 @@
 @media (max-width: 1080px) {.dace-app .graph-floating-search-bar { top: 14px; }.dace-app .graph-top-actions { top: 14px; right: 16px; }.dace-app .knowledge-graph-container:not(.embedded) .graph-viewport-controls { right: 16px; bottom: 16px; }.dace-app .knowledge-graph-container:not(.embedded) .graph-contextual-card { right: 16px; bottom: 64px; }.dace-app .reader-header { padding: 0 16px; }.dace-app .reader-drawer { width: min(300px, 42vw); }
 }
 
-@media (max-width: 720px) {.dace-app .record-list-panel { width: min(340px, 92vw); }.dace-app .reader-doc-select-btn { max-width: 150px; }.dace-app .graph-floating-search-bar { width: calc(100% - 28px); min-width: 0; }.dace-app .graph-top-actions { top: 62px; right: 14px; }.dace-app .knowledge-graph-container:not(.embedded) .graph-viewport-controls { right: 14px; bottom: 14px; }.dace-app .knowledge-graph-container:not(.embedded) .graph-contextual-card { right: 14px; bottom: 60px; width: calc(100% - 28px); }
+@media (max-width: 720px) {.dace-app .record-list-panel { width: min(340px, 92vw); }.dace-app .reader-doc-select-btn { max-width: 150px; }.dace-app .graph-floating-search-bar { left: calc(var(--rail-safe-left, 0px) * 2.4 + 14px); width: calc(100% - var(--rail-safe-left, 0px) * 2.4 - 28px); min-width: 0; }.dace-app .graph-top-actions { top: 62px; right: 14px; }.dace-app .knowledge-graph-container:not(.embedded) .graph-viewport-controls { right: 14px; bottom: 14px; }.dace-app .knowledge-graph-container:not(.embedded) .graph-contextual-card { right: 14px; bottom: 60px; width: calc(100% - 28px); }
 }
 
 @media (prefers-reduced-motion: reduce) {.dace-app .graph-contextual-card,
