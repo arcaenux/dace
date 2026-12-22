@@ -486,15 +486,22 @@ pub fn get_app_settings(db: tauri::State<'_, Database>) -> Result<AppSettings, S
 pub fn update_app_settings(
     settings: AppSettings,
     db: tauri::State<'_, Database>,
+    semantic: tauri::State<'_, std::sync::Arc<crate::semantic::SemanticState>>,
 ) -> Result<AppSettings, String> {
     let normalized = settings.normalized();
     store_settings(&db, &normalized)?;
+    semantic.set_linking_enabled(normalized.extras.related_by_meaning);
     Ok(normalized)
 }
 
 #[tauri::command]
-pub fn reset_app_settings(db: tauri::State<'_, Database>) -> Result<AppSettings, String> {
-    reset_settings(&db)
+pub fn reset_app_settings(
+    db: tauri::State<'_, Database>,
+    semantic: tauri::State<'_, std::sync::Arc<crate::semantic::SemanticState>>,
+) -> Result<AppSettings, String> {
+    let settings = reset_settings(&db)?;
+    semantic.set_linking_enabled(settings.extras.related_by_meaning);
+    Ok(settings)
 }
 
 #[tauri::command]

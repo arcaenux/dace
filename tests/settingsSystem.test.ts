@@ -123,3 +123,13 @@ test("8. Each built-in extra declares commands, note blocks, views and settings"
     assert.ok(Array.isArray(extra.settings));
   }
 });
+
+test("meaning search status reads as one plain sentence", async () => {
+  const { describeSemanticStatus } = await import("../src/settings/semanticApi.ts");
+  const base = { active: false, paused: false, linkingEnabled: true, modelReady: true, phase: "idle", message: "", processed: 0, total: 0 };
+  assert.equal(describeSemanticStatus({ ...base, active: true, message: "Indexing notes", processed: 3, total: 10 }), "Indexing notes · 3 of 10");
+  assert.match(describeSemanticStatus({ ...base, paused: true }), /paused/i);
+  assert.equal(describeSemanticStatus({ ...base, modelReady: false }), "The model is not downloaded.");
+  assert.match(describeSemanticStatus({ ...base, phase: "error", message: "Disk full" }), /Disk full/);
+  assert.match(describeSemanticStatus(null), /Checking/);
+});

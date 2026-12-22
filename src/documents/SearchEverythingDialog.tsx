@@ -1,6 +1,7 @@
 import { Search, X } from "lucide-react";
 import { FC, KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useDismissable } from "../core/useDismissable.ts";
+import { useSettings } from "../settings/SettingsContext.tsx";
 import { searchEverything, type SearchResult } from "./documentTextApi.ts";
 import { groupSearchResults, splitMarkedExcerpt } from "./searchModel.ts";
 
@@ -30,6 +31,9 @@ export const SearchEverythingDialog: FC<SearchEverythingDialogProps> = ({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [loading, setLoading] = useState(false);
   const [byMeaning, setByMeaning] = useState(false);
+  const { settings } = useSettings();
+  const meaningSearchEnabled = settings.extras.relatedByMeaning;
+  const effectiveByMeaning = byMeaning && meaningSearchEnabled;
   const inputRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const selectedRef = useRef<HTMLButtonElement>(null);
@@ -47,6 +51,10 @@ export const SearchEverythingDialog: FC<SearchEverythingDialogProps> = ({
   }, [isOpen]);
 
   useEffect(() => {
+    if (!meaningSearchEnabled) setByMeaning(false);
+  }, [meaningSearchEnabled]);
+
+  useEffect(() => {
     if (!isOpen || !query.trim()) {
       setResults([]);
       setLoading(false);
@@ -55,7 +63,7 @@ export const SearchEverythingDialog: FC<SearchEverythingDialogProps> = ({
     let cancelled = false;
     const timer = window.setTimeout(() => {
       setLoading(true);
-      void searchEverything(query, byMeaning).then((found) => {
+      void searchEverything(query, effectiveByMeaning).then((found) => {
         if (cancelled) return;
         setResults(found);
         setSelectedIndex(0);
@@ -72,7 +80,7 @@ export const SearchEverythingDialog: FC<SearchEverythingDialogProps> = ({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [isOpen, query, byMeaning]);
+  }, [isOpen, query, effectiveByMeaning]);
 
   useEffect(() => {
     selectedRef.current?.scrollIntoView({ block: "nearest" });
@@ -160,7 +168,9 @@ export const SearchEverythingDialog: FC<SearchEverythingDialogProps> = ({
           ))}
         </div>
         <footer className="search-everything-footer">
-          <label><input type="checkbox" checked={byMeaning} onChange={(event) => setByMeaning(event.target.checked)} /> by meaning</label>
+          {meaningSearchEnabled && (
+            <label><input type="checkbox" checked={byMeaning} onChange={(event) => setByMeaning(event.target.checked)} /> by meaning</label>
+          )}
           <span><kbd>↑</kbd><kbd>↓</kbd> move</span>
           <span><kbd>Enter</kbd> open</span>
           <span><kbd>Esc</kbd> close</span>

@@ -182,10 +182,11 @@ pub fn run() {
             app.manage(storage);
             app.manage(vault::VaultState::new(&app_data_dir));
             app.manage(std::sync::Arc::new(terminal::TerminalState::new()));
-            if settings::load_settings(&app.state::<Database>())
+            let related_by_meaning = settings::load_settings(&app.state::<Database>())
                 .map(|settings| settings.extras.related_by_meaning)
-                .unwrap_or(false)
-            {
+                .unwrap_or(false);
+            semantic_state.set_linking_enabled(related_by_meaning);
+            if related_by_meaning {
                 semantic::start_rebuild(app.handle().clone(), semantic_state.clone());
             }
             Ok(())
@@ -301,7 +302,11 @@ pub fn run() {
             semantic::remove_semantic_model,
             semantic::semantic_search,
             semantic::set_semantic_typing,
-            semantic::rebuild_semantic_index
+            semantic::rebuild_semantic_index,
+            semantic::get_semantic_status,
+            semantic::stop_semantic_background,
+            semantic::resume_semantic_indexing,
+            semantic::explain_semantic_link
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

@@ -14,7 +14,15 @@ import {
 import { FontPicker } from "./FontPicker";
 import { readRecentFonts, rememberRecentFont } from "./fontPickerModel";
 import { pickBackupDirectory } from "./settingsApi";
-import { downloadSemanticModel, removeSemanticModel } from "./semanticApi";
+import {
+  describeSemanticStatus,
+  downloadSemanticModel,
+  getSemanticStatus,
+  removeSemanticModel,
+  resumeSemanticIndexing,
+  stopSemanticBackground,
+  type SemanticStatus,
+} from "./semanticApi";
 import { isTauriEnvironment } from "../focus/tauriWindow.ts";
 import { ACTIVITY_NAMES } from "../workspace/workspaceNavigation";
 import { getVaultInfo, pickVaultFolder, restartApp, setVaultLocation, type VaultInfo } from "./vaultApi";
@@ -312,30 +320,135 @@ export function SettingsView({ onExportBackup, onRestoreBackup, initialSection =
   } = useSettings();
   const [section, setSection] = useState<SettingsSectionId>(initialSection);
   const [semanticBusy, setSemanticBusy] = useState(false);
-  const [semanticStatus, setSemanticStatus] = useState("");
+  const [semanticStatus, setSemanticStatus] = useState<SemanticStatus | null>(null);
+  const [semanticProgress, setSemanticProgress] = useState("");
   const [semanticError, setSemanticError] = useState("");
+  const refreshSemanticStatus = useCallback(async () => {
+    try {
+      setSemanticStatus(await getSemanticStatus());
+    } catch {
+      /* Status is supplementary; settings remain usable without it. */
+    }
+  }, []);
   useEffect(() => {
     if (!isTauriEnvironment()) return;
-    let unlisten: (() => void) | undefined;
-    void listen<string>("dace:semantic-progress", (event) => setSemanticStatus(event.payload)).then((stop) => { unlisten = stop; });
-    return () => unlisten?.();
-  }, []);
+    let disposed = false;
+    const stops: Array<() => void> = [];
+    void refreshSemanticStatus();
+    void Promise.all([
+      listen<SemanticStatus>("dace:semantic-status", (event) => {
+        if (!disposed) setSemanticStatus(event.payload);
+      }),
+      listen<string>("dace:semantic-progress", (event) => {
+        if (!disposed) setSemanticProgress(event.payload);
+      }),
+    ]).then((listeners) => {
+      if (disposed) listeners.forEach((stop) => stop());
+      else stops.push(...listeners);
+    });
+    return () => {
+      disposed = true;
+      stops.forEach((stop) => stop());
+    };
+  }, [refreshSemanticStatus]);
 
   const toggleSemantic = async (enabled: boolean) => {
     if (semanticBusy) return;
     setSemanticError("");
-    if (enabled && !window.confirm("Download the ~23 MB meaning model? Note text stays on this computer; it is processed locally and never uploaded.")) return;
-    if (!enabled && !window.confirm("Turn off Related by meaning and permanently delete its downloaded model and locally built vectors?")) return;
+    if (enabled) {
+      const currentStatus = semanticStatus ?? (await getSemanticStatus().catch(() => null));
+      const modelReady = currentStatus?.modelReady ?? false;
+      if (
+        !modelReady &&
+        !window.confirm(
+          "Download the ~23 MB meaning model? Note text stays on this computer; it is processed locally and never uploaded."
+        )
+      ) {
+        return;
+      }
+      setSemanticBusy(true);
+      try {
+        await update((current) => ({
+          ...current,
+          extras: { ...current.extras, relatedByMeaning: true },
+        }));
+        if (modelReady) {
+          setSemanticStatus(await resumeSemanticIndexing());
+        } else {
+          setSemanticProgress("Starting the local model download.");
+          await downloadSemanticModel();
+        }
+        await refreshSemanticStatus();
+      } catch (error) {
+        setSemanticError(error instanceof Error ? error.message : String(error));
+        await update((current) => ({
+          ...current,
+          extras: { ...current.extras, relatedByMeaning: false },
+        }));
+        await refreshSemanticStatus();
+      } finally {
+        setSemanticBusy(false);
+      }
+      return;
+    }
     setSemanticBusy(true);
     try {
-      if (enabled) {
-        setSemanticStatus("Starting the local model download…");
-        await downloadSemanticModel();
-      } else {
-        await removeSemanticModel();
-        setSemanticStatus("The local model and meaning vectors were deleted.");
+      // Turning off automatic linking stops new background work and unloads
+      // the model from memory, but keeps the model files, vectors and links.
+      await update((current) => ({
+        ...current,
+        extras: { ...current.extras, relatedByMeaning: false },
+      }));
+      await refreshSemanticStatus();
+    } finally {
+      setSemanticBusy(false);
+    }
+  };
+
+  const stopSemantic = async () => {
+    setSemanticError("");
+    setSemanticBusy(true);
+    try {
+      setSemanticStatus(await stopSemanticBackground());
+    } catch (error) {
+      setSemanticError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setSemanticBusy(false);
+    }
+  };
+
+  const resumeSemantic = async () => {
+    setSemanticError("");
+    setSemanticBusy(true);
+    try {
+      setSemanticStatus(await resumeSemanticIndexing());
+    } catch (error) {
+      setSemanticError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setSemanticBusy(false);
+    }
+  };
+
+  const removeSemantic = async () => {
+    if (
+      !window.confirm(
+        "Remove the downloaded meaning model, its vectors, and semantic link suggestions? Existing notes and links are kept, but meaning search and semantic suggestions stop working until you download the model again."
+      )
+    ) {
+      return;
+    }
+    setSemanticError("");
+    setSemanticBusy(true);
+    try {
+      await removeSemanticModel();
+      if (settings.extras.relatedByMeaning) {
+        await update((current) => ({
+          ...current,
+          extras: { ...current.extras, relatedByMeaning: false },
+        }));
       }
-      await update((current) => ({ ...current, extras: { ...current.extras, relatedByMeaning: enabled } }));
+      setSemanticProgress("");
+      await refreshSemanticStatus();
     } catch (error) {
       setSemanticError(error instanceof Error ? error.message : String(error));
     } finally {
@@ -730,10 +843,39 @@ export function SettingsView({ onExportBackup, onRestoreBackup, initialSection =
             <Field label="Related by meaning" description="Downloads a ~23 MB local model after you confirm. Your notes and highlights stay on this computer and are never uploaded.">
               <Toggle label="Related by meaning" checked={settings.extras.relatedByMeaning} onChange={(enabled) => void toggleSemantic(enabled)} />
             </Field>
-            {semanticBusy && <div role="status">{semanticStatus || "Preparing local meaning search…"}</div>}
-            {semanticBusy && <progress aria-label="Preparing local meaning search" />}
-            {semanticStatus && !semanticBusy && <div role="status">{semanticStatus}</div>}
-            {semanticError && <div role="alert">{semanticError}</div>}
+            {(settings.extras.relatedByMeaning || semanticStatus?.modelReady || semanticBusy) && (
+              <div className="settings-readout settings-semantic">
+                <span>Meaning search</span>
+                <strong role="status" aria-live="polite">{describeSemanticStatus(semanticStatus, semanticProgress)}</strong>
+                {(semanticBusy || semanticStatus?.active) && (
+                  <progress
+                    aria-label="Meaning search progress"
+                    max={semanticStatus?.total || undefined}
+                    value={semanticStatus?.total ? Math.min(semanticStatus.processed, semanticStatus.total) : undefined}
+                  />
+                )}
+                <div className="settings-action-row">
+                  {semanticStatus?.active && !semanticStatus.paused ? (
+                    <button type="button" onClick={() => void stopSemantic()} disabled={semanticBusy}>
+                      Pause indexing
+                    </button>
+                  ) : (
+                    settings.extras.relatedByMeaning &&
+                    semanticStatus?.modelReady && (
+                      <button type="button" onClick={() => void resumeSemantic()} disabled={semanticBusy}>
+                        {semanticStatus.paused ? "Resume indexing" : "Re-index notes"}
+                      </button>
+                    )
+                  )}
+                  {semanticStatus?.modelReady && (
+                    <button type="button" onClick={() => void removeSemantic()} disabled={semanticBusy}>
+                      Remove model
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+            {semanticError && <div className="settings-error" role="alert">{semanticError}</div>}
           </div>
         );
 
