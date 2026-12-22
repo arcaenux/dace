@@ -345,10 +345,13 @@ impl SemanticState {
             }
             fs::create_dir_all(&self.model_dir)
                 .map_err(|e| format!("Could not prepare local model folder: {e}"))?;
+            // fastembed 5.8 offers no intra-op thread setting, so ONNX uses
+            // every core for a single embedding. Indexing still pauses while
+            // you type and checks for cancellation between items, so it does
+            // not run flat out for long stretches.
             let options = TextInitOptions::new(EmbeddingModel::AllMiniLML6V2Q)
                 .with_cache_dir(self.model_dir.clone())
                 .with_max_length(256)
-                .with_intra_threads(2)
                 .with_show_download_progress(true);
             *guard = Some(
                 TextEmbedding::try_new(options)
