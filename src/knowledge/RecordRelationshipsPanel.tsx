@@ -74,7 +74,7 @@ export const RecordRelationshipsPanel: FC<RecordRelationshipsPanelProps> = ({
     let unlisten: (() => void) | null = null;
     if (isTauriEnvironment()) {
       void listen<string>("dace:link-suggestions-updated", (event) => {
-        if (event.payload === recordId) { void loadSuggestions(); void loadRelationships(); }
+        if (!event.payload || event.payload === recordId) { void loadSuggestions(); void loadRelationships(); }
       }).then((stop) => { unlisten = stop; });
     }
     return () => { timers.forEach(window.clearTimeout); unlisten?.(); };

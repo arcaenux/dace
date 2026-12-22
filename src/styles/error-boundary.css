@@ -40,7 +40,7 @@
 
 .dace-app .workspace-error-workspace {
   margin: 0;
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: var(--type-micro, 10px);
   letter-spacing: var(--tracking-upper-label);
   text-transform: uppercase;
@@ -100,7 +100,7 @@
 }
 
 .dace-app .workspace-error-details summary {
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: var(--type-micro, 10px);
   letter-spacing: 0.08em;
   color: var(--text-muted);

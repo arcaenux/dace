@@ -1,16 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import {
-  codeFontStack,
-  DEFAULT_CODE_FONT,
-  fontStack,
-  SAME_AS_READING_FONT,
-  type SystemFont,
-} from "./fonts";
+import { fontLabel, type FontChoices, type SystemFont } from "./fonts";
 import {
   buildFontChoices,
   filterFontChoices,
   FONT_PREVIEW_SENTENCE,
   getFontVirtualWindow,
+  roleKey,
+  ROLE_DEFAULTS,
   type FontFilter,
   type FontPickerChoice,
   type FontRole,
@@ -18,22 +14,13 @@ import {
 
 const ROW_HEIGHT = 38;
 const LIST_HEIGHT = 266;
-const GROUP_ORDER = ["Recently used", "Dace defaults", "All fonts"] as const;
-
-function choiceStack(choice: FontPickerChoice, role: FontRole, readingFont: string): string {
-  if (choice.value === SAME_AS_READING_FONT) return fontStack(readingFont, "display");
-  if (role === "code") return codeFontStack(choice.value);
-  if (role === "interface") return fontStack(choice.family, "app");
-  if (role === "reading") return fontStack(choice.family, "text");
-  return fontStack(choice.family, "display");
-}
+const GROUP_ORDER = ["Built in", "Recently used", "Installed fonts"] as const;
 
 export interface FontPickerProps {
   label: string;
   role: FontRole;
-  value: string;
-  defaultValue: string;
-  readingFont: string;
+  /** All four font settings: "same as" choices and previews depend on them. */
+  current: FontChoices;
   fonts: SystemFont[];
   recent: string[];
   canEnumerate: boolean;
@@ -41,18 +28,9 @@ export interface FontPickerProps {
   onChange: (font: string) => void;
 }
 
-export function FontPicker({
-  label,
-  role,
-  value,
-  defaultValue,
-  readingFont,
-  fonts,
-  recent,
-  canEnumerate,
-  disabled = false,
-  onChange,
-}: FontPickerProps) {
+export function FontPicker({ label, role, current: currentSettings, fonts, recent, canEnumerate, disabled = false, onChange }: FontPickerProps) {
+  const value = currentSettings[roleKey(role)];
+  const defaultValue = ROLE_DEFAULTS[role];
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<FontFilter>("all");
@@ -64,8 +42,8 @@ export function FontPicker({
   const listRef = useRef<HTMLDivElement>(null);
 
   const choices = useMemo(
-    () => buildFontChoices({ role, fonts, recent, selected: value, readingFont, canEnumerate }),
-    [role, fonts, recent, value, readingFont, canEnumerate]
+    () => buildFontChoices({ role, fonts, recent, current: currentSettings, canEnumerate }),
+    [role, fonts, recent, currentSettings, canEnumerate]
   );
   const filtered = useMemo(() => filterFontChoices(choices, query, filter), [choices, query, filter]);
   const groupedRows = useMemo(() => {
@@ -79,7 +57,7 @@ export function FontPicker({
     return rows;
   }, [filtered]);
   const current = choices.find((choice) => choice.value === value);
-  const missing = canEnumerate && value !== SAME_AS_READING_FONT && value !== DEFAULT_CODE_FONT && !current?.installed;
+  const missing = Boolean(current && !current.installed);
   const activeChoice = filtered[Math.min(activeIndex, Math.max(0, filtered.length - 1))];
   const virtual = getFontVirtualWindow(groupedRows.length, scrollTop, LIST_HEIGHT, ROW_HEIGHT, 5);
   const visibleRows = groupedRows.slice(virtual.start, virtual.end);
@@ -122,7 +100,11 @@ export function FontPicker({
 
   function openPicker(startAtSelected = true) {
     if (disabled) return;
-    const selectedIndex = filtered.findIndex((choice) => choice.value === value);
+    // Start where the choice is: the full list, at the selected font.
+    setQuery("");
+    setFilter("all");
+    const all = filterFontChoices(choices, "", "all");
+    const selectedIndex = all.findIndex((choice) => choice.value === value);
     setActiveIndex(startAtSelected && selectedIndex >= 0 ? selectedIndex : 0);
     setOpen(true);
   }
@@ -163,11 +145,12 @@ export function FontPicker({
     }
   }
 
-  const previewFamily = activeChoice ? choiceStack(activeChoice, role, readingFont) : current ? choiceStack(current, role, readingFont) : undefined;
+  const previewFamily = (activeChoice ?? current)?.stack;
   const inputId = `font-picker-search-${role}`;
   const listId = `font-picker-list-${role}`;
   const activeId = activeChoice ? `${listId}-choice-${activeIndex}` : undefined;
-  const triggerText = value === SAME_AS_READING_FONT ? "Same as Reading" : value;
+  const triggerText = fontLabel(value);
+  const triggerDetail = current?.detail ? `(${current.detail})` : null;
 
   return (
     <div className="font-picker" ref={wrapperRef} onKeyDown={onPickerKeyDown}>
@@ -177,7 +160,7 @@ export function FontPicker({
         className="font-picker-trigger"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`${label}: ${triggerText}${missing ? " (not installed)" : ""}. Choose font`}
+        aria-label={`${label}: ${triggerText}${triggerDetail ? ` ${triggerDetail}` : ""}${missing ? " (not installed)" : ""}. Choose font`}
         disabled={disabled}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ") {
@@ -187,9 +170,12 @@ export function FontPicker({
         }}
         onClick={() => open ? close() : openPicker()}
       >
-        <span className="font-picker-trigger-value" style={{ fontFamily: current ? choiceStack(current, role, readingFont) : undefined }}>
-          {triggerText}{missing ? " (not installed)" : ""}
+        <span className="font-picker-trigger-value" style={{ fontFamily: current?.stack }}>
+          {triggerText}
+          {triggerDetail && <span className="font-picker-detail"> {triggerDetail}</span>}
+          {missing ? " (not installed)" : ""}
         </span>
+        {value === defaultValue && <span className="font-picker-default-tag">Default</span>}
         <span className="font-picker-trigger-mark" aria-hidden="true">⌄</span>
       </button>
       {open && (
@@ -249,11 +235,13 @@ export function FontPicker({
                       role="option"
                       aria-selected={selected}
                       key={`${choice.group}-${choice.value}`}
-                      style={{ fontFamily: choiceStack(choice, role, readingFont) }}
+                      style={{ fontFamily: choice.stack }}
                       onMouseEnter={() => setActiveIndex(choiceIndex)}
                       onClick={() => choose(choice)}
                     >
                       <span>{choice.label}</span>
+                      {choice.detail && <span className="font-picker-detail">{choice.detail}</span>}
+                      {choice.isDefault && <span className="font-picker-default-tag">Default</span>}
                       {!choice.installed && <span className="font-picker-not-installed">(not installed)</span>}
                       {selected && <span className="font-picker-check" aria-hidden="true">✓</span>}
                     </button>
@@ -269,11 +257,12 @@ export function FontPicker({
           </div>
         </div>
       )}
-      <button type="button" className="font-picker-reset" onClick={() => { onChange(defaultValue); close(true); }} disabled={disabled || value === defaultValue}>
-        Reset to default
-      </button>
-      {missing && <span className="font-picker-missing-note">This font is not installed. Dace is showing a fallback.</span>}
-      {role === "code" && value === "System Monospace" && <span className="font-picker-system-note">Uses the system monospace font.</span>}
+      {value !== defaultValue && (
+        <button type="button" className="font-picker-reset" onClick={() => { onChange(defaultValue); close(true); }} disabled={disabled}>
+          Reset
+        </button>
+      )}
+      {missing && <span className="font-picker-missing-note">This font is not installed, so Dace shows the {role === "heading" ? "system serif" : role === "code" ? "system monospace" : "system font"} instead.</span>}
     </div>
   );
 }

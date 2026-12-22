@@ -1,4 +1,4 @@
-import { RelationType } from "./types";
+import type { RelationType } from "./types.ts";
 
 export interface RelationTypeMeta {
   value: RelationType;

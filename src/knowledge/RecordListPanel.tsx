@@ -20,6 +20,8 @@ interface RecordListPanelProps {
   searchFocusToken?: number;
   /** Ask to delete a record (the desk shows its confirmation dialog). */
   onDeleteRecord?: (id: string) => void;
+  /** True when a group filter is narrowing the visible notes. */
+  isFiltered?: boolean;
   groupTree?: ReactNode;
 }
 
@@ -47,6 +49,7 @@ export const RecordListPanel: FC<RecordListPanelProps> = ({
   isLoading,
   searchFocusToken = 0,
   onDeleteRecord,
+  isFiltered = false,
   groupTree,
 }) => {
   const [searchQuery, setSearchQuery] = useState("");
@@ -99,7 +102,7 @@ export const RecordListPanel: FC<RecordListPanelProps> = ({
   return (
     <aside
       className={`kd-library ${isOpen ? "is-open" : ""}`}
-      aria-label="Library"
+      aria-label="All notes"
       aria-hidden={!isOpen}
       onKeyDown={handleKeyDown}
     >
@@ -107,7 +110,7 @@ export const RecordListPanel: FC<RecordListPanelProps> = ({
         <>
           <div className="kd-library-head">
             <span className="kd-panel-title">
-              Library <span className="kd-count" data-count>{records.length}</span>
+              All notes <span className="kd-count" data-count>{records.length}</span>
             </span>
             <div className="kd-library-actions">
               <button
@@ -123,15 +126,15 @@ export const RecordListPanel: FC<RecordListPanelProps> = ({
                 type="button"
                 className="kd-icon kd-icon-sm"
                 onClick={onClose}
-                title="Hide library"
-                aria-label="Hide library"
+                title="Hide note list"
+                aria-label="Hide note list"
               >
                 <PanelLeftClose size={14} strokeWidth={1.6} aria-hidden="true" />
               </button>
             </div>
           </div>
 
-          {groupTree}
+          {groupTree && <div className="kd-library-groups">{groupTree}</div>}
 
           <label className="kd-search">
             <Search size={13} strokeWidth={1.7} aria-hidden="true" />
@@ -197,7 +200,7 @@ export const RecordListPanel: FC<RecordListPanelProps> = ({
               <p className="kd-panel-empty">Loading…</p>
             ) : visibleRecords.length === 0 ? (
               <p className="kd-panel-empty">
-                {searchQuery || selectedTag || kindFilter !== "all" ? "No matches." : "No notes yet. Press + to start one."}
+                {searchQuery || selectedTag || kindFilter !== "all" || isFiltered ? "No matches." : "No notes yet. Press + to start one."}
               </p>
             ) : (
               visibleRecords.map((r, idx) => {
@@ -212,7 +215,7 @@ export const RecordListPanel: FC<RecordListPanelProps> = ({
                     onClick={() => onSelectRecord(r.id)}
                   >
                     <div className="kd-row-top">
-                      <span className="kd-row-title">{r.title.trim() || "Untitled"}</span>
+                      <span className="kd-row-title">{r.title.trim() || "Untitled note"}</span>
                       <time className="kd-row-date" dateTime={r.updated_at}>
                         {formatRowDate(r.updated_at)}
                       </time>
@@ -224,8 +227,8 @@ export const RecordListPanel: FC<RecordListPanelProps> = ({
                             event.stopPropagation();
                             onDeleteRecord(r.id);
                           }}
-                          title={`Delete "${r.title.trim() || "Untitled"}"`}
-                          aria-label={`Delete ${r.title.trim() || "Untitled"}`}
+                          title={`Delete "${r.title.trim() || "Untitled note"}"`}
+                          aria-label={`Delete ${r.title.trim() || "Untitled note"}`}
                         >
                           <Trash2 size={12} strokeWidth={1.8} aria-hidden="true" />
                         </button>

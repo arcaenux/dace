@@ -107,7 +107,6 @@
 
 .dace-app .topbar-icon-btn:hover:not(:disabled),
 .dace-app .desk-btn:hover:not(:disabled),
-.dace-app .graph-control-btn:hover:not(:disabled),
 .settings-content button:hover:not(:disabled) {
   box-shadow: 0 0 0 3px rgba(var(--brand-blue-rgb), 0.1);
 }
@@ -218,10 +217,6 @@
 }
 
 .dace-app .drawer-tab:hover {
-  transform: translateY(-1px);
-}
-
-.dace-app .graph-control-btn:hover:not(:disabled) {
   transform: translateY(-1px);
 }
 

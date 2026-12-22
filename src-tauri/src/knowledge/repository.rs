@@ -287,7 +287,8 @@ impl KnowledgeRepository {
                 continue;
             }
             let pair_exists: bool = tx.query_row(
-                "SELECT EXISTS(SELECT 1 FROM link_suggestions WHERE (from_id=?1 AND to_id=?2) OR (from_id=?2 AND to_id=?1))",
+                "SELECT EXISTS(SELECT 1 FROM link_suggestions WHERE (from_id=?1 AND to_id=?2) OR (from_id=?2 AND to_id=?1))
+                    OR EXISTS(SELECT 1 FROM semantic_link_suggestions WHERE state='suggested' AND ((from_id=?1 AND to_id=?2) OR (from_id=?2 AND to_id=?1)))",
                 params![record_id, target_id],
                 |row| row.get(0),
             ).map_err(|e| format!("Could not check existing suggestion pair: {e}"))?;
@@ -324,9 +325,16 @@ impl KnowledgeRepository {
             })
             .map_err(|e| e.to_string())?;
         let mut result = Vec::new();
+        let mut seen_pairs = std::collections::HashSet::new();
         for row in rows {
             let (from_id, to_id, from_title, to_title, content, layer, reason, score, state) =
                 row.map_err(|e| e.to_string())?;
+            let pair = if from_id <= to_id {
+                (from_id.clone(), to_id.clone())
+            } else {
+                (to_id.clone(), from_id.clone())
+            };
+            seen_pairs.insert(pair);
             result.push(LinkSuggestionItem {
                 from_id,
                 to_id,
@@ -364,6 +372,14 @@ impl KnowledgeRepository {
         for row in semantic_rows {
             let (from_id, to_id, from_title, to_title, content, score, state) =
                 row.map_err(|e| e.to_string())?;
+            let pair = if from_id <= to_id {
+                (from_id.clone(), to_id.clone())
+            } else {
+                (to_id.clone(), from_id.clone())
+            };
+            if !seen_pairs.insert(pair) {
+                continue;
+            }
             result.push(LinkSuggestionItem {
                 from_id,
                 to_id,
@@ -390,12 +406,12 @@ impl KnowledgeRepository {
             return Err("Invalid link suggestion action".into());
         }
         let tx = conn.transaction().map_err(|e| e.to_string())?;
-        let changed=tx.execute("UPDATE link_suggestions SET state=?1,updated_at=?2 WHERE from_id=?3 AND to_id=?4 AND state='suggested'",params![state,chrono::Utc::now().to_rfc3339(),from_id,to_id]).map_err(|e|e.to_string())?;
-        let semantic_changed = if changed == 0 {
-            tx.execute("UPDATE semantic_link_suggestions SET state=?1,updated_at=?2 WHERE from_id=?3 AND to_id=?4 AND state='suggested'", params![state, chrono::Utc::now().to_rfc3339(), from_id, to_id]).map_err(|e| e.to_string())?
-        } else {
-            0
-        };
+        let now = chrono::Utc::now().to_rfc3339();
+        let changed=tx.execute("UPDATE link_suggestions SET state=?1,updated_at=?2 WHERE from_id=?3 AND to_id=?4 AND state='suggested'",params![state,now,from_id,to_id]).map_err(|e|e.to_string())?;
+        let semantic_changed = tx.execute(
+            "UPDATE semantic_link_suggestions SET state=?1,updated_at=?2 WHERE from_id=?3 AND to_id=?4 AND state='suggested'",
+            params![state, now, from_id, to_id],
+        ).map_err(|e| e.to_string())?;
         if changed == 0 && semantic_changed == 0 {
             return Err("This suggestion is no longer available".into());
         }
@@ -1331,6 +1347,24 @@ impl KnowledgeRepository {
         }
     }
 
+    /// A bounded, whitespace-normalised copy of note content so graph search can
+    /// match relevant indexed text without shipping entire documents to the UI.
+    fn make_search_text(content: &str) -> String {
+        let mut text = content.split_whitespace().collect::<Vec<_>>().join(" ");
+        if text.chars().count() > 2000 {
+            text = text.chars().take(2000).collect();
+        }
+        text
+    }
+
+    fn graph_pair_key(a: &str, b: &str) -> (String, String) {
+        if a <= b {
+            (a.to_string(), b.to_string())
+        } else {
+            (b.to_string(), a.to_string())
+        }
+    }
+
     pub fn create_relationship(
         conn: &mut Connection,
         payload: CreateRelationshipPayload,
@@ -1502,9 +1536,9 @@ impl KnowledgeRepository {
     }
 
     pub fn get_knowledge_graph(conn: &Connection) -> Result<KnowledgeGraphData, String> {
-        // 1. Fetch all nodes with connection counts
+        // 1. Fetch all nodes with explicit connection counts and existing metadata.
         let mut node_stmt = conn.prepare(
-            "SELECT r.id, r.title, r.content, r.updated_at,
+            "SELECT r.id, r.title, r.content, r.created_at, r.updated_at, r.kind,
                     (SELECT COUNT(*) FROM record_relationships rel WHERE rel.source_id = r.id OR rel.target_id = r.id)
                     + (SELECT COUNT(*) FROM note_links l WHERE l.from_id = r.id OR l.to_id = r.id) as connection_count
              FROM records r
@@ -1516,10 +1550,22 @@ impl KnowledgeRepository {
                 let id: String = row.get(0)?;
                 let title: String = row.get(1)?;
                 let content: String = row.get(2)?;
-                let updated_at: String = row.get(3)?;
-                let connection_count: i64 = row.get(4)?;
+                let created_at: String = row.get(3)?;
+                let updated_at: String = row.get(4)?;
+                let kind: String = row.get(5)?;
+                let connection_count: i64 = row.get(6)?;
                 let preview = Self::make_preview(&content);
-                Ok((id, title, preview, updated_at, connection_count))
+                let search_text = Self::make_search_text(&content);
+                Ok((
+                    id,
+                    title,
+                    preview,
+                    search_text,
+                    created_at,
+                    updated_at,
+                    kind,
+                    connection_count,
+                ))
             })
             .map_err(|e| format!("Query nodes error: {}", e))?;
 
@@ -1527,8 +1573,16 @@ impl KnowledgeRepository {
         let mut node_ids = std::collections::HashSet::new();
 
         for item in node_rows {
-            let (id, title, preview, updated_at, connection_count) =
-                item.map_err(|e| e.to_string())?;
+            let (
+                id,
+                title,
+                preview,
+                search_text,
+                created_at,
+                updated_at,
+                kind,
+                connection_count,
+            ) = item.map_err(|e| e.to_string())?;
             let tags = Self::get_tags_for_record(conn, &id)?;
             node_ids.insert(id.clone());
             nodes.push(GraphNode {
@@ -1537,8 +1591,49 @@ impl KnowledgeRepository {
                 preview,
                 tags,
                 updated_at,
+                created_at,
+                kind,
+                search_text,
                 connection_count,
             });
+        }
+
+        // Accepted suggestions become confirmed relationships. Remember their
+        // origin and score so the graph can distinguish them from manual links.
+        let mut accepted_semantic = std::collections::HashMap::new();
+        let mut semantic_accepted_stmt = conn
+            .prepare("SELECT from_id,to_id,score FROM semantic_link_suggestions WHERE state='accepted'")
+            .map_err(|e| format!("Prepare accepted semantic links error: {e}"))?;
+        let semantic_accepted_rows = semantic_accepted_stmt
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, f64>(2)?,
+                ))
+            })
+            .map_err(|e| e.to_string())?;
+        for row in semantic_accepted_rows {
+            let (from_id, to_id, score) = row.map_err(|e| e.to_string())?;
+            accepted_semantic.insert(Self::graph_pair_key(&from_id, &to_id), score);
+        }
+
+        let mut accepted_lexical = std::collections::HashMap::new();
+        let mut lexical_accepted_stmt = conn
+            .prepare("SELECT from_id,to_id,score FROM link_suggestions WHERE state='accepted'")
+            .map_err(|e| format!("Prepare accepted suggested links error: {e}"))?;
+        let lexical_accepted_rows = lexical_accepted_stmt
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, f64>(2)?,
+                ))
+            })
+            .map_err(|e| e.to_string())?;
+        for row in lexical_accepted_rows {
+            let (from_id, to_id, score) = row.map_err(|e| e.to_string())?;
+            accepted_lexical.insert(Self::graph_pair_key(&from_id, &to_id), score);
         }
 
         // 2. Fetch all directed edges
@@ -1552,25 +1647,48 @@ impl KnowledgeRepository {
 
         let edge_rows = edge_stmt
             .query_map([], |row| {
-                Ok(GraphEdge {
-                    id: row.get(0)?,
-                    source: row.get(1)?,
-                    target: row.get(2)?,
-                    relation_type: row.get(3)?,
-                    description: row.get(4)?,
-                    created_at: row.get(5)?,
-                    edge_kind: Some("typed".to_string()),
-                })
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, Option<String>>(4)?,
+                    row.get::<_, String>(5)?,
+                ))
             })
             .map_err(|e| format!("Query edges error: {}", e))?;
 
         let mut edges = Vec::new();
         for item in edge_rows {
-            let edge = item.map_err(|e| e.to_string())?;
-            // Ensure edge endpoints exist in the nodes set
-            if node_ids.contains(&edge.source) && node_ids.contains(&edge.target) {
-                edges.push(edge);
+            let (id, source, target, relation_type, description, created_at) =
+                item.map_err(|e| e.to_string())?;
+            if !node_ids.contains(&source) || !node_ids.contains(&target) {
+                continue;
             }
+            let pair = Self::graph_pair_key(&source, &target);
+            let (origin, score) = if let Some(score) = accepted_semantic.get(&pair) {
+                ("accepted_semantic".to_string(), Some(*score))
+            } else if let Some(score) = accepted_lexical.get(&pair) {
+                ("accepted_lexical".to_string(), Some(*score))
+            } else if description
+                .as_deref()
+                .is_some_and(|text| text.starts_with("Auto-linked title mention:"))
+            {
+                ("auto_link".to_string(), None)
+            } else {
+                ("manual".to_string(), None)
+            };
+            edges.push(GraphEdge {
+                id,
+                source,
+                target,
+                relation_type,
+                description,
+                created_at,
+                edge_kind: Some("typed".to_string()),
+                score,
+                origin: Some(origin),
+            });
         }
 
         let mut note_stmt = conn
@@ -1578,52 +1696,99 @@ impl KnowledgeRepository {
             .map_err(|e| format!("Prepare note links error: {}", e))?;
         let note_rows = note_stmt
             .query_map([], |row| {
-                Ok(GraphEdge {
-                    id: format!(
-                        "note:{}:{}",
-                        row.get::<_, String>(0)?,
-                        row.get::<_, String>(1)?
-                    ),
-                    source: row.get(0)?,
-                    target: row.get(1)?,
-                    relation_type: "mentions".to_string(),
-                    description: None,
-                    created_at: row.get(2)?,
-                    edge_kind: Some("note".to_string()),
-                })
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
             })
             .map_err(|e| format!("Query note links error: {}", e))?;
         for item in note_rows {
-            let edge = item.map_err(|e| e.to_string())?;
-            if node_ids.contains(&edge.source) && node_ids.contains(&edge.target) {
-                edges.push(edge);
+            let (from_id, to_id, created_at) = item.map_err(|e| e.to_string())?;
+            if !node_ids.contains(&from_id) || !node_ids.contains(&to_id) {
+                continue;
             }
+            edges.push(GraphEdge {
+                id: format!("note:{from_id}:{to_id}"),
+                source: from_id,
+                target: to_id,
+                relation_type: "mentions".to_string(),
+                description: None,
+                created_at,
+                edge_kind: Some("note".to_string()),
+                score: None,
+                origin: Some("mention".to_string()),
+            });
         }
 
         let mut suggestion_stmt = conn.prepare(
-            "SELECT from_id,to_id,reason,updated_at FROM link_suggestions WHERE state='suggested' ORDER BY updated_at ASC",
+            "SELECT from_id,to_id,reason,score,updated_at FROM link_suggestions WHERE state='suggested' ORDER BY updated_at ASC",
         ).map_err(|e| format!("Prepare suggested edges error: {e}"))?;
         let suggestion_rows = suggestion_stmt
             .query_map([], |row| {
-                Ok(GraphEdge {
-                    id: format!(
-                        "suggestion:{}:{}",
-                        row.get::<_, String>(0)?,
-                        row.get::<_, String>(1)?
-                    ),
-                    source: row.get(0)?,
-                    target: row.get(1)?,
-                    relation_type: "suggested".to_string(),
-                    description: Some(row.get(2)?),
-                    created_at: row.get(3)?,
-                    edge_kind: Some("suggestion".to_string()),
-                })
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, f64>(3)?,
+                    row.get::<_, String>(4)?,
+                ))
             })
             .map_err(|e| e.to_string())?;
+        let mut suggested_pairs = std::collections::HashSet::new();
         for item in suggestion_rows {
-            let edge = item.map_err(|e| e.to_string())?;
-            if node_ids.contains(&edge.source) && node_ids.contains(&edge.target) {
-                edges.push(edge);
+            let (from_id, to_id, reason, score, updated_at) = item.map_err(|e| e.to_string())?;
+            if !node_ids.contains(&from_id) || !node_ids.contains(&to_id) {
+                continue;
+            }
+            suggested_pairs.insert(Self::graph_pair_key(&from_id, &to_id));
+            edges.push(GraphEdge {
+                id: format!("suggestion:{from_id}:{to_id}"),
+                source: from_id,
+                target: to_id,
+                relation_type: "suggested".to_string(),
+                description: Some(reason),
+                created_at: updated_at,
+                edge_kind: Some("suggestion".to_string()),
+                score: Some(score),
+                origin: Some("lexical".to_string()),
+            });
+        }
+
+        // Semantic suggestions are stored separately from lexical/shared-context
+        // suggestions; surface them as suggestion edges with explicit semantic
+        // origin and similarity score.
+        let mut semantic_stmt = conn.prepare(
+            "SELECT from_id,to_id,score,updated_at FROM semantic_link_suggestions WHERE state='suggested' ORDER BY score DESC, updated_at ASC",
+        ).map_err(|e| format!("Prepare semantic suggested edges error: {e}"))?;
+        let semantic_rows = semantic_stmt
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, f64>(2)?,
+                    row.get::<_, String>(3)?,
+                ))
+            })
+            .map_err(|e| e.to_string())?;
+        for item in semantic_rows {
+            let (from_id, to_id, score, updated_at) = item.map_err(|e| e.to_string())?;
+            if !node_ids.contains(&from_id) || !node_ids.contains(&to_id) {
+                continue;
+            }
+            let pair = Self::graph_pair_key(&from_id, &to_id);
+            if suggested_pairs.insert(pair) {
+                edges.push(GraphEdge {
+                    id: format!("semantic-suggestion:{from_id}:{to_id}"),
+                    source: from_id,
+                    target: to_id,
+                    relation_type: "suggested".to_string(),
+                    description: Some("similar meaning".to_string()),
+                    created_at: updated_at,
+                    edge_kind: Some("suggestion".to_string()),
+                    score: Some(score),
+                    origin: Some("semantic".to_string()),
+                });
             }
         }
 
@@ -2005,6 +2170,160 @@ mod tests {
             )
             .unwrap();
         assert_eq!(relation_count, 1);
+    }
+
+    #[test]
+    fn semantic_suggestions_appear_in_graph_and_replaced_when_accepted() {
+        let db = Database::init_in_memory().expect("in-memory DB init failed");
+        let mut conn = db.conn.lock().unwrap();
+        let make_note = |conn: &mut Connection, title: &str| {
+            KnowledgeRepository::create_record(
+                conn,
+                CreateRecordPayload {
+                    title: title.into(),
+                    content: "A note about systems.".into(),
+                    tags: None,
+                    kind: None,
+                    source_id: None,
+                    aliases: None,
+                },
+                db.has_fts5,
+            )
+            .unwrap()
+        };
+        let from = make_note(&mut conn, "Feedback loops");
+        let to = make_note(&mut conn, "Homeostasis");
+        conn.execute(
+            "INSERT INTO semantic_link_suggestions (from_id,to_id,score,updated_at) VALUES (?1,?2,0.91,'now')",
+            params![from.id, to.id],
+        )
+        .unwrap();
+
+        let related = KnowledgeRepository::list_link_suggestions(&conn, &from.id).unwrap();
+        assert_eq!(related.len(), 1);
+        assert_eq!(related[0].layer, 2);
+
+        let graph = KnowledgeRepository::get_knowledge_graph(&conn).unwrap();
+        let suggestion = graph
+            .edges
+            .iter()
+            .find(|edge| edge.edge_kind.as_deref() == Some("suggestion"))
+            .expect("semantic suggestion must be a graph edge");
+        assert_eq!(suggestion.source, from.id);
+        assert_eq!(suggestion.target, to.id);
+        assert_eq!(suggestion.relation_type, "suggested");
+        assert_eq!(suggestion.description.as_deref(), Some("similar meaning"));
+        assert_eq!(suggestion.origin.as_deref(), Some("semantic"));
+        assert_eq!(suggestion.score, Some(0.91));
+        let graph_node = graph
+            .nodes
+            .iter()
+            .find(|node| node.id == from.id)
+            .expect("record must appear as graph node");
+        assert_eq!(graph_node.kind, "note");
+        assert!(!graph_node.created_at.is_empty());
+        assert!(graph_node.search_text.contains("A note about systems."));
+        assert!(graph_node.preview.contains("A note about systems."));
+
+        // If both suggestion tables contain the same pair, present it once.
+        conn.execute(
+            "INSERT INTO link_suggestions (from_id,to_id,layer,reason,score,state,updated_at) VALUES (?1,?2,3,'same group',0.65,'suggested','now')",
+            params![from.id, to.id],
+        )
+        .unwrap();
+        assert_eq!(
+            KnowledgeRepository::list_link_suggestions(&conn, &from.id)
+                .unwrap()
+                .len(),
+            1
+        );
+        assert_eq!(
+            KnowledgeRepository::get_knowledge_graph(&conn)
+                .unwrap()
+                .edges
+                .iter()
+                .filter(|edge| edge.edge_kind.as_deref() == Some("suggestion"))
+                .count(),
+            1
+        );
+
+        KnowledgeRepository::set_link_suggestion_state(
+            &mut conn,
+            &from.id,
+            &to.id,
+            "accepted",
+            Some("builds_on"),
+        )
+        .unwrap();
+        let after = KnowledgeRepository::get_knowledge_graph(&conn).unwrap();
+        assert!(!after
+            .edges
+            .iter()
+            .any(|edge| edge.edge_kind.as_deref() == Some("suggestion")));
+        assert!(after.edges.iter().any(|edge| {
+            edge.edge_kind.as_deref() == Some("typed")
+                && edge.relation_type == "builds_on"
+                && edge.source == from.id
+                && edge.target == to.id
+                && edge.origin.as_deref() == Some("accepted_semantic")
+                && edge.score == Some(0.91)
+        }));
+    }
+
+    #[test]
+    fn graph_distinguishes_manual_mentions_and_lexical_suggestions() {
+        let db = Database::init_in_memory().expect("in-memory DB init failed");
+        let mut conn = db.conn.lock().unwrap();
+        let make_note = |conn: &mut Connection, title: &str, content: &str| {
+            KnowledgeRepository::create_record(
+                conn,
+                CreateRecordPayload {
+                    title: title.into(),
+                    content: content.into(),
+                    tags: None,
+                    kind: None,
+                    source_id: None,
+                    aliases: None,
+                },
+                db.has_fts5,
+            )
+            .unwrap()
+        };
+        let source = make_note(&mut conn, "Source", "Body mentions [[Target]] here.");
+        let target = make_note(&mut conn, "Target", "Another body with indexed words.");
+        KnowledgeRepository::create_relationship(
+            &mut conn,
+            CreateRelationshipPayload {
+                source_id: source.id.clone(),
+                target_id: target.id.clone(),
+                relation_type: "related_to".into(),
+                description: Some("A manual link.".into()),
+            },
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO link_suggestions (from_id,to_id,layer,reason,score,state,updated_at) VALUES (?1,?2,3,'same group',0.65,'suggested','now')",
+            params![source.id, target.id],
+        )
+        .unwrap();
+
+        let graph = KnowledgeRepository::get_knowledge_graph(&conn).unwrap();
+        assert!(graph.edges.iter().any(|edge| {
+            edge.edge_kind.as_deref() == Some("typed")
+                && edge.origin.as_deref() == Some("manual")
+                && edge.relation_type == "related_to"
+        }));
+        assert!(graph.edges.iter().any(|edge| {
+            edge.edge_kind.as_deref() == Some("note")
+                && edge.origin.as_deref() == Some("mention")
+                && edge.source == source.id
+        }));
+        assert!(graph.edges.iter().any(|edge| {
+            edge.edge_kind.as_deref() == Some("suggestion")
+                && edge.origin.as_deref() == Some("lexical")
+                && edge.score == Some(0.65)
+                && edge.description.as_deref() == Some("same group")
+        }));
     }
 
     #[test]

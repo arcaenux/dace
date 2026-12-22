@@ -45,7 +45,7 @@ html[data-reduced-motion="true"] *::after {
 
 .settings-nav-title {
   padding: var(--space-2) var(--space-3) var(--space-3);
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: var(--type-mono);
   letter-spacing: var(--letter-spacing-overline);
   text-transform: uppercase;
@@ -113,7 +113,7 @@ html[data-reduced-motion="true"] *::after {
 .settings-eyebrow {
   display: block;
   margin-bottom: var(--space-1);
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: var(--type-mono);
   letter-spacing: var(--letter-spacing-overline);
   text-transform: uppercase;
@@ -136,7 +136,7 @@ html[data-reduced-motion="true"] *::after {
 }
 
 .settings-save-state {
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: var(--type-mono);
   letter-spacing: var(--letter-spacing-caps);
   text-transform: uppercase;
@@ -244,7 +244,7 @@ html[data-reduced-motion="true"] *::after {
 .settings-font-notice {
   margin: 0;
   color: var(--text-muted);
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: var(--type-micro);
   line-height: var(--line-height-normal);
 }
@@ -287,8 +287,7 @@ html[data-reduced-motion="true"] *::after {
   font-size: var(--type-small);
 }
 
-.font-picker-missing-note,
-.font-picker-system-note {
+.font-picker-missing-note {
   grid-column: 1 / -1;
   color: var(--text-muted);
   font-size: var(--type-micro);
@@ -394,7 +393,7 @@ html[data-reduced-motion="true"] *::after {
   height: 38px;
   padding-inline: 10px;
   color: var(--text-muted);
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: var(--type-micro);
   letter-spacing: var(--letter-spacing-caps);
   text-transform: uppercase;
@@ -433,9 +432,34 @@ html[data-reduced-motion="true"] *::after {
 .font-picker-not-installed {
   flex: 0 0 auto;
   color: var(--text-muted);
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: var(--type-micro);
 }
+
+.font-picker-detail {
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: var(--type-small);
+}
+
+.font-picker-option .font-picker-detail {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.font-picker-default-tag {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: var(--type-micro);
+}
+
+.font-picker-trigger .font-picker-default-tag { margin-left: auto; }
 
 .font-picker-check {
   margin-left: auto;
@@ -459,7 +483,7 @@ html[data-reduced-motion="true"] *::after {
 
 .font-picker-preview > span {
   color: var(--text-muted);
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: var(--type-micro);
   letter-spacing: var(--letter-spacing-caps);
   text-transform: uppercase;
@@ -524,7 +548,7 @@ html[data-reduced-motion="true"] *::after {
 }
 
 .settings-readout span {
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: var(--type-mono);
   letter-spacing: var(--letter-spacing-caps);
   text-transform: uppercase;
@@ -650,4 +674,48 @@ html[data-reduced-motion="true"] *::after {
   .settings-field-control input[type="range"] {
     width: 100%;
   }
+}
+
+/* Font sample: shows where each of the four font settings is used. */
+.settings-font-sample {
+  display: grid;
+  gap: 10px;
+  margin: 4px 0 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+.settings-font-sample-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+}
+
+.settings-font-sample-ui { color: var(--text-secondary); font-family: var(--font-interface); font-size: var(--type-small); }
+.settings-font-sample-title { color: var(--text-primary); font-family: var(--font-display); font-size: 22px; line-height: 1.2; }
+.settings-font-sample-body { color: var(--text-secondary); font-family: var(--font-reading); font-size: 15px; line-height: 1.55; }
+.settings-font-sample-code { color: var(--text-secondary); font-family: var(--font-mono); font-size: var(--type-small); }
+
+.settings-font-sample-tag {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: var(--type-micro);
+  white-space: nowrap;
+}
+
+.settings-font-sample-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: var(--type-micro);
 }

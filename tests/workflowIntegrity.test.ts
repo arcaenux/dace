@@ -217,7 +217,7 @@ test("9. Command and shortcut overlays have scrollable, readable layouts", () =>
   assert.match(css, /\.dace-app \.shortcut-modal-body\s*\{[^}]*overflow-y:\s*auto/s);
   assert.match(css, /\.dace-app \.shortcut-row\s*\{[^}]*display:\s*flex/s);
   assert.match(css, /\.dace-app \.command-item\s*\{[^}]*display:\s*flex/s);
-  assert.match(css, /\.dace-app \.shortcut-keys\s*\{[^}]*font-family:\s*var\(--font-code\)/s);
+  assert.match(css, /\.dace-app \.shortcut-keys\s*\{[^}]*font-family:\s*var\(--font-mono\)/s);
 
   assert.match(shortcutSource, /className="shortcut-modal-body"/);
   assert.match(shortcutSource, /tabIndex=\{0\}/);

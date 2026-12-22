@@ -45,7 +45,7 @@
   padding: 5px 14px;
   border-top: 1px solid var(--border-subtle);
   color: var(--text-muted);
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: 11px;
   line-height: 1.4;
 }
@@ -124,7 +124,7 @@
 .search-everything-group h2 {
   margin: 10px 8px 4px;
   color: var(--text-muted);
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: var(--tracking-upper-label);
@@ -160,7 +160,7 @@
 
 .search-everything-result-title {
   overflow: hidden;
-  font-family: var(--font-display);
+  font-family: var(--font-interface);
   font-size: 15px;
   font-weight: 500;
   text-overflow: ellipsis;
@@ -170,7 +170,7 @@
 .search-everything-result-subtitle {
   overflow: hidden;
   color: var(--text-muted);
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -180,7 +180,7 @@
   display: -webkit-box;
   overflow: hidden;
   color: var(--text-secondary);
-  font-family: var(--font-text);
+  font-family: var(--font-interface);
   font-size: 12px;
   line-height: 1.45;
   -webkit-box-orient: vertical;
@@ -201,14 +201,28 @@
   padding: 0 14px;
   border-top: 1px solid var(--border-subtle);
   color: var(--text-muted);
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: 11px;
 }
 
-.search-everything-footer span {
+.search-everything-footer span,
+.search-everything-footer label {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+.search-everything-footer label {
+  gap: 6px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.search-everything-footer input[type="checkbox"] {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: var(--accent-primary);
 }
 
 .command-search-everything {
@@ -913,7 +927,7 @@
 .dace-app .quick-capture-heading h2 {
   margin: 4px 0 14px;
   color: var(--text-primary);
-  font-family: var(--font-editorial);
+  font-family: var(--font-display);
   font-size: 20px;
   font-weight: 500;
 }
@@ -927,7 +941,7 @@
   border-radius: var(--radius-sm);
   background: var(--bg-app);
   color: var(--text-primary);
-  font-family: var(--font-editorial);
+  font-family: var(--font-reading);
   font-size: 15px;
   line-height: 1.5;
   resize: vertical;

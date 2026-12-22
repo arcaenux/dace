@@ -9,7 +9,38 @@ and Dace uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+---
+
+## [0.3.0] — 2026-12-22
+
 ### Added
+- **Tend: what to connect next.** A list beside the Connections map with
+  suggestions that would join separate islands or far-apart notes, notes that
+  are not linked yet (each with its best suggestion), keystone notes that alone
+  hold an island together, and islands that keep being suggested together.
+  Islands are named after their most linked note on the map, and a note's
+  suggestions now say what each link would add. Everything comes from saved
+  links and stored scores.
+- **A new Connections map.** Notes that are linked form separate islands with
+  room between them, instead of one clump in the middle. Labels never overlap,
+  note kinds have their own shapes, and the layout is kept between visits:
+  new notes settle next to what they link to, and **Arrange** tidies an island
+  or the whole map, with undo.
+- **Five ways to look at your notes.** Atlas (everything), Focus (one note and
+  its neighbours, a step at a time), Path (how two notes connect through saved
+  links), Structure (Part of, Example of, Builds on and Depends on as a tree)
+  and Timeline (when notes and links were made).
+- **Honest link styles.** Saved links are solid, mentions are hairlines,
+  similar-meaning suggestions are violet dashes that grow stronger with their
+  score, and other suggestions are amber dots. Accepted suggestions keep a
+  small mark showing where they came from.
+- **View panel and inspector in Connections.** Show saved links or
+  suggestions only, hide link kinds or note kinds, set the similarity
+  threshold, and filter by relationship. Select a note to see its links and
+  suggestions with scores, accept or dismiss them, and see which passages made
+  two notes similar.
+- **Meaning search controls.** Settings → Extras shows indexing progress and
+  lets you pause, resume or re-index, or remove the model.
 - **Meaning search and related notes.** After confirmation, Dace downloads a
   verified local model. Search can find notes and highlights by meaning, and
   Related can suggest similar notes. Text stays on this computer.
@@ -87,6 +118,18 @@ and Dace uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   duplicates, with an **Open** action for the first imported document
 
 ### Changed
+- **Fonts say what they are and change only what they name.** Four settings:
+  Interface, Notes and documents, Titles and headings, and Code. The defaults
+  are now the system's own sans-serif, serif and monospace fonts, which always
+  render as named. The old defaults, Inter and EB Garamond, were never shipped
+  with Dace, so most computers showed a different font than Settings named.
+  Settings saved with those defaults move to the system fonts once; a font you
+  choose later is kept. **Same as** choices follow the setting they name, a
+  live sample shows where each font is used, and **Use default fonts** resets
+  all four. File names, list titles, search results and empty states no longer
+  change with the title or reading font, and Connections labels follow the
+  Code font as well as the Interface font
+- The README describes the app as it is now, with screenshots
 - The workspaces are now named **Notes** and **Connections**. Alt+1 through
   Alt+6 follow Home, Library, Reader, Notes, Connections and Settings.
 - The rail shows Home, Library, Reader, Notes and Connections, with Settings
@@ -104,6 +147,15 @@ and Dace uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   editors and selected text keep it for Cut, Copy and Paste
 
 ### Fixed
+- A collapsed navigation rail now opens as a flyout that closes when you click
+  outside it, press Esc or choose a workspace. The pin keeps it open
+- Search fields show one focus outline instead of a second box inside them
+- The notes list is called **All notes** (it was also called Library), and
+  untitled notes read "Untitled note" everywhere
+- Connections previews showed raw `<u>` tags and Markdown markers
+- Three loading labels showed "â€¦" instead of "…"
+- Empty lists explain why they are empty (search, tag, group or no documents)
+- Settings → Extras showed meaning search status as unreadable text
 - The window can be dragged from empty areas of the top bar and Reader toolbar
   without making buttons or fields start a drag
 - The floating navigation rail overlay closes when you click outside it or

@@ -45,7 +45,7 @@
 }
 
 .terminal-tab small {
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: var(--type-micro);
   color: var(--text-muted);
 }
@@ -100,7 +100,7 @@
   padding: 3px 14px 3px calc(var(--rail-safe-left, 0px) + 12px);
   border-bottom: 1px solid var(--border-dim);
   background: var(--bg-surface-subtle);
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: var(--type-mono);
   color: var(--text-secondary);
 }
@@ -207,7 +207,7 @@
   padding: 3px 14px 3px calc(var(--rail-safe-left, 0px) + 12px);
   border-top: 1px solid var(--border-dim);
   background: var(--bg-surface);
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: var(--type-mono);
   color: var(--text-muted);
 }

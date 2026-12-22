@@ -335,3 +335,36 @@ pub fn get_knowledge_graph(db: State<'_, Database>) -> Result<KnowledgeGraphData
         .map_err(|e| format!("Mutex lock error: {}", e))?;
     KnowledgeRepository::get_knowledge_graph(&conn)
 }
+
+#[tauri::command]
+pub fn get_graph_positions(
+    db: State<'_, Database>,
+) -> Result<std::collections::BTreeMap<String, super::graph_positions::GraphPosition>, String> {
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
+    super::graph_positions::load_graph_positions(&conn)
+}
+
+#[tauri::command]
+pub fn save_graph_positions(
+    db: State<'_, Database>,
+    positions: std::collections::BTreeMap<String, super::graph_positions::GraphPosition>,
+    replace: bool,
+) -> Result<usize, String> {
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
+    super::graph_positions::save_graph_positions(&conn, positions, replace)
+}
+
+#[tauri::command]
+pub fn clear_graph_positions(db: State<'_, Database>) -> Result<(), String> {
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Mutex lock error: {}", e))?;
+    super::graph_positions::clear_graph_positions(&conn)
+}

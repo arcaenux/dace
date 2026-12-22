@@ -113,6 +113,12 @@ pub struct GraphNode {
     pub preview: String,
     pub tags: Vec<String>,
     pub updated_at: String,
+    #[serde(default)]
+    pub created_at: String,
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub search_text: String,
     pub connection_count: i64,
 }
 
@@ -126,6 +132,13 @@ pub struct GraphEdge {
     pub created_at: String,
     #[serde(default)]
     pub edge_kind: Option<String>,
+    /// Similarity or heuristic confidence where the source stores one.
+    #[serde(default)]
+    pub score: Option<f64>,
+    /// Where the edge came from: manual, auto_link, mention, lexical,
+    /// semantic, accepted_semantic, accepted_lexical.
+    #[serde(default)]
+    pub origin: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

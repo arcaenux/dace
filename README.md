@@ -4,10 +4,33 @@
 
 Dace is a desktop app for people who read deeply and write about what they
 read. Import papers and documents, highlight passages, write notes beside the
-source, link ideas together, and see how they connect.
+source, link ideas together, and see which connections are still missing.
 
 Your library lives on your own computer, in a SQLite database and a document
 folder you can choose. There is no account, no subscription and no telemetry.
+
+![The Notes workspace: a note list on the left and a note open for writing](docs/screenshots/notes.png)
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/home.png" alt="Home: the clock, the note to continue, recent notes and Daily review"></td>
+    <td width="50%"><img src="docs/screenshots/connections-tend.png" alt="Connections: islands of linked notes, named on the map, with the Tend list beside them"></td>
+  </tr>
+  <tr>
+    <td><b>Home.</b> Pick up the last note, see what changed recently, and review what is due.</td>
+    <td><b>Connections.</b> Linked notes form named islands. <b>Tend</b> lists the links worth making next.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/connections-focus.png" alt="Focus mode: one note, its typed links and the details panel"></td>
+    <td><img src="docs/screenshots/notes-dark.png" alt="The Notes workspace in dark mode"></td>
+  </tr>
+  <tr>
+    <td><b>Focus.</b> One note and its neighbours, with every link labelled by type.</td>
+    <td><b>Dark mode.</b> The same calm layout, switched with <code>Ctrl+Shift+L</code>.</td>
+  </tr>
+</table>
+
+<sub>Screenshots use a small made-up demo library.</sub>
 
 ---
 
@@ -20,9 +43,9 @@ folder you can choose. There is no account, no subscription and no telemetry.
 | **Daily review** | Return to saved highlights, concept notes and `Question == Answer` flashcards from Home with spaced repetition. Recall mode blurs PDF highlights until you reveal each one. |
 | **Library and documents panel** | See all your documents with status, progress, highlights and tags, and sort them into groups up to three levels deep. The same list opens beside any workspace (`Ctrl+Shift+E`). Search by title, author, file name, tag or group; filter by tag; select several and drag them onto a group; drop files on a group to import into it |
 | **Reader** | Read PDFs (up to 500 MB), Word (`.docx`) and PowerPoint (`.pptx`) files, Markdown and text files; import several documents at once, including by dropping them on the window; scroll PDFs continuously or use single-page view; highlight passages by type; write a note beside the document; optionally underline known note titles and aliases. The Reader remembers your page, zoom, fit width, exact scroll position, page view and layout for each document |
-| **Connections** | An interactive map of your notes and the relationships between them |
+| **Connections** | A map of your notes. Linked notes form separate islands, each named after its most linked note, and your arrangement is kept between visits. Five modes: **Atlas** (everything), **Focus** (one note and its neighbours), **Path** (how two notes connect through saved links), **Structure** (Part of, Example of, Builds on and Depends on as a hierarchy) and **Timeline**. **Tend** turns the map into a to-do list (see below) |
 | **Extras** | Daily review is on by default; Terminal, Side browser, Speed Read and Related by meaning are opt-in. Extras load only while enabled. Meaning search downloads a ~23 MB local model only after confirmation |
-| **Settings** | Appearance, four configurable font roles, startup, editor, Extras, knowledge link suggestions and Reader ideas, documents and storage (including the vault folder), backup and recovery, updates |
+| **Settings** | Appearance and fonts, startup, editor, Extras, knowledge link suggestions and Reader ideas, documents and storage (including the vault folder), backup and recovery, updates |
 
 ### Writing
 
@@ -41,6 +64,48 @@ folder you can choose. There is no account, no subscription and no telemetry.
 - Reader tools are **Notes**, **Highlights** and **Outline**. Document details are in the toolbar menu; notes link back to other notes. Notes side tools show **Outline**, **Links** and **Info**, with a button to open **Connections** on the current note.
 - Set note aliases in **Info**. The **Related** panel suggests whole-word title or alias mentions and notes sharing a document, group or highlight. Accept a suggestion and choose its connection type, or dismiss it. In **Settings → Knowledge links**, choose Off, Suggest or Auto-link exact titles, and turn Reader underlines on or off.
 - Optional tools live in **Settings → Extras**. Terminal, Side browser and Speed Read start off and load only after you switch them on.
+
+### Connections: a map that tells you what to do next
+
+A picture of every note gets crowded fast. What helps is knowing which links
+would add something new. **Tend** lists four kinds of them:
+
+- **Missing bridges.** Suggested links that would join two separate islands,
+  or two notes that are three or more steps apart. A link between ideas that
+  are far apart is more likely to teach you something than one between notes
+  that are already neighbours. Save or dismiss each one in place.
+- **Not linked yet.** Notes outside every island, each with the best place it
+  could go.
+- **Keystone notes.** Single notes that alone hold parts of an island together.
+  They are worth keeping clear and well linked.
+- **Islands that may belong together.** Separate islands that keep being
+  suggested to each other.
+
+Each suggestion in a note's details says what it would add, for example
+"Joins two separate groups" or "2 steps apart already". Everything is worked
+out from your saved links and stored suggestion scores. Dace never invents a
+connection, and suggestions are never used to build a path.
+
+![Tend beside the Connections map in dark mode](docs/screenshots/connections-dark.png)
+
+### Fonts
+
+Dace ships no fonts of its own. **Settings → Appearance** has four font
+settings, and each one changes only what its name says:
+
+| Setting | Used for | Default |
+|---------|----------|---------|
+| Interface | Menus, buttons, lists and panels | System sans-serif |
+| Notes and documents | The text you read and write | Same as Interface |
+| Titles and headings | Page titles and headings inside notes | System serif |
+| Code | Code blocks, shortcuts and the Terminal extra | System monospace |
+
+The desktop app lists the fonts installed on your computer. A choice marked
+**Same as** follows the setting it names, so one change carries through. A
+sample below the settings shows where each font is used, and **Use default
+fonts** resets all four.
+
+![The four font settings with a live sample](docs/screenshots/settings-fonts.png)
 
 ### Your data
 
@@ -134,12 +199,27 @@ platform.
 
 ---
 
-## Development
+## Design
 
-Font preferences have four roles: Interface, Reading, Headings and Code. The
-desktop picker lists locally installed fonts; browser preview uses a short
-fallback list. Font names stay in app settings, while the picker's recent list
-is stored in local browser storage.
+Dace aims to feel like a quiet desk, not a dashboard.
+
+- **Calm surfaces.** Flat, solid surfaces with hairline borders and one
+  accent colour. No glass, glow or decorative motion. Only menus and dialogs
+  float above the page.
+- **Readable type.** Text is never smaller than 11 px, and capital-letter labels
+  keep their letter spacing small. Four font roles (above) cover the whole app.
+- **Honest data.** Empty states say what is missing and how to add it.
+  Suggestions are always shown as suggestions, and every explanation comes
+  from stored data.
+- **Keyboard first.** Every workspace has a shortcut, `Ctrl+K` reaches every
+  command, and `Esc` closes whatever is open.
+- **Light and dark.** Both modes use the same design tokens, defined in
+  `src/styles/tokens.css`. `src/styles/quiet-ui.css` loads last and enforces the
+  quiet rules, which the test suite checks.
+
+---
+
+## Development
 
 ### Prerequisites
 
@@ -208,7 +288,7 @@ dace/
 │   ├── library/             Library view and Quick Open
 │   ├── documents/           Shared document and note group tree, search, dragging, import
 │   ├── reader/              Reader: PDF and text viewers, known ideas, highlights and notes
-│   ├── graph/               Connections view
+│   ├── graph/               Connections: model, layout, insights (Tend), canvas renderer
 │   ├── assistant/           Side browser service API
 │   ├── attachments/         Document storage API and previews
 │   ├── backup/              Backup and restore dialogs

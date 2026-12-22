@@ -199,7 +199,7 @@ export const KnowledgeContextPanel: FC<KnowledgeContextPanelProps> = ({
                       void onSaveAliases(aliases).catch(() => {}).finally(() => setAliasesSaving(false));
                     }}
                   >
-                    {aliasesSaving ? "Savingâ€¦" : "Save aliases"}
+                    {aliasesSaving ? "Saving…" : "Save aliases"}
                   </button>
                 </dd>
               </dl>

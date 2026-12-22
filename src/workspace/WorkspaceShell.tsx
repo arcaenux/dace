@@ -784,6 +784,8 @@ export const WorkspaceShell: FC = () => {
       setIsRailOverlayOpen((prev) => !prev);
       return;
     }
+    // Docking or collapsing replaces any temporary flyout.
+    setIsRailOverlayOpen(false);
     setIsRailCollapsed((prev) => {
       const next = !prev;
       try {
@@ -799,7 +801,7 @@ export const WorkspaceShell: FC = () => {
       ...current,
       appearance: { ...current.appearance, colorMode: nextMode },
     }));
-    showNotice(nextMode === "dark" ? "Switched to Dark Mode" : "Switched to Light Mode");
+    showNotice(nextMode === "dark" ? "Dark mode on" : "Light mode on");
   }, [settings.appearance.colorMode, updateSettings, showNotice]);
 
   const commandList = useMemo(() => {
@@ -912,6 +914,9 @@ export const WorkspaceShell: FC = () => {
           compact={readerChrome.navigation === "compact" || settings.appearance.sidebarCollapsed}
           isCollapsed={isRailOverlayOpen ? false : isRailCollapsed}
           onToggleCollapse={toggleRail}
+          onOpenOverlay={() => setIsRailOverlayOpen(true)}
+          onCloseOverlay={() => setIsRailOverlayOpen(false)}
+          canPin={!isRailSuppressed && isRailCollapsed}
           isOverlayOpen={isRailOverlayOpen}
           overlayRef={railOverlayRef}
         />
@@ -935,13 +940,9 @@ export const WorkspaceShell: FC = () => {
               {activeActivity === "workspace" && (
                 <WorkspaceErrorBoundary workspace="Home">
                 <WorkspaceIntro
-                  onOpenCommands={() => openOverlay("command-palette")}
-                  onOpenShortcuts={() => openOverlay("shortcut-reference")}
                   onEnterFocus={() => enterFocusSpace()}
                   onOpenKnowledgeDesk={() => selectActivity("knowledge-desk")}
                   onNewRecord={() => requestIntent({ type: "new-record" })}
-                  onOpenReader={() => selectActivity("reader")}
-                  onOpenGraph={() => selectActivity("knowledge-graph")}
                   onOpenLibrary={() => selectActivity("library")}
                   sources={documents}
                   onOpenSource={openDocument}
@@ -1037,7 +1038,7 @@ export const WorkspaceShell: FC = () => {
 
               {activeActivity === "terminal" && settings.extras.terminal && (
                 <WorkspaceErrorBoundary workspace="Terminal">
-                  <Suspense fallback={<div className="settings-readout">Loading Terminalâ€¦</div>}>
+                  <Suspense fallback={<div className="settings-readout">Loading Terminal…</div>}>
                     <TerminalExtra onNotice={showNotice} />
                   </Suspense>
                 </WorkspaceErrorBoundary>
@@ -1054,7 +1055,7 @@ export const WorkspaceShell: FC = () => {
           >
             <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
               <div>
-                <div style={{ fontSize: "var(--font-size-xs)", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.08em", fontFamily: "var(--font-label)" }}>
+                <div style={{ fontSize: "var(--font-size-xs)", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.08em", fontFamily: "var(--font-interface)" }}>
                   Current Activity
                 </div>
                 <div style={{ fontWeight: 600, color: "var(--text-primary)", marginTop: "4px" }}>
@@ -1063,15 +1064,15 @@ export const WorkspaceShell: FC = () => {
               </div>
 
               <div>
-                <div style={{ fontSize: "var(--font-size-xs)", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.08em", fontFamily: "var(--font-label)" }}>
+                <div style={{ fontSize: "var(--font-size-xs)", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.08em", fontFamily: "var(--font-interface)" }}>
                   Focus Space
                 </div>
                 <div style={{ color: "var(--text-secondary)", marginTop: "4px" }}>
-                  {isFocusSpace ? "Active (Distraction-Free)" : "Standard Windowed Mode"}
+                  {isFocusSpace ? "On" : "Off"}
                 </div>
               </div>
 
-              <div style={{ marginTop: "var(--space-4)", paddingTop: "var(--space-4)", borderTop: "1px solid var(--border-subtle)", fontSize: "var(--font-size-xs)", color: "var(--text-muted)", lineHeight: "1.5", fontFamily: "var(--font-label)" }}>
+              <div style={{ marginTop: "var(--space-4)", paddingTop: "var(--space-4)", borderTop: "1px solid var(--border-subtle)", fontSize: "var(--font-size-xs)", color: "var(--text-muted)", lineHeight: "1.5", fontFamily: "var(--font-interface)" }}>
                 Panels in Dace only consume screen space when summoned. Dismiss with <kbd>Esc</kbd> or the close control.
               </div>
             </div>

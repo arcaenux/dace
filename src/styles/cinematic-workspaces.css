@@ -36,7 +36,7 @@
   border-radius: var(--radius-md);
   background: var(--bg-surface);
   color: var(--text-secondary);
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: var(--type-mono);
   letter-spacing: 0.04em;
 }.dace-app .reader-doc-select-btn {
@@ -56,7 +56,7 @@
   background: var(--accent-muted);
   color: var(--accent-text);
 }.dace-app .reader-page-indicator {
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: var(--type-mono);
   letter-spacing: 0.06em;
   color: var(--text-muted);
@@ -74,7 +74,7 @@
   border-left: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-elevated);
   backdrop-filter: none;
-}.dace-app .reader-drawer-tabs { background: var(--bg-surface-elevated); border-bottom: 1px solid var(--border-subtle); }.dace-app .drawer-tab { font-family: var(--font-label); font-size: var(--type-micro); letter-spacing: var(--tracking-upper-label); }.dace-app .drawer-tab.active { color: var(--accent-text); border-bottom-color: var(--accent-primary); }.dace-app .drawer-close-btn {
+}.dace-app .reader-drawer-tabs { background: var(--bg-surface-elevated); border-bottom: 1px solid var(--border-subtle); }.dace-app .drawer-tab { font-family: var(--font-interface); font-size: var(--type-micro); letter-spacing: var(--tracking-upper-label); }.dace-app .drawer-tab.active { color: var(--accent-text); border-bottom-color: var(--accent-primary); }.dace-app .drawer-close-btn {
   flex: 0 0 36px;
   display: inline-grid;
   place-items: center;
@@ -97,14 +97,13 @@
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--bg-surface-elevated);
-}.dace-app .card-note-area,
-.dace-app .card-note-edit,
+}.dace-app .card-note-edit,
 .dace-app .excerpt-commentary {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--bg-surface);
   color: var(--text-primary);
-}.dace-app .card-action-link { color: var(--accent-text); font-family: var(--font-label); font-size: var(--type-micro); letter-spacing: 0.06em; }.dace-app .floating-selection-toolbar,
+}.dace-app .card-action-link { color: var(--accent-text); font-family: var(--font-interface); font-size: var(--type-micro); letter-spacing: 0.06em; }.dace-app .floating-selection-toolbar,
 .dace-app .scanned-pdf-banner {
   border: 1px solid rgba(var(--brand-blue-rgb), 0.45);
   border-radius: var(--radius-lg);
@@ -121,162 +120,7 @@
    -------------------------------------------------------------------------- */
 .dace-app .knowledge-graph-container {
   background: var(--bg-app);
-}.dace-app .knowledge-graph-canvas { border-radius: 0; }/* The component uses .graph-floating-search-bar / .graph-search-input-wrap —
-   style them explicitly so the floating search is never an unstyled box. */
-.dace-app .graph-floating-search-bar {
-  position: absolute;
-  top: 16px;
-  left: 50%;
-  z-index: 20;
-  width: min(400px, calc(100% - 280px));
-  min-width: 220px;
-  transform: translateX(-50%);
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
-}.dace-app .graph-search-input-wrap {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 40px;
-  padding: 0 16px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-pill);
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-soft-drop);
-  transition: border-color var(--duration-normal), box-shadow var(--duration-normal);
-}.dace-app .graph-search-input-wrap:focus-within {
-  border-color: var(--border-active);
-  box-shadow: var(--shadow-elevated);
-}.dace-app .graph-floating-search-bar .search-icon {
-  color: var(--accent-text);
-  font-size: var(--type-body);
-  line-height: 1;
-}.dace-app .graph-search-input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  outline: none;
-  background: transparent;
-  color: var(--text-primary);
-  font-family: var(--font-interface);
-  font-size: var(--type-body);
-}.dace-app .graph-search-input::placeholder { color: var(--text-muted); }.dace-app .search-clear-btn {
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 16px;
-  line-height: 1;
-  cursor: pointer;
-}.dace-app .search-clear-btn:hover { color: var(--accent-text); }.dace-app .graph-search-dropdown {
-  margin-top: 8px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-xl);
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-elevated);
-  overflow-y: auto;
-}.dace-app .search-result-item {
-  padding: 10px 16px;
-  border: 1px solid transparent;
-  border-bottom-color: var(--border-subtle);
-  cursor: pointer;
-}.dace-app .search-result-item:last-child { border-bottom-color: transparent; }.dace-app .search-result-item:hover {
-  border-color: rgba(var(--brand-blue-rgb), 0.35);
-  background: var(--accent-subtle);
-}.dace-app .result-title { font-family: var(--font-display); font-size: var(--type-body); font-weight: 500; color: var(--text-primary); }.dace-app .result-preview { font-size: var(--type-mono); color: var(--text-muted); }.dace-app .graph-top-actions {
-  position: absolute;
-  top: 16px;
-  right: 20px;
-  z-index: 15;
-}.dace-app .graph-top-actions .desk-btn {
-  height: 36px;
-  padding: 0 16px;
-  border: 1px solid rgba(var(--brand-blue-rgb), 0.4);
-  border-radius: var(--radius-pill);
-  background: var(--bg-surface);
-  color: var(--accent-text);
-  font-family: var(--font-interface);
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: 0;
-}.dace-app .graph-top-actions .desk-btn:hover {
-  border-color: var(--accent-primary);
-  background: var(--accent-subtle);
-  box-shadow: none;
-}.dace-app .knowledge-graph-container:not(.embedded) .graph-viewport-controls {
-  position: absolute;
-  top: auto;
-  left: auto;
-  right: 20px;
-  bottom: 18px;
-  z-index: 15;
-  display: flex;
-  flex-direction: row;
-  gap: 4px;
-  padding: 4px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-pill);
-  box-shadow: var(--shadow-soft-drop);
-}.dace-app .graph-control-btn {
-  width: 32px;
-  height: 32px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: var(--text-secondary);
-  font-family: var(--font-label);
-  font-size: var(--type-body);
-}.dace-app .graph-control-btn:hover {
-  border-color: rgba(var(--brand-blue-rgb), 0.45);
-  color: var(--accent-text);
-  background: var(--accent-subtle);
-}.dace-app .knowledge-graph-container:not(.embedded) .graph-contextual-card {
-  right: 20px;
-  bottom: 68px;
-  width: min(330px, calc(100% - 40px));
-  max-height: min(65vh, calc(100% - 138px));
-  overflow-y: auto;
-  padding: 18px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-xl);
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-elevated);
-  animation: cinema-enter 260ms var(--ease-enter) both;
-}.dace-app .graph-contextual-card .card-top { display: flex; align-items: center; justify-content: space-between; }.dace-app .graph-contextual-card .card-badge {
-  border: 1px solid rgba(var(--brand-blue-rgb), 0.35);
-  border-radius: var(--radius-pill);
-  background: var(--accent-subtle);
-  color: var(--accent-text);
-  font-family: var(--font-label);
-  font-size: var(--type-micro);
-  letter-spacing: var(--tracking-upper-label);
-  text-transform: uppercase;
-}.dace-app .graph-contextual-card .card-title {
-  font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 300;
-  letter-spacing: -0.02em;
-  color: var(--text-bright);
-}.dace-app .graph-contextual-card .card-preview { font-size: var(--type-small); line-height: 1.6; color: var(--text-secondary); }.dace-app .connections-heading { font-family: var(--font-label); font-size: var(--type-micro); letter-spacing: var(--tracking-upper-label); color: var(--text-muted); }.dace-app .connected-chip {
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-pill);
-  background: var(--bg-surface-elevated);
-  color: var(--text-secondary);
-  font-family: var(--font-label);
-  font-size: var(--type-micro);
-  cursor: pointer;
-}.dace-app .connected-chip.outgoing { border-color: rgba(var(--brand-blue-rgb), 0.35); }.dace-app .connected-chip .chip-type { border: none; background: transparent; color: var(--accent-text); padding: 0; }.dace-app .graph-empty-overlay { background: transparent; backdrop-filter: none; pointer-events: none; }.dace-app .graph-empty-card {
-  pointer-events: auto;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  padding: 28px;
-  text-align: center;
-}.dace-app .empty-constellation-icon { color: var(--accent-text); font-size: 28px; }.dace-app .empty-heading { font-family: var(--font-display); font-size: 26px; font-weight: 300; color: var(--text-bright); }.dace-app .empty-sub { max-width: 380px; font-size: var(--type-body); line-height: 1.6; color: var(--text-secondary); }/* --------------------------------------------------------------------------
+}.dace-app .knowledge-graph-canvas { border-radius: 0; }.dace-app .result-title { font-family: var(--font-interface); font-size: var(--type-body); font-weight: 500; color: var(--text-primary); }.dace-app .empty-sub { max-width: 380px; font-size: var(--type-body); line-height: 1.6; color: var(--text-secondary); }/* --------------------------------------------------------------------------
    Focus space — only the document and a quiet exit
    -------------------------------------------------------------------------- */
 .dace-app .focus-space-container {
@@ -325,21 +169,6 @@
 }
 .dace-app .focus-space-container .home-workspace {
   padding-top: 64px;
-}
-.dace-app .workspace-stage.focus-active .graph-floating-search-bar {
-  top: 14px;
-  width: min(380px, calc(100% - 280px));
-}
-.dace-app .workspace-stage.focus-active .graph-top-actions {
-  top: 52px;
-  right: 16px;
-}
-
-@media (max-width: 960px) {
-  .dace-app .workspace-stage.focus-active .graph-floating-search-bar {
-    top: 52px;
-    width: min(360px, calc(100% - 170px));
-  }
 }/* Planned modules keep the same grammar */
 .dace-app .activity-placeholder {
   display: flex;
@@ -353,16 +182,14 @@
   background: transparent;
   box-shadow: none;
   text-align: left;
-}.dace-app .activity-title { font-family: var(--font-display); font-size: 26px; font-weight: 500; letter-spacing: -0.03em; color: var(--text-primary); }.dace-app .activity-desc { font-family: var(--font-editorial); font-size: 14px; line-height: 1.6; color: var(--text-secondary); }
+}.dace-app .activity-title { font-family: var(--font-display); font-size: 26px; font-weight: 500; letter-spacing: -0.03em; color: var(--text-primary); }.dace-app .activity-desc { font-family: var(--font-interface); font-size: 14px; line-height: 1.6; color: var(--text-secondary); }
 
 /* Responsive internal workspaces */
-@media (max-width: 1080px) {.dace-app .graph-floating-search-bar { top: 14px; }.dace-app .graph-top-actions { top: 14px; right: 16px; }.dace-app .knowledge-graph-container:not(.embedded) .graph-viewport-controls { right: 16px; bottom: 16px; }.dace-app .knowledge-graph-container:not(.embedded) .graph-contextual-card { right: 16px; bottom: 64px; }.dace-app .reader-header { padding: 0 16px; }.dace-app .reader-drawer { width: min(300px, 42vw); }
+@media (max-width: 1080px) {.dace-app .reader-header { padding: 0 16px; }.dace-app .reader-drawer { width: min(300px, 42vw); }
 }
 
-@media (max-width: 720px) {.dace-app .record-list-panel { width: min(340px, 92vw); }.dace-app .reader-doc-select-btn { max-width: 150px; }.dace-app .graph-floating-search-bar { width: calc(100% - 28px); min-width: 0; }.dace-app .graph-top-actions { top: 62px; right: 14px; }.dace-app .knowledge-graph-container:not(.embedded) .graph-viewport-controls { right: 14px; bottom: 14px; }.dace-app .knowledge-graph-container:not(.embedded) .graph-contextual-card { right: 14px; bottom: 60px; width: calc(100% - 28px); }
+@media (max-width: 720px) {.dace-app .record-list-panel { width: min(340px, 92vw); }.dace-app .reader-doc-select-btn { max-width: 150px; }
 }
 
-@media (prefers-reduced-motion: reduce) {.dace-app .graph-contextual-card,
-.dace-app .desk-empty-state { animation: none; }.dace-app .graph-search-input-wrap,
-.dace-app .focus-ambient-trigger { transition: none; }
+@media (prefers-reduced-motion: reduce) {.dace-app .desk-empty-state { animation: none; }.dace-app .focus-ambient-trigger { transition: none; }
 }

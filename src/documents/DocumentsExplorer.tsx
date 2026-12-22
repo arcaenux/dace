@@ -201,10 +201,14 @@ export const DocumentsExplorer: FC<DocumentsExplorerProps> = ({
     () => buildDocumentTree(filteredSources, collections, deferredQuery, new Date(), notes),
     [filteredSources, collections, deferredQuery, notes]
   );
-  const rows = useMemo(
-    () => flattenTree(groupsOnly ? tree.filter((node) => node.kind === "collection") : tree, filteredSources, isOpen, sortBy, notes),
-    [tree, groupsOnly, filteredSources, isOpen, sortBy, notes]
-  );
+  const rows = useMemo(() => {
+    const visibleTree = groupsOnly
+      ? tree.filter((node) => node.kind === "collection")
+      : sources.length === 0 && collections.length === 0
+        ? []
+        : tree;
+    return flattenTree(visibleTree, filteredSources, isOpen, sortBy, notes);
+  }, [tree, groupsOnly, sources.length, collections.length, filteredSources, isOpen, sortBy, notes]);
 
   const groupLabel = (id: string) => collectionPath(id, collections).join(" › ") || "group";
   const focusRowElement = (key: string) =>
@@ -811,7 +815,7 @@ export const DocumentsExplorer: FC<DocumentsExplorerProps> = ({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={handleSearchKeyDown}
-            placeholder="Search documents, tags and groups"
+            placeholder={variant === "panel" ? "Search documents" : "Search documents, tags and groups"}
             aria-label="Search documents, tags and groups"
           />
         </label>
@@ -894,15 +898,20 @@ export const DocumentsExplorer: FC<DocumentsExplorerProps> = ({
         {loading ? (
           <p className="docs-empty">Loading documents…</p>
         ) : rows.length === 0 ? (
-          <p className="docs-empty">Nothing matches “{query.trim()}”.</p>
+          <p className="docs-empty">
+            {searching
+              ? `Nothing matches “${query.trim()}”.`
+              : selectedTag
+                ? `No documents tagged “${selectedTag}”.`
+                : groupsOnly
+                  ? "No groups yet."
+                  : "No documents yet. Import some, or drop files here."}
+          </p>
         ) : (
           rows.map((row) => row.type === "group" ? renderGroupRow(row)
             : row.type === "source" ? renderDocumentRow(row)
             : row.type === "note" ? renderNoteRow(row)
             : <div key={row.key} className="docs-section" style={indent(row.depth)} role="presentation">{row.label}</div>)
-        )}
-        {!treeOnly && !loading && sources.length === 0 && (
-          <p className="docs-empty">No documents yet. Import some, or drop files here.</p>
         )}
       </div>
 

@@ -1,5 +1,5 @@
 import { CSSProperties, FC, RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, ChevronLeft, ChevronRight, FileText, Home, Library, Network, PanelRight, Settings2 } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, FileText, Home, Library, Network, PanelRight, Pin, Settings2 } from "lucide-react";
 import { WorkspaceActivityId } from "../core/types";
 import { railScale } from "./workspaceNavigation";
 
@@ -14,6 +14,12 @@ interface WorkspaceRailProps {
   compact?: boolean;
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
+  /** Show the collapsed rail as a temporary flyout (closes on outside click). */
+  onOpenOverlay?: () => void;
+  /** Close the flyout without changing the docked preference. */
+  onCloseOverlay?: () => void;
+  /** The flyout was opened from a collapsed rail, so it can be docked again. */
+  canPin?: boolean;
   isOverlayOpen?: boolean;
   /** Lets the shell dismiss the floating overlay on outside click / Escape. */
   overlayRef?: RefObject<HTMLElement | null>;
@@ -53,6 +59,9 @@ export const WorkspaceRail: FC<WorkspaceRailProps> = ({
   compact = false,
   isCollapsed = false,
   onToggleCollapse,
+  onOpenOverlay,
+  onCloseOverlay,
+  canPin = false,
   isOverlayOpen = false,
   overlayRef,
 }) => {
@@ -191,30 +200,58 @@ export const WorkspaceRail: FC<WorkspaceRailProps> = ({
           </span>
         </button>
 
-        {onToggleCollapse && (
+        {isOverlayOpen && canPin && onToggleCollapse ? (
           <button
             type="button"
             className="rail-collapse-btn"
             onClick={onToggleCollapse}
-            aria-label="Collapse navigation"
-            title="Collapse navigation (Ctrl+B)"
-            tabIndex={isEffectivelyCollapsed ? -1 : 0}
+            aria-label="Keep navigation open"
+            title="Keep navigation open (Ctrl+B)"
+          >
+            <span className="rail-nav-icon">
+              <Pin size={14} strokeWidth={1.55} aria-hidden="true" />
+            </span>
+          </button>
+        ) : isOverlayOpen && onCloseOverlay ? (
+          <button
+            type="button"
+            className="rail-collapse-btn"
+            onClick={onCloseOverlay}
+            aria-label="Close navigation"
+            title="Close navigation (Esc)"
           >
             <span className="rail-nav-icon">
               <ChevronLeft size={15} strokeWidth={1.55} aria-hidden="true" />
             </span>
           </button>
+        ) : (
+          onToggleCollapse && (
+            <button
+              type="button"
+              className="rail-collapse-btn"
+              onClick={onToggleCollapse}
+              aria-label="Collapse navigation"
+              title="Collapse navigation (Ctrl+B)"
+              tabIndex={isEffectivelyCollapsed ? -1 : 0}
+            >
+              <span className="rail-nav-icon">
+                <ChevronLeft size={15} strokeWidth={1.55} aria-hidden="true" />
+              </span>
+            </button>
+          )
         )}
       </div>
     </aside>
-    {isEffectivelyCollapsed && onToggleCollapse && (
+    {isEffectivelyCollapsed && (onOpenOverlay || onToggleCollapse) && (
       <button
         type="button"
         className="rail-reopen-btn"
-        onClick={onToggleCollapse}
-        aria-label="Expand navigation (Ctrl+B)"
-        title="Expand navigation (Ctrl+B)"
+        onClick={onOpenOverlay ?? onToggleCollapse}
+        aria-label="Show navigation"
+        title="Show navigation (Ctrl+B keeps it open)"
+        aria-expanded={false}
         data-tauri-drag-region="false"
+        data-dismiss-ignore
       >
         <ChevronRight size={15} strokeWidth={1.6} aria-hidden="true" />
       </button>

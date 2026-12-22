@@ -596,24 +596,27 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
         isLoading={isLoading}
         searchFocusToken={searchFocusToken}
         onDeleteRecord={(id) => setDeleteConfirmId(id)}
+        isFiltered={selectedCollectionId !== null}
         groupTree={
-          <DocumentsExplorer
-            variant="panel"
-            sources={sources}
-            collections={collections}
-            notes={allRecords}
-            loading={isLoadingGroups}
-            activeSourceId={null}
-            selectedCollectionId={selectedCollectionId}
-            onSelectCollection={setSelectedCollectionId}
-            onOpenSource={(id) => onOpenInReader?.(id, 1)}
-            onOpenNote={handleSelectRecord}
-            onShowNotice={onShowNotice}
-            onReload={refreshDocumentGroups}
-            focusSearchRequest={0}
-            treeOnly
-            groupsOnly
-          />
+          collections.length > 0 ? (
+            <DocumentsExplorer
+              variant="panel"
+              sources={sources}
+              collections={collections}
+              notes={allRecords}
+              loading={isLoadingGroups}
+              activeSourceId={null}
+              selectedCollectionId={selectedCollectionId}
+              onSelectCollection={setSelectedCollectionId}
+              onOpenSource={(id) => onOpenInReader?.(id, 1)}
+              onOpenNote={handleSelectRecord}
+              onShowNotice={onShowNotice}
+              onReload={refreshDocumentGroups}
+              focusSearchRequest={0}
+              treeOnly
+              groupsOnly
+            />
+          ) : undefined
         }
       />
 
@@ -691,7 +694,7 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
               </button>
               {records.length > 0 && !isListOpen && (
                 <button type="button" className="kd-text-btn" onClick={() => setIsListOpen(true)}>
-                  Show library
+                  Show note list
                 </button>
               )}
             </div>
@@ -712,7 +715,7 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
             <p className="confirm-message">
               “{records.find((r) => r.id === deleteConfirmId)?.title.trim() ||
                 (activeRecord?.id === deleteConfirmId ? activeRecord.title.trim() : "") ||
-                "Untitled"}” will be permanently deleted from your library. This cannot be undone.
+                "Untitled note"}” will be permanently deleted from your library. This cannot be undone.
             </p>
             <div className="confirm-actions">
               <button
