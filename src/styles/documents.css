@@ -205,10 +205,24 @@
   font-size: 11px;
 }
 
-.search-everything-footer span {
+.search-everything-footer span,
+.search-everything-footer label {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+.search-everything-footer label {
+  gap: 6px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.search-everything-footer input[type="checkbox"] {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: var(--accent-primary);
 }
 
 .command-search-everything {

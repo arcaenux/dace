@@ -305,6 +305,24 @@
   box-shadow: none !important;
 }
 
+/* Search fields with an icon: one focus mark on the field, not a second box
+   around the bare input inside it. Pills carry the outline; full-width
+   dialog rows mark focus with an accent line under the row. */
+.dace-app :is(.kd-search, .docs-search, .cx-search-field, .search-everything-input-row, .quick-open-search)
+  input:focus-visible {
+  outline: none !important;
+  border-color: transparent;
+}
+
+.dace-app :is(.kd-search, .docs-search, .cx-search-field):focus-within {
+  outline: 2px solid var(--brand-blue-text);
+  outline-offset: 2px;
+}
+
+.dace-app :is(.search-everything-input-row, .quick-open-search):focus-within {
+  box-shadow: inset 0 -2px 0 var(--brand-blue-text);
+}
+
 /* Reduced motion means no motion, not merely shorter delays. ------------- */
 @media (prefers-reduced-motion: reduce) {
   .dace-app *,

@@ -293,18 +293,6 @@
 
 .dace-app .cx-root .cx-search-field input::placeholder { color: var(--text-muted); }
 
-/* quiet-ui forces a focus outline with !important; here the pill carries the
-   same outline so there is exactly one focus mark. */
-.dace-app .cx-root .cx-search-field input:focus-visible {
-  border: none;
-  outline: none !important;
-}
-
-.dace-app .cx-root .cx-search-field:focus-within {
-  outline: 2px solid var(--brand-blue-text);
-  outline-offset: 2px;
-}
-
 /* The workspace itself takes keyboard focus for shortcuts: an inset line
    inside the canvas edge rather than an outline clipped by the layout. */
 .dace-app .cx-root.knowledge-graph-container:focus-visible {
