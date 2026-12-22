@@ -596,24 +596,27 @@ export const KnowledgeDesk: FC<KnowledgeDeskProps> = ({
         isLoading={isLoading}
         searchFocusToken={searchFocusToken}
         onDeleteRecord={(id) => setDeleteConfirmId(id)}
+        isFiltered={selectedCollectionId !== null}
         groupTree={
-          <DocumentsExplorer
-            variant="panel"
-            sources={sources}
-            collections={collections}
-            notes={allRecords}
-            loading={isLoadingGroups}
-            activeSourceId={null}
-            selectedCollectionId={selectedCollectionId}
-            onSelectCollection={setSelectedCollectionId}
-            onOpenSource={(id) => onOpenInReader?.(id, 1)}
-            onOpenNote={handleSelectRecord}
-            onShowNotice={onShowNotice}
-            onReload={refreshDocumentGroups}
-            focusSearchRequest={0}
-            treeOnly
-            groupsOnly
-          />
+          collections.length > 0 ? (
+            <DocumentsExplorer
+              variant="panel"
+              sources={sources}
+              collections={collections}
+              notes={allRecords}
+              loading={isLoadingGroups}
+              activeSourceId={null}
+              selectedCollectionId={selectedCollectionId}
+              onSelectCollection={setSelectedCollectionId}
+              onOpenSource={(id) => onOpenInReader?.(id, 1)}
+              onOpenNote={handleSelectRecord}
+              onShowNotice={onShowNotice}
+              onReload={refreshDocumentGroups}
+              focusSearchRequest={0}
+              treeOnly
+              groupsOnly
+            />
+          ) : undefined
         }
       />
 

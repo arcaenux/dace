@@ -566,6 +566,38 @@
   gap: 2px;
 }
 
+/* Groups are optional in the notes library: keep them compact and scrollable
+   above the search so the note list always follows the filters directly. */
+.dace-app .kd-root .kd-library-groups {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  max-height: min(32%, 220px);
+  margin-bottom: 6px;
+  padding: 0 0 4px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.dace-app .kd-root .kd-library-groups .docs-explorer.is-panel {
+  flex: 0 1 auto;
+  width: 100%;
+  min-height: 0;
+}
+
+.dace-app .kd-root .kd-library-groups .docs-tree {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 200px;
+  padding: 2px 4px 0 6px;
+  overflow: hidden auto;
+  scrollbar-gutter: auto;
+}
+
+.dace-app .kd-root .kd-library-groups .docs-row {
+  min-height: 26px;
+}
+
 .dace-app .kd-root .kd-search {
   display: flex;
   align-items: center;

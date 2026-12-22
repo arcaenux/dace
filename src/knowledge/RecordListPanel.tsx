@@ -20,6 +20,8 @@ interface RecordListPanelProps {
   searchFocusToken?: number;
   /** Ask to delete a record (the desk shows its confirmation dialog). */
   onDeleteRecord?: (id: string) => void;
+  /** True when a group filter is narrowing the visible notes. */
+  isFiltered?: boolean;
   groupTree?: ReactNode;
 }
 
@@ -47,6 +49,7 @@ export const RecordListPanel: FC<RecordListPanelProps> = ({
   isLoading,
   searchFocusToken = 0,
   onDeleteRecord,
+  isFiltered = false,
   groupTree,
 }) => {
   const [searchQuery, setSearchQuery] = useState("");
@@ -131,7 +134,7 @@ export const RecordListPanel: FC<RecordListPanelProps> = ({
             </div>
           </div>
 
-          {groupTree}
+          {groupTree && <div className="kd-library-groups">{groupTree}</div>}
 
           <label className="kd-search">
             <Search size={13} strokeWidth={1.7} aria-hidden="true" />
@@ -197,7 +200,7 @@ export const RecordListPanel: FC<RecordListPanelProps> = ({
               <p className="kd-panel-empty">Loading…</p>
             ) : visibleRecords.length === 0 ? (
               <p className="kd-panel-empty">
-                {searchQuery || selectedTag || kindFilter !== "all" ? "No matches." : "No notes yet. Press + to start one."}
+                {searchQuery || selectedTag || kindFilter !== "all" || isFiltered ? "No matches." : "No notes yet. Press + to start one."}
               </p>
             ) : (
               visibleRecords.map((r, idx) => {
