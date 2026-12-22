@@ -308,8 +308,10 @@
 /* Search fields with an icon: one focus mark on the field, not a second box
    around the bare input inside it. Pills carry the outline; full-width
    dialog rows mark focus with an accent line under the row. */
+/* :not(:disabled) lifts this just above the global rule, whose :is() takes
+   the weight of [tabindex]:not([tabindex="-1"]). */
 .dace-app :is(.kd-search, .docs-search, .cx-search-field, .search-everything-input-row, .quick-open-search)
-  input:focus-visible {
+  input:focus-visible:not(:disabled) {
   outline: none !important;
   border-color: transparent;
 }
