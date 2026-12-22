@@ -1037,7 +1037,7 @@ export const WorkspaceShell: FC = () => {
 
               {activeActivity === "terminal" && settings.extras.terminal && (
                 <WorkspaceErrorBoundary workspace="Terminal">
-                  <Suspense fallback={<div className="settings-readout">Loading Terminalâ€¦</div>}>
+                  <Suspense fallback={<div className="settings-readout">Loading Terminal…</div>}>
                     <TerminalExtra onNotice={showNotice} />
                   </Suspense>
                 </WorkspaceErrorBoundary>

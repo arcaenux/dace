@@ -328,7 +328,7 @@ const NoteEditor = memo(function NoteEditor({
         <section className="rd-note-links" aria-label="Notes linked to this document">
           <h3>Linked notes</h3>
           {isLoadingLinkedRecords ? (
-            <p>Loading linked notesâ€¦</p>
+            <p>Loading linked notes…</p>
           ) : linkedRecords.length === 0 ? (
             <p>No notes are linked to this document yet.</p>
           ) : (
