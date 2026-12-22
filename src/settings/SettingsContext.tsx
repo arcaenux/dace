@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { codeFontStack, fontStack, headingFontStack } from "./fonts";
+import { resolveFontStacks } from "./fonts";
 import { getAppInfo, getAppSettings, getStorageInfo, resetAppSettings, updateAppSettings } from "./settingsApi";
 import { normalizeSettings } from "./settingsSchema";
 import type { AppInfo, AppSettings, StorageInfo } from "./types";
@@ -90,13 +90,13 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     root.dataset.reducedMotion = String(settings.appearance.reducedMotion);
     root.dataset.sidebarCollapsed = String(settings.appearance.sidebarCollapsed);
     root.style.setProperty("--dace-text-scale", String(settings.appearance.textScale));
-    root.style.setProperty("--dace-interface-font", fontStack(settings.appearance.appFont, "app"));
-    root.style.setProperty("--dace-reading-font", fontStack(settings.appearance.textFont, "text"));
-    root.style.setProperty(
-      "--dace-heading-font",
-      headingFontStack(settings.appearance.headingFont, settings.appearance.textFont)
-    );
-    root.style.setProperty("--dace-code-font", codeFontStack(settings.appearance.codeFont));
+    // One resolver for every font role, so "same as" links and built-in
+    // choices mean the same thing in CSS, the graph canvas and the terminal.
+    const stacks = resolveFontStacks(settings.appearance);
+    root.style.setProperty("--dace-interface-font", stacks.interface);
+    root.style.setProperty("--dace-reading-font", stacks.reading);
+    root.style.setProperty("--dace-heading-font", stacks.heading);
+    root.style.setProperty("--dace-code-font", stacks.code);
   }, [
     settings.appearance.colorMode,
     settings.appearance.density,

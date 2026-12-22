@@ -130,7 +130,21 @@ pub struct AppearanceSettings {
     pub text_font: String,
     pub heading_font: String,
     pub code_font: String,
+    /// Font settings scheme. Saves without it predate scheme 2 and are
+    /// migrated once in `normalized` (see `FONT_SCHEME_VERSION`).
+    #[serde(default)]
+    pub font_scheme: u32,
 }
+
+/// Built-in font choices (mirrors src/settings/fonts.ts).
+pub const SYSTEM_SANS_FONT: &str = "System Sans";
+pub const SYSTEM_SERIF_FONT: &str = "System Serif";
+pub const SYSTEM_MONO_FONT: &str = "System Monospace";
+pub const SAME_AS_INTERFACE_FONT: &str = "same-as-interface";
+pub const SAME_AS_READING_FONT: &str = "same-as-reading";
+/// Scheme 2 replaced the Inter / EB Garamond defaults, which were never
+/// bundled, with built-in system choices that always render as named.
+pub const FONT_SCHEME_VERSION: u32 = 2;
 
 impl Default for AppearanceSettings {
     fn default() -> Self {
@@ -140,10 +154,11 @@ impl Default for AppearanceSettings {
             text_scale: 1.0,
             reduced_motion: false,
             sidebar_collapsed: false,
-            app_font: "Inter".to_string(),
-            text_font: "Inter".to_string(),
-            heading_font: "EB Garamond".to_string(),
-            code_font: "System Monospace".to_string(),
+            app_font: SYSTEM_SANS_FONT.to_string(),
+            text_font: SAME_AS_INTERFACE_FONT.to_string(),
+            heading_font: SYSTEM_SERIF_FONT.to_string(),
+            code_font: SYSTEM_MONO_FONT.to_string(),
+            font_scheme: FONT_SCHEME_VERSION,
         }
     }
 }
@@ -285,10 +300,7 @@ impl AppSettings {
     /// unrelated valid preferences.
     pub fn normalized(mut self) -> Self {
         self.appearance.text_scale = clamp(self.appearance.text_scale, 0.85, 1.25, 1.0);
-        normalize_font_family(&mut self.appearance.app_font, "Inter");
-        normalize_font_family(&mut self.appearance.text_font, "Inter");
-        normalize_font_family(&mut self.appearance.heading_font, "EB Garamond");
-        normalize_font_family(&mut self.appearance.code_font, "System Monospace");
+        self.appearance.normalize_fonts();
         self.workspace.reader_split_ratio =
             clamp(self.workspace.reader_split_ratio, 0.32, 0.76, 0.6);
         self.editor.autosave_delay_ms = clamp_u64(self.editor.autosave_delay_ms, 300, 5000, 1200);
@@ -316,6 +328,34 @@ fn clamp_u64(value: u64, min: u64, max: u64, fallback: u64) -> u64 {
         fallback
     } else {
         value.clamp(min, max)
+    }
+}
+
+impl AppearanceSettings {
+    fn normalize_fonts(&mut self) {
+        let legacy = self.font_scheme < FONT_SCHEME_VERSION;
+        let a = &mut *self;
+        // "Same as" links are kept only where they are allowed.
+        if a.text_font != SAME_AS_INTERFACE_FONT {
+            normalize_font_family(&mut a.text_font, SAME_AS_INTERFACE_FONT);
+        }
+        if a.heading_font != SAME_AS_READING_FONT && a.heading_font != SAME_AS_INTERFACE_FONT {
+            normalize_font_family(&mut a.heading_font, SYSTEM_SERIF_FONT);
+        }
+        normalize_font_family(&mut a.app_font, SYSTEM_SANS_FONT);
+        normalize_font_family(&mut a.code_font, SYSTEM_MONO_FONT);
+        if legacy {
+            if a.app_font == "Inter" {
+                a.app_font = SYSTEM_SANS_FONT.to_string();
+            }
+            if a.text_font == "Inter" {
+                a.text_font = SAME_AS_INTERFACE_FONT.to_string();
+            }
+            if a.heading_font == "EB Garamond" {
+                a.heading_font = SYSTEM_SERIF_FONT.to_string();
+            }
+        }
+        a.font_scheme = FONT_SCHEME_VERSION;
     }
 }
 
@@ -594,10 +634,11 @@ mod tests {
         let settings = AppSettings::default().normalized();
         assert_eq!(settings.appearance.color_mode, ColorMode::Light);
         assert_eq!(settings.appearance.text_scale, 1.0);
-        assert_eq!(settings.appearance.app_font, "Inter");
-        assert_eq!(settings.appearance.text_font, "Inter");
-        assert_eq!(settings.appearance.heading_font, "EB Garamond");
-        assert_eq!(settings.appearance.code_font, "System Monospace");
+        assert_eq!(settings.appearance.app_font, SYSTEM_SANS_FONT);
+        assert_eq!(settings.appearance.text_font, SAME_AS_INTERFACE_FONT);
+        assert_eq!(settings.appearance.heading_font, SYSTEM_SERIF_FONT);
+        assert_eq!(settings.appearance.code_font, SYSTEM_MONO_FONT);
+        assert_eq!(settings.appearance.font_scheme, FONT_SCHEME_VERSION);
         assert_eq!(settings.workspace.reader_split_ratio, 0.6);
         assert!(settings.general.confirm_destructive_actions);
     }
@@ -615,13 +656,34 @@ mod tests {
         let normalized = settings.normalized();
         assert_eq!(normalized.appearance.app_font, "Segoe UI");
         assert_eq!(normalized.appearance.text_font, "Georgia");
-        assert_eq!(normalized.appearance.heading_font, "EB Garamond");
-        assert_eq!(normalized.appearance.code_font, "System Monospace");
+        assert_eq!(normalized.appearance.heading_font, SYSTEM_SERIF_FONT);
+        assert_eq!(normalized.appearance.code_font, SYSTEM_MONO_FONT);
         assert_eq!(
             normalized.knowledge.link_suggestions,
             LinkSuggestionsMode::Suggest
         );
         assert!(!normalized.knowledge.known_ideas_in_reader);
+    }
+
+    #[test]
+    fn unbundled_legacy_font_defaults_move_to_system_choices_once() {
+        let saved = serde_json::json!({
+            "appearance": { "appFont": "Inter", "textFont": "Inter", "headingFont": "EB Garamond" }
+        });
+        let settings: AppSettings = serde_json::from_value(saved).expect("legacy settings deserialize");
+        let migrated = settings.normalized();
+        assert_eq!(migrated.appearance.app_font, SYSTEM_SANS_FONT);
+        assert_eq!(migrated.appearance.text_font, SAME_AS_INTERFACE_FONT);
+        assert_eq!(migrated.appearance.heading_font, SYSTEM_SERIF_FONT);
+        assert_eq!(migrated.appearance.font_scheme, FONT_SCHEME_VERSION);
+
+        // After migration a deliberate choice of Inter is kept.
+        let mut chosen = migrated;
+        chosen.appearance.app_font = "Inter".to_string();
+        chosen.appearance.heading_font = SAME_AS_READING_FONT.to_string();
+        let kept = chosen.normalized();
+        assert_eq!(kept.appearance.app_font, "Inter");
+        assert_eq!(kept.appearance.heading_font, SAME_AS_READING_FONT);
     }
 
     #[test]
@@ -638,7 +700,7 @@ mod tests {
         let normalized = settings.normalized();
         assert_eq!(normalized.appearance.text_scale, 1.25);
         assert_eq!(normalized.appearance.app_font, "Segoe UI color red");
-        assert_eq!(normalized.appearance.text_font, "Inter");
+        assert_eq!(normalized.appearance.text_font, SAME_AS_INTERFACE_FONT);
         assert_eq!(normalized.appearance.heading_font, "Bodoni colorred");
         assert_eq!(normalized.appearance.code_font, "System Monospace");
         assert_eq!(normalized.workspace.reader_split_ratio, 0.32);

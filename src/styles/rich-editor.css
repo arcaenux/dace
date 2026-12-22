@@ -13,7 +13,7 @@
   min-height: 50vh;
   outline: none;
   color: var(--text-primary);
-  font-family: var(--font-editorial);
+  font-family: var(--font-reading);
   font-size: 16.5px;
   line-height: 1.72;
   caret-color: var(--accent-primary);

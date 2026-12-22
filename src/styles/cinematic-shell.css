@@ -140,7 +140,7 @@ body,
 
 .topbar-breadcrumb-sep {
   color: var(--text-muted);
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: 12px;
   line-height: 1;
   opacity: 0.6;
@@ -171,7 +171,7 @@ body,
 
 .topbar-version {
   color: var(--text-muted);
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: 11px;
   letter-spacing: 0.02em;
   margin-right: 4px;
@@ -189,7 +189,7 @@ body,
   border-radius: var(--radius-pill);
   background: var(--bg-surface-elevated);
   color: var(--text-secondary);
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;

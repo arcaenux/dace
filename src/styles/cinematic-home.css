@@ -149,7 +149,7 @@
   margin: 0;
   overflow: hidden;
   color: var(--text-primary);
-  font-family: var(--font-editorial);
+  font-family: var(--font-reading);
   font-size: 15px;
   line-height: 1.5;
   -webkit-box-orient: vertical;
@@ -448,7 +448,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--text-primary);
-  font-family: var(--font-display);
+  font-family: var(--font-interface);
   font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;

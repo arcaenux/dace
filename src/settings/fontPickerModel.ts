@@ -1,116 +1,147 @@
 import {
+  BUILT_IN_FONTS,
   DEFAULT_APP_FONT,
   DEFAULT_CODE_FONT,
   DEFAULT_HEADING_FONT,
   DEFAULT_TEXT_FONT,
+  SAME_AS_INTERFACE_FONT,
   SAME_AS_READING_FONT,
+  SYSTEM_MONO_FONT,
+  SYSTEM_SANS_FONT,
+  SYSTEM_SERIF_FONT,
+  fontLabel,
+  isBuiltInFont,
+  isLinkedFont,
+  resolveFontStacks,
   sanitizeFontFamily,
+  type FontChoices,
   type SystemFont,
 } from "./fonts.ts";
 
 export type FontFilter = "all" | "serif" | "sans" | "mono";
 export type FontRole = "interface" | "reading" | "heading" | "code";
-export type FontChoiceGroup = "Recently used" | "Dace defaults" | "All fonts";
+export type FontChoiceGroup = "Built in" | "Recently used" | "Installed fonts";
 
 export interface FontPickerChoice {
+  /** Stored value: an installed family, a built-in key or a "same as" link. */
   value: string;
-  family: string;
   label: string;
+  /** What the choice renders with, "same as" links resolved. */
+  stack: string;
+  /** For "same as" links: the font they follow right now. */
+  detail: string | null;
   group: FontChoiceGroup;
   category: Exclude<FontFilter, "all">;
   installed: boolean;
+  isDefault: boolean;
 }
 
 export const RECENT_FONTS_KEY = "dace.font-picker.recent.v1";
 export const FONT_PREVIEW_SENTENCE = "The quick brown fox jumps over the lazy dog.";
 const MAX_RECENT_FONTS = 8;
 
-const DEFAULTS: Record<FontRole, string> = {
+export const ROLE_DEFAULTS: Record<FontRole, string> = {
   interface: DEFAULT_APP_FONT,
   reading: DEFAULT_TEXT_FONT,
   heading: DEFAULT_HEADING_FONT,
   code: DEFAULT_CODE_FONT,
 };
 
+const ROLE_KEYS: Record<FontRole, keyof FontChoices> = {
+  interface: "appFont",
+  reading: "textFont",
+  heading: "headingFont",
+  code: "codeFont",
+};
+
+/** Built-in choices per role, default first. Few on purpose. */
+const BUILT_INS: Record<FontRole, string[]> = {
+  interface: [SYSTEM_SANS_FONT],
+  reading: [SAME_AS_INTERFACE_FONT, SYSTEM_SANS_FONT, SYSTEM_SERIF_FONT],
+  heading: [SYSTEM_SERIF_FONT, SAME_AS_READING_FONT, SAME_AS_INTERFACE_FONT],
+  code: [SYSTEM_MONO_FONT],
+};
+
 const SERIF_HINTS = /serif|garamond|georgia|times|cambria|baskerville|caslon|palatino|bookman|bodoni|didot|charter|constantia|cochin|lora|merriweather/i;
 const MONO_HINTS = /mono|monospaced|code|console|typewriter|courier/i;
 
 export function fontCategory(family: string): Exclude<FontFilter, "all"> {
+  if (BUILT_IN_FONTS[family]) return BUILT_IN_FONTS[family].category;
   if (MONO_HINTS.test(family)) return "mono";
+  if (/sans/i.test(family)) return "sans";
   if (SERIF_HINTS.test(family)) return "serif";
   return "sans";
 }
 
-function systemChoice(value: string, group: FontChoiceGroup, installedNames: Set<string>): FontPickerChoice {
-  const isSystemMono = value === DEFAULT_CODE_FONT;
-  const isSameAsReading = value === SAME_AS_READING_FONT;
-  return {
-    value,
-    family: isSystemMono ? DEFAULT_CODE_FONT : value,
-    label: isSameAsReading ? "Same as Reading" : value,
-    group,
-    category: isSystemMono ? "mono" : fontCategory(value),
-    installed: isSystemMono || isSameAsReading || installedNames.has(value.toLocaleLowerCase()),
-  };
+export function roleKey(role: FontRole): keyof FontChoices {
+  return ROLE_KEYS[role];
+}
+
+/** The stack a value would render with in this role, given the other settings. */
+export function stackForChoice(role: FontRole, value: string, current: FontChoices): string {
+  const stacks = resolveFontStacks({ ...current, [ROLE_KEYS[role]]: value });
+  return role === "interface" ? stacks.interface : role === "reading" ? stacks.reading : role === "heading" ? stacks.heading : stacks.code;
+}
+
+/** Name of the font a "same as" link follows right now. */
+function linkedDetail(value: string, current: FontChoices): string | null {
+  if (value === SAME_AS_INTERFACE_FONT) return fontLabel(current.appFont);
+  if (value === SAME_AS_READING_FONT) {
+    return current.textFont === SAME_AS_INTERFACE_FONT ? fontLabel(current.appFont) : fontLabel(current.textFont);
+  }
+  return null;
 }
 
 export function buildFontChoices(options: {
   role: FontRole;
   fonts: SystemFont[];
   recent: string[];
-  selected: string;
-  readingFont: string;
+  current: FontChoices;
   canEnumerate: boolean;
 }): FontPickerChoice[] {
-  const { role, fonts, recent, selected, readingFont, canEnumerate } = options;
+  const { role, fonts, recent, current, canEnumerate } = options;
+  const selected = current[ROLE_KEYS[role]];
   const installed = new Map<string, string>();
   for (const font of fonts) {
-    const safe = sanitizeFontFamily(font.family);
-    if (safe) installed.set(safe.toLocaleLowerCase(), safe);
+    const safe = sanitizeFontFamily(font.family, "");
+    if (safe && !isBuiltInFont(safe) && !isLinkedFont(safe)) installed.set(safe.toLocaleLowerCase(), safe);
   }
-  const allNames = new Set(installed.keys());
-  const defaults = [DEFAULTS[role]];
-  if (role === "heading") defaults.push(SAME_AS_READING_FONT);
   const rows: FontPickerChoice[] = [];
-  const seenByGroup = new Map<FontChoiceGroup, Set<string>>();
-  const add = (value: string, group: FontChoiceGroup, familyOverride?: string) => {
-    const specialMono = value === DEFAULT_CODE_FONT;
-    const specialSame = value === SAME_AS_READING_FONT;
-    const family = specialSame
-      ? sanitizeFontFamily(readingFont, DEFAULT_TEXT_FONT)
-      : specialMono
-        ? DEFAULT_CODE_FONT
-        : installed.get(sanitizeFontFamily(value).toLocaleLowerCase()) ?? sanitizeFontFamily(familyOverride ?? value);
-    const key = specialSame ? value : family.toLocaleLowerCase();
-    let seen = seenByGroup.get(group);
-    if (!seen) {
-      seen = new Set<string>();
-      seenByGroup.set(group, seen);
-    }
-    if (seen.has(key)) return;
-    seen.add(key);
-    const choice = systemChoice(value, group, allNames);
+  const seen = new Map<FontChoiceGroup, Set<string>>();
+  const add = (value: string, group: FontChoiceGroup, isInstalled: boolean) => {
+    const key = value.toLocaleLowerCase();
+    const groupSeen = seen.get(group) ?? new Set<string>();
+    if (groupSeen.has(key)) return;
+    groupSeen.add(key);
+    seen.set(group, groupSeen);
+    const linked = isLinkedFont(value);
     rows.push({
-      ...choice,
-      family,
-      category: fontCategory(family),
-      installed: specialSame || specialMono || !canEnumerate || allNames.has(family.toLocaleLowerCase()),
-      label: specialSame ? "Same as Reading" : family,
+      value,
+      label: fontLabel(value),
+      stack: stackForChoice(role, value, current),
+      detail: linked ? linkedDetail(value, current) : null,
+      group,
+      category: linked ? fontCategory(linkedDetail(value, current) ?? "") : fontCategory(value),
+      installed: isInstalled,
+      isDefault: value === ROLE_DEFAULTS[role],
     });
   };
 
-  for (const family of recent) add(family, "Recently used");
-  for (const family of defaults) add(family, "Dace defaults", family === SAME_AS_READING_FONT ? readingFont : undefined);
-  for (const family of installed.values()) add(family, "All fonts");
+  for (const value of BUILT_INS[role]) add(value, "Built in", true);
+  for (const family of recent) {
+    const safe = sanitizeFontFamily(family, "");
+    if (!safe || isBuiltInFont(safe) || isLinkedFont(safe)) continue;
+    const real = installed.get(safe.toLocaleLowerCase());
+    // Recent fonts that are no longer installed would only add noise.
+    if (canEnumerate && !real) continue;
+    add(real ?? safe, "Recently used", true);
+  }
+  for (const family of installed.values()) add(family, "Installed fonts", true);
 
-  if (selected && selected !== SAME_AS_READING_FONT && selected !== DEFAULT_CODE_FONT) {
-    const normalized = sanitizeFontFamily(selected);
-    const selectedIsInstalled = allNames.has(normalized.toLocaleLowerCase());
-    if (!rows.some((row) => row.group === "All fonts" && row.family.toLocaleLowerCase() === normalized.toLocaleLowerCase())) {
-      add(normalized, "All fonts");
-      const row = rows.find((item) => item.group === "All fonts" && item.family.toLocaleLowerCase() === normalized.toLocaleLowerCase());
-      if (row) row.installed = !canEnumerate || selectedIsInstalled;
-    }
+  // A saved font that is not installed stays visible, marked as missing.
+  if (selected && !isBuiltInFont(selected) && !isLinkedFont(selected)) {
+    const known = installed.get(selected.toLocaleLowerCase());
+    if (!known) add(selected, "Installed fonts", !canEnumerate);
   }
   return rows;
 }

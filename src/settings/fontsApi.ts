@@ -1,9 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { isTauriEnvironment } from "../focus/tauriWindow";
-import { DEFAULT_APP_FONT, type SystemFont } from "./fonts";
+import type { SystemFont } from "./fonts";
 
+/** Browser preview only: common families, not a claim about this device. */
 const FALLBACK_FAMILIES = [
-  DEFAULT_APP_FONT,
   "Aptos",
   "Arial",
   "Calibri",

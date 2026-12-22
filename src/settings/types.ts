@@ -19,14 +19,16 @@ export interface AppearanceSettings {
   textScale: number;
   reducedMotion: boolean;
   sidebarCollapsed: boolean;
-  /** Installed font family used for the application interface. */
+  /** Interface: an installed family or a built-in choice (see settings/fonts.ts). */
   appFont: string;
-  /** Installed font family used for reader and editorial text. */
+  /** Notes and documents: an installed family, a built-in, or SAME_AS_INTERFACE_FONT. */
   textFont: string;
-  /** Installed font family used for headings, or SAME_AS_READING_FONT. */
+  /** Titles and headings: an installed family, a built-in, or a "same as" link. */
   headingFont: string;
-  /** Installed font family used for code, or the system monospace default. */
+  /** Code: an installed family or SYSTEM_MONO_FONT. */
   codeFont: string;
+  /** Font settings scheme; older saves are migrated once (see FONT_SCHEME_VERSION). */
+  fontScheme: number;
 }
 
 export interface WorkspaceSettings {

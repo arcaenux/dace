@@ -60,7 +60,7 @@
   font-size: var(--font-size-xs);
   color: var(--text-primary);
   outline: none;
-  font-family: var(--font-sans);
+  font-family: var(--font-interface);
 }.record-search-input::placeholder {
   color: var(--text-muted);
 }.clear-search-btn {
@@ -82,7 +82,7 @@
   border: 1px solid var(--border-subtle);
   color: var(--text-secondary);
   font-size: 11px;
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   padding: 2px 8px;
   border-radius: 999px;
   cursor: pointer;
@@ -139,7 +139,7 @@
   font-size: 11px;
   color: var(--text-muted);
   flex-shrink: 0;
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
 }.card-tags {
   display: flex;
   flex-wrap: wrap;
@@ -147,7 +147,7 @@
   margin-top: 2px;
 }.card-tag {
   font-size: var(--type-micro);
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   color: var(--text-muted);
 }/* Central Editor Area */
 .knowledge-main-area {
@@ -193,7 +193,7 @@
   border: 1px solid var(--border-medium);
   color: var(--text-primary);
   font-size: var(--font-size-xs);
-  font-family: var(--font-sans);
+  font-family: var(--font-interface);
   padding: 5px 14px;
   border-radius: var(--radius-pill);
   cursor: pointer;
@@ -235,7 +235,7 @@
 }/* Save Status Indicator */
 .save-status-indicator {
   font-size: var(--font-size-xs);
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   display: inline-flex;
   align-items: center;
   margin-left: var(--space-2);
@@ -316,7 +316,7 @@
   border: 1px solid var(--border-medium);
   color: var(--text-secondary);
   font-size: 11px;
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   padding: 2px 6px;
   border-radius: var(--radius-sm);
   display: inline-flex;
@@ -336,7 +336,7 @@
   background: transparent;
   border: none;
   font-size: var(--font-size-xs);
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   color: var(--text-primary);
   outline: none;
   min-width: 120px;
@@ -350,7 +350,7 @@
   background: transparent;
   border: none;
   font-size: 1.0625rem;
-  font-family: var(--font-editorial);
+  font-family: var(--font-reading);
   color: var(--text-primary);
   line-height: 1.78;
   letter-spacing: -0.005em;
@@ -359,7 +359,7 @@
   padding: var(--space-2) 0;
 }.editor-textarea::placeholder {
   color: var(--text-dim);
-  font-family: var(--font-editorial);
+  font-family: var(--font-reading);
   font-style: italic;
   font-size: 1.0625rem;
   letter-spacing: var(--letter-spacing-quote);
@@ -367,7 +367,7 @@
 blockquote,
 .knowledge-quote,
 .quotation-excerpt {
-  font-family: var(--font-quotation);
+  font-family: var(--font-reading);
   font-style: italic;
   font-size: 1.0625rem;
   line-height: var(--line-height-relaxed);
@@ -448,7 +448,7 @@ blockquote,
   cursor: pointer;
   padding: 4px 0;
   color: var(--text-secondary);
-  font-family: var(--font-sans);
+  font-family: var(--font-interface);
   font-size: var(--font-size-sm);
   transition: color var(--duration-fast);
 }.relationships-toggle-btn:hover {
@@ -467,7 +467,7 @@ blockquote,
   border-radius: var(--radius-full);
   padding: 1px 7px;
   font-size: 11px;
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   color: var(--text-muted);
 }.relationships-empty-state {
   padding: var(--space-4) var(--space-6);
@@ -496,7 +496,7 @@ blockquote,
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-dim);
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
 }.relationship-items-list {
   display: flex;
   flex-direction: column;
@@ -520,7 +520,7 @@ blockquote,
   gap: var(--space-3);
 }.rel-badge {
   font-size: 11px;
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   padding: 2px 8px;
   border-radius: var(--radius-sm);
   background-color: var(--accent-subtle);
@@ -536,7 +536,7 @@ blockquote,
   border: none;
   padding: 0;
   margin: 0;
-  font-family: var(--font-display);
+  font-family: var(--font-interface);
   font-size: var(--font-size-sm);
   font-weight: 500;
   letter-spacing: var(--letter-spacing-editorial);
@@ -548,7 +548,7 @@ blockquote,
   color: var(--accent-text);
   text-decoration: underline;
 }.rel-description {
-  font-family: var(--font-quotation);
+  font-family: var(--font-interface);
   font-style: italic;
   font-size: var(--font-size-xs);
   letter-spacing: var(--letter-spacing-quote);
@@ -618,7 +618,7 @@ blockquote,
   border-radius: var(--radius-sm);
   font-size: var(--font-size-sm);
   color: var(--text-primary);
-  font-family: var(--font-sans);
+  font-family: var(--font-interface);
   outline: none;
   transition: border-color var(--duration-fast);
 }.relationship-search-input:focus,
@@ -645,7 +645,7 @@ blockquote,
   background-color: var(--accent-subtle);
   border-left: 3px solid var(--accent-primary);
 }.candidate-title {
-  font-family: var(--font-display);
+  font-family: var(--font-interface);
   font-size: var(--font-size-sm);
   font-weight: 500;
   letter-spacing: var(--letter-spacing-editorial);

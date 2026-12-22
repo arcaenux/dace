@@ -207,19 +207,18 @@
   --ambient-veil: none;
 
   /* ------------------------------------------------------------------
-     5. Typography — four settings-driven font roles
+     5. Typography — four font roles, one per Appearance setting
+        --font-interface  Interface: menus, buttons, lists, panels, labels
+        --font-reading    Notes and documents: the text you read and write
+        --font-display    Titles and headings: page titles, headings in notes
+        --font-mono       Code: code, keys, numbers that must line up
+     Settings resolve each role to a full stack (src/settings/fonts.ts);
+     the fallbacks here only cover the first paint.
      ------------------------------------------------------------------ */
-  --font-app: var(--dace-interface-font, sans-serif);
-  --font-text: var(--dace-reading-font, sans-serif);
-  --font-code: var(--dace-code-font, monospace);
-
-  --font-interface: var(--font-app);
-  --font-sans: var(--font-app);
-  --font-display: var(--dace-heading-font, serif);
-  --font-label: var(--font-app);
-  --font-editorial: var(--font-text);
-  --font-quotation: var(--font-display);
-  --font-mono: var(--font-code);
+  --font-interface: var(--dace-interface-font, system-ui, sans-serif);
+  --font-reading: var(--dace-reading-font, var(--font-interface));
+  --font-display: var(--dace-heading-font, Georgia, serif);
+  --font-mono: var(--dace-code-font, ui-monospace, monospace);
 
   --letter-spacing-display: -0.025em;
   --letter-spacing-editorial: -0.015em;

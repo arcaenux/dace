@@ -8,7 +8,8 @@ import {
   DEFAULT_CODE_FONT,
   DEFAULT_HEADING_FONT,
   DEFAULT_TEXT_FONT,
-  SAME_AS_READING_FONT,
+  isBuiltInFont,
+  isLinkedFont,
   type SystemFont,
 } from "./fonts";
 import { FontPicker } from "./FontPicker";
@@ -476,9 +477,27 @@ export function SettingsView({ onExportBackup, onRestoreBackup, initialSection =
       ...current,
       appearance: { ...current.appearance, [key]: value },
     }));
-    const recentValue = value === SAME_AS_READING_FONT ? settings.appearance.textFont : value;
-    try { setRecentFonts(rememberRecentFont(recentValue, window.localStorage)); } catch { /* Settings still save without recent history. */ }
+    // Only installed fonts are worth remembering; built-ins are always listed.
+    if (isBuiltInFont(value) || isLinkedFont(value)) return;
+    try { setRecentFonts(rememberRecentFont(value, window.localStorage)); } catch { /* Settings still save without recent history. */ }
   };
+
+  const fontsAreDefault =
+    settings.appearance.appFont === DEFAULT_APP_FONT &&
+    settings.appearance.textFont === DEFAULT_TEXT_FONT &&
+    settings.appearance.headingFont === DEFAULT_HEADING_FONT &&
+    settings.appearance.codeFont === DEFAULT_CODE_FONT;
+  const resetFonts = () =>
+    patch((current) => ({
+      ...current,
+      appearance: {
+        ...current.appearance,
+        appFont: DEFAULT_APP_FONT,
+        textFont: DEFAULT_TEXT_FONT,
+        headingFont: DEFAULT_HEADING_FONT,
+        codeFont: DEFAULT_CODE_FONT,
+      },
+    }));
 
   const handleReset = () => {
     if (
@@ -635,18 +654,42 @@ export function SettingsView({ onExportBackup, onRestoreBackup, initialSection =
                 }
               />
             </Field>
-            <Field label="Interface" description="Menus, buttons and labels across Dace.">
-              <FontPicker label="Interface" role="interface" value={settings.appearance.appFont} defaultValue={DEFAULT_APP_FONT} readingFont={settings.appearance.textFont} fonts={fonts} recent={recentFonts} canEnumerate={!usingFallback} disabled={loadingFonts} onChange={(value) => changeFont("appFont", value)} />
+            <Field label="Interface" description="Menus, buttons, lists and panels.">
+              <FontPicker label="Interface" role="interface" current={settings.appearance} fonts={fonts} recent={recentFonts} canEnumerate={!usingFallback} disabled={loadingFonts} onChange={(value) => changeFont("appFont", value)} />
             </Field>
-            <Field label="Reading" description="Notes and text documents.">
-              <FontPicker label="Reading" role="reading" value={settings.appearance.textFont} defaultValue={DEFAULT_TEXT_FONT} readingFont={settings.appearance.textFont} fonts={fonts} recent={recentFonts} canEnumerate={!usingFallback} disabled={loadingFonts} onChange={(value) => changeFont("textFont", value)} />
+            <Field label="Notes and documents" description="The text you read and write.">
+              <FontPicker label="Notes and documents" role="reading" current={settings.appearance} fonts={fonts} recent={recentFonts} canEnumerate={!usingFallback} disabled={loadingFonts} onChange={(value) => changeFont("textFont", value)} />
             </Field>
-            <Field label="Headings" description="Titles and headings across Dace.">
-              <FontPicker label="Headings" role="heading" value={settings.appearance.headingFont} defaultValue={DEFAULT_HEADING_FONT} readingFont={settings.appearance.textFont} fonts={fonts} recent={recentFonts} canEnumerate={!usingFallback} disabled={loadingFonts} onChange={(value) => changeFont("headingFont", value)} />
+            <Field label="Titles and headings" description="Page titles and headings inside notes.">
+              <FontPicker label="Titles and headings" role="heading" current={settings.appearance} fonts={fonts} recent={recentFonts} canEnumerate={!usingFallback} disabled={loadingFonts} onChange={(value) => changeFont("headingFont", value)} />
             </Field>
-            <Field label="Code" description="Code blocks and the Terminal extra.">
-              <FontPicker label="Code" role="code" value={settings.appearance.codeFont} defaultValue={DEFAULT_CODE_FONT} readingFont={settings.appearance.textFont} fonts={fonts} recent={recentFonts} canEnumerate={!usingFallback} disabled={loadingFonts} onChange={(value) => changeFont("codeFont", value)} />
+            <Field label="Code" description="Code blocks, shortcuts and the Terminal extra.">
+              <FontPicker label="Code" role="code" current={settings.appearance} fonts={fonts} recent={recentFonts} canEnumerate={!usingFallback} disabled={loadingFonts} onChange={(value) => changeFont("codeFont", value)} />
             </Field>
+            <div className="settings-font-sample" aria-label="Where each font is used">
+              <div className="settings-font-sample-row">
+                <span className="settings-font-sample-ui">Notes · Library · Connections</span>
+                <span className="settings-font-sample-tag">Interface</span>
+              </div>
+              <div className="settings-font-sample-row">
+                <span className="settings-font-sample-title">Notes on deep work</span>
+                <span className="settings-font-sample-tag">Titles and headings</span>
+              </div>
+              <div className="settings-font-sample-row">
+                <span className="settings-font-sample-body">Long, focused sessions let an idea settle before it is written down.</span>
+                <span className="settings-font-sample-tag">Notes and documents</span>
+              </div>
+              <div className="settings-font-sample-row">
+                <code className="settings-font-sample-code">focus_minutes = 90</code>
+                <span className="settings-font-sample-tag">Code</span>
+              </div>
+              <div className="settings-font-sample-foot">
+                <span>Choices marked “Same as” follow the setting they name.</span>
+                <button type="button" onClick={resetFonts} disabled={fontsAreDefault}>
+                  Use default fonts
+                </button>
+              </div>
+            </div>
             {usingFallback && (
               <p className="settings-font-notice">
                 Installed fonts are listed in the desktop app. The browser preview shows a short

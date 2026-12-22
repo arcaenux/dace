@@ -36,7 +36,7 @@
   border-radius: var(--radius-md);
   background: var(--bg-surface);
   color: var(--text-secondary);
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: var(--type-mono);
   letter-spacing: 0.04em;
 }.dace-app .reader-doc-select-btn {
@@ -56,7 +56,7 @@
   background: var(--accent-muted);
   color: var(--accent-text);
 }.dace-app .reader-page-indicator {
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: var(--type-mono);
   letter-spacing: 0.06em;
   color: var(--text-muted);
@@ -74,7 +74,7 @@
   border-left: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-elevated);
   backdrop-filter: none;
-}.dace-app .reader-drawer-tabs { background: var(--bg-surface-elevated); border-bottom: 1px solid var(--border-subtle); }.dace-app .drawer-tab { font-family: var(--font-label); font-size: var(--type-micro); letter-spacing: var(--tracking-upper-label); }.dace-app .drawer-tab.active { color: var(--accent-text); border-bottom-color: var(--accent-primary); }.dace-app .drawer-close-btn {
+}.dace-app .reader-drawer-tabs { background: var(--bg-surface-elevated); border-bottom: 1px solid var(--border-subtle); }.dace-app .drawer-tab { font-family: var(--font-interface); font-size: var(--type-micro); letter-spacing: var(--tracking-upper-label); }.dace-app .drawer-tab.active { color: var(--accent-text); border-bottom-color: var(--accent-primary); }.dace-app .drawer-close-btn {
   flex: 0 0 36px;
   display: inline-grid;
   place-items: center;
@@ -103,7 +103,7 @@
   border-radius: var(--radius-md);
   background: var(--bg-surface);
   color: var(--text-primary);
-}.dace-app .card-action-link { color: var(--accent-text); font-family: var(--font-label); font-size: var(--type-micro); letter-spacing: 0.06em; }.dace-app .floating-selection-toolbar,
+}.dace-app .card-action-link { color: var(--accent-text); font-family: var(--font-interface); font-size: var(--type-micro); letter-spacing: 0.06em; }.dace-app .floating-selection-toolbar,
 .dace-app .scanned-pdf-banner {
   border: 1px solid rgba(var(--brand-blue-rgb), 0.45);
   border-radius: var(--radius-lg);
@@ -120,7 +120,7 @@
    -------------------------------------------------------------------------- */
 .dace-app .knowledge-graph-container {
   background: var(--bg-app);
-}.dace-app .knowledge-graph-canvas { border-radius: 0; }.dace-app .result-title { font-family: var(--font-display); font-size: var(--type-body); font-weight: 500; color: var(--text-primary); }.dace-app .empty-sub { max-width: 380px; font-size: var(--type-body); line-height: 1.6; color: var(--text-secondary); }/* --------------------------------------------------------------------------
+}.dace-app .knowledge-graph-canvas { border-radius: 0; }.dace-app .result-title { font-family: var(--font-interface); font-size: var(--type-body); font-weight: 500; color: var(--text-primary); }.dace-app .empty-sub { max-width: 380px; font-size: var(--type-body); line-height: 1.6; color: var(--text-secondary); }/* --------------------------------------------------------------------------
    Focus space — only the document and a quiet exit
    -------------------------------------------------------------------------- */
 .dace-app .focus-space-container {
@@ -182,7 +182,7 @@
   background: transparent;
   box-shadow: none;
   text-align: left;
-}.dace-app .activity-title { font-family: var(--font-display); font-size: 26px; font-weight: 500; letter-spacing: -0.03em; color: var(--text-primary); }.dace-app .activity-desc { font-family: var(--font-editorial); font-size: 14px; line-height: 1.6; color: var(--text-secondary); }
+}.dace-app .activity-title { font-family: var(--font-display); font-size: 26px; font-weight: 500; letter-spacing: -0.03em; color: var(--text-primary); }.dace-app .activity-desc { font-family: var(--font-interface); font-size: 14px; line-height: 1.6; color: var(--text-secondary); }
 
 /* Responsive internal workspaces */
 @media (max-width: 1080px) {.dace-app .reader-header { padding: 0 16px; }.dace-app .reader-drawer { width: min(300px, 42vw); }

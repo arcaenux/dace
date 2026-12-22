@@ -1055,7 +1055,7 @@ export const WorkspaceShell: FC = () => {
           >
             <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
               <div>
-                <div style={{ fontSize: "var(--font-size-xs)", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.08em", fontFamily: "var(--font-label)" }}>
+                <div style={{ fontSize: "var(--font-size-xs)", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.08em", fontFamily: "var(--font-interface)" }}>
                   Current Activity
                 </div>
                 <div style={{ fontWeight: 600, color: "var(--text-primary)", marginTop: "4px" }}>
@@ -1064,7 +1064,7 @@ export const WorkspaceShell: FC = () => {
               </div>
 
               <div>
-                <div style={{ fontSize: "var(--font-size-xs)", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.08em", fontFamily: "var(--font-label)" }}>
+                <div style={{ fontSize: "var(--font-size-xs)", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.08em", fontFamily: "var(--font-interface)" }}>
                   Focus Space
                 </div>
                 <div style={{ color: "var(--text-secondary)", marginTop: "4px" }}>
@@ -1072,7 +1072,7 @@ export const WorkspaceShell: FC = () => {
                 </div>
               </div>
 
-              <div style={{ marginTop: "var(--space-4)", paddingTop: "var(--space-4)", borderTop: "1px solid var(--border-subtle)", fontSize: "var(--font-size-xs)", color: "var(--text-muted)", lineHeight: "1.5", fontFamily: "var(--font-label)" }}>
+              <div style={{ marginTop: "var(--space-4)", paddingTop: "var(--space-4)", borderTop: "1px solid var(--border-subtle)", fontSize: "var(--font-size-xs)", color: "var(--text-muted)", lineHeight: "1.5", fontFamily: "var(--font-interface)" }}>
                 Panels in Dace only consume screen space when summoned. Dismiss with <kbd>Esc</kbd> or the close control.
               </div>
             </div>
