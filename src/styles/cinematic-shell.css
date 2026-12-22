@@ -74,11 +74,6 @@ body,
   box-shadow: var(--input-focus-ring);
 }
 
-.dace-app :is(.panel-close-btn, .search-clear-btn, .tag-remove-btn) {
-  min-width: 24px;
-  min-height: 24px;
-}
-
 /* --------------------------------------------------------------------------
    Top Bar Region (Compact 48px Header Chrome)
    -------------------------------------------------------------------------- */

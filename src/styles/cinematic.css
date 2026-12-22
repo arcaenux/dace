@@ -226,7 +226,6 @@ body,
 .card-tag,
 .tag-chip,
 .relationships-count-badge,
-.card-badge,
 .file-type-pill,
 .preview-badge,
 .status-badge {
@@ -250,7 +249,6 @@ body,
 .desk-empty-state,
 .attachments-empty-state,
 .record-list-empty,
-.graph-empty-card,
 .candidate-empty,
 .relationships-empty-state,
 .search-empty,
@@ -647,8 +645,7 @@ body,
   border-color: rgba(var(--brand-blue-rgb), 0.42);
   background: var(--state-selected);
   color: var(--text-primary);
-}.card-title { font-family: var(--font-display); font-weight: 500; color: var(--text-primary); }.card-preview,
-.card-date { color: var(--text-muted); }.editor-meta-bar {
+}.card-date { color: var(--text-muted); }.editor-meta-bar {
   border-bottom: 1px solid var(--border-subtle);
   background: rgba(11, 11, 11, 0.6);
 }.editor-title-input {
@@ -682,8 +679,7 @@ body,
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   background: var(--bg-surface-elevated);
-}.rel-badge,
-.chip-type {
+}.rel-badge {
   border-color: rgba(var(--brand-blue-rgb), 0.28);
   background: rgba(var(--brand-blue-rgb), 0.08);
   color: var(--accent-text);
@@ -758,8 +754,7 @@ body,
   border-radius: var(--radius-sm);
   background: rgba(30, 30, 30, 0.6);
   color: var(--text-secondary);
-}.card-note-area,
-.card-note-edit,
+}.card-note-edit,
 .excerpt-commentary {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
@@ -791,64 +786,7 @@ body,
     var(--bg-app);
 }.knowledge-graph-canvas {
   border-radius: var(--radius-md);
-}.graph-top-actions,
-.graph-viewport-controls {
-  display: flex;
-  gap: 8px;
-}.graph-control-btn,
-.graph-top-actions .desk-btn,
-.graph-viewport-controls .desk-btn {
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  background: rgba(20, 20, 20, 0.86);
-  color: var(--text-secondary);
-  box-shadow: none;
-  backdrop-filter: blur(10px);
-}.graph-control-btn:hover,
-.graph-top-actions .desk-btn:hover,
-.graph-viewport-controls .desk-btn:hover {
-  border-color: var(--border-active);
-  color: var(--text-primary);
-  box-shadow: var(--glow-accent);
-}.graph-floating-search-bar,
-.graph-search-input-wrapper,
-.graph-search-dropdown,
-.graph-contextual-card,
-.graph-empty-card {
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: rgba(20, 20, 20, 0.92);
-  box-shadow: var(--shadow-elevated);
-  backdrop-filter: blur(14px);
-}.graph-search-input {
-  background: transparent;
-  color: var(--text-primary);
-  font-family: var(--font-interface);
-}.graph-search-input::placeholder { color: var(--text-muted); }.search-result-item {
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  color: var(--text-secondary);
-}.search-result-item:hover,
-.search-result-item.selected {
-  border-color: rgba(var(--brand-blue-rgb), 0.38);
-  background: var(--state-selected);
-  color: var(--text-primary);
-}.result-title { font-family: var(--font-display); font-weight: 500; }.result-preview { color: var(--text-muted); }.search-clear-btn,
-.card-close-btn { color: var(--text-muted); }.search-clear-btn:hover,
-.card-close-btn:hover { color: var(--text-primary); }.edge-node-btn,
-.edge-rel-badge,
-.connected-chip {
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-pill);
-  background: var(--badge-bg);
-  color: var(--text-secondary);
-  font-family: var(--font-label);
-  font-size: var(--type-micro);
-}.edge-rel-badge { border-color: rgba(var(--brand-blue-rgb), 0.3); color: var(--accent-text); }.connected-chip.incoming { border-color: rgba(var(--neutral-300-rgb), 0.35); }.connected-chip.outgoing { border-color: rgba(var(--brand-blue-rgb), 0.4); }.empty-constellation-icon { color: var(--accent-text); filter: drop-shadow(0 0 12px rgba(var(--brand-blue-rgb), 0.35)); }.empty-heading,
-.card-title { font-family: var(--font-display); font-weight: 500; color: var(--text-primary); }.empty-sub,
-.card-preview,
-.connections-empty,
-.edge-desc-text { color: var(--text-muted); }/* --------------------------------------------------------------------------
+}.result-title { font-family: var(--font-display); font-weight: 500; }.card-close-btn { color: var(--text-muted); }.card-close-btn:hover { color: var(--text-primary); }.empty-sub { color: var(--text-muted); }/* --------------------------------------------------------------------------
    Attachments & previews
    -------------------------------------------------------------------------- */
 .record-attachments-section {

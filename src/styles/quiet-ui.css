@@ -33,9 +33,6 @@
 .dace-app .preview-modal-container,
 .dace-app .attachment-details-modal,
 .dace-app .workspace-error-card,
-.dace-app .graph-contextual-card,
-.dace-app .graph-search-results,
-.dace-app .graph-controls,
 .dace-app .quiet-notice {
   background-image: none !important;
 }
@@ -53,9 +50,6 @@
 .dace-app .preview-modal-container,
 .dace-app .attachment-details-modal,
 .dace-app .workspace-error-card,
-.dace-app .graph-contextual-card,
-.dace-app .graph-search-results,
-.dace-app .graph-controls,
 .dace-app .contextual-panel,
 .dace-app .desk-context-panel,
 .dace-app .reader-command-center,
@@ -83,8 +77,7 @@
 .dace-app .hero-vignette,
 .dace-app .hero-orbit,
 .dace-app .hero-corner,
-.dace-app .hero-signal,
-.dace-app .empty-constellation-icon {
+.dace-app .hero-signal {
   display: none !important;
 }
 
@@ -96,8 +89,7 @@
   box-shadow: none !important;
 }
 
-.dace-app .topbar-brand-logo,
-.dace-app .empty-constellation-icon {
+.dace-app .topbar-brand-logo {
   filter: none !important;
 }
 
@@ -115,9 +107,6 @@
 .dace-app .preview-modal-container,
 .dace-app .attachment-details-modal,
 .dace-app .workspace-error-card,
-.dace-app .graph-contextual-card,
-.dace-app .graph-search-results,
-.dace-app .graph-controls,
 .dace-app .contextual-panel,
 .dace-app .desk-context-panel,
 .dace-app .reader-command-center,
@@ -135,9 +124,7 @@
 .dace-app .restore-modal,
 .dace-app .preview-modal-container,
 .dace-app .attachment-details-modal,
-.dace-app .workspace-error-card,
-.dace-app .graph-contextual-card,
-.dace-app .graph-search-results {
+.dace-app .workspace-error-card {
   border: var(--border-hairline) !important;
   border-radius: var(--radius-xl) !important;
 }
@@ -201,7 +188,6 @@
 .dace-app .attachment-details-modal,
 .dace-app .contextual-panel.open,
 .dace-app .desk-context-panel.open,
-.dace-app .graph-contextual-card,
 .dace-app .desk-empty-state,
 .dace-app .quiet-notice,
 .dace-app .hero-artwork,
@@ -230,7 +216,6 @@
 .dace-app .attachment-card:hover,
 .dace-app .settings-field:hover,
 .dace-app .drawer-tab:hover,
-.dace-app .graph-control-btn:hover:not(:disabled),
 .dace-app .home-workspace-card:hover .home-ws-arrow,
 .dace-app button:not(:disabled):active {
   transform: none !important;
@@ -243,7 +228,6 @@
 
 .dace-app .topbar-icon-btn:hover:not(:disabled),
 .dace-app .desk-btn:hover:not(:disabled),
-.dace-app .graph-control-btn:hover:not(:disabled),
 .dace-app .settings-content button:hover:not(:disabled),
 .dace-app .record-card-item:hover,
 .dace-app .attachment-card:hover,

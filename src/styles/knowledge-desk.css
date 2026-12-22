@@ -1143,34 +1143,7 @@
   background: var(--bg-app);
 }
 
-.dace-app .knowledge-graph-container.embedded .graph-floating-search-bar,
-.dace-app .knowledge-graph-container.embedded .graph-top-actions,
-.dace-app .knowledge-graph-container.embedded .graph-viewport-controls {
-  display: none;
-}
-
-.dace-app .knowledge-graph-container.embedded .graph-contextual-card {
-  position: absolute;
-  top: auto;
-  right: 12px;
-  bottom: 12px;
-  left: 12px;
-  width: auto;
-  padding: 12px;
-  border-color: var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
-}
-
 .dace-app .knowledge-graph-container.embedded .card-actions { display: none; }
-.dace-app .knowledge-graph-container.embedded .card-title {
-  font-family: var(--font-interface);
-  font-size: 13px;
-}
-.dace-app .knowledge-graph-container.embedded .card-preview,
-.dace-app .knowledge-graph-container.embedded .card-connections-info {
-  font-size: 11px;
-}
 
 .dace-app .kd-root .desk-graph-open {
   position: absolute;
