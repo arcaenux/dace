@@ -10,6 +10,26 @@ and Dace uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **A new Connections map.** Notes that are linked form separate islands with
+  room between them, instead of one clump in the middle. Labels never overlap,
+  note kinds have their own shapes, and the layout is kept between visits:
+  new notes settle next to what they link to, and **Arrange** tidies an island
+  or the whole map, with undo.
+- **Five ways to look at your notes.** Atlas (everything), Focus (one note and
+  its neighbours, a step at a time), Path (how two notes connect through saved
+  links), Structure (Part of, Example of, Builds on and Depends on as a tree)
+  and Timeline (when notes and links were made).
+- **Honest link styles.** Saved links are solid, mentions are hairlines,
+  similar-meaning suggestions are violet dashes that grow stronger with their
+  score, and other suggestions are amber dots. Accepted suggestions keep a
+  small mark showing where they came from.
+- **View panel and inspector in Connections.** Show saved links or
+  suggestions only, hide link kinds or note kinds, set the similarity
+  threshold, and filter by relationship. Select a note to see its links and
+  suggestions with scores, accept or dismiss them, and see which passages made
+  two notes similar.
+- **Meaning search controls.** Settings → Extras shows indexing progress and
+  lets you pause, resume or re-index, or remove the model.
 - **Meaning search and related notes.** After confirmation, Dace downloads a
   verified local model. Search can find notes and highlights by meaning, and
   Related can suggest similar notes. Text stays on this computer.
@@ -104,6 +124,15 @@ and Dace uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   editors and selected text keep it for Cut, Copy and Paste
 
 ### Fixed
+- A collapsed navigation rail now opens as a flyout that closes when you click
+  outside it, press Esc or choose a workspace. The pin keeps it open
+- Search fields show one focus outline instead of a second box inside them
+- The notes list is called **All notes** (it was also called Library), and
+  untitled notes read "Untitled note" everywhere
+- Connections previews showed raw `<u>` tags and Markdown markers
+- Three loading labels showed "â€¦" instead of "…"
+- Empty lists explain why they are empty (search, tag, group or no documents)
+- Settings → Extras showed meaning search status as unreadable text
 - The window can be dragged from empty areas of the top bar and Reader toolbar
   without making buttons or fields start a drag
 - The floating navigation rail overlay closes when you click outside it or
