@@ -935,13 +935,9 @@ export const WorkspaceShell: FC = () => {
               {activeActivity === "workspace" && (
                 <WorkspaceErrorBoundary workspace="Home">
                 <WorkspaceIntro
-                  onOpenCommands={() => openOverlay("command-palette")}
-                  onOpenShortcuts={() => openOverlay("shortcut-reference")}
                   onEnterFocus={() => enterFocusSpace()}
                   onOpenKnowledgeDesk={() => selectActivity("knowledge-desk")}
                   onNewRecord={() => requestIntent({ type: "new-record" })}
-                  onOpenReader={() => selectActivity("reader")}
-                  onOpenGraph={() => selectActivity("knowledge-graph")}
                   onOpenLibrary={() => selectActivity("library")}
                   sources={documents}
                   onOpenSource={openDocument}

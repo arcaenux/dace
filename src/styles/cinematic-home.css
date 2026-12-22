@@ -18,7 +18,7 @@
      can take half the window, and the clock then overlapped the cards. */
   container: home / inline-size;
   /* The rail's fill bulges past its reserved width; keep clear of it. */
-  padding: clamp(32px, 6vh, 72px) clamp(24px, 5vw, 80px) clamp(32px, 6vh, 72px)
+  padding: clamp(24px, 4.5vh, 56px) clamp(24px, 5vw, 80px) clamp(24px, 4.5vh, 56px)
     calc(clamp(24px, 4vw, 64px) + var(--rail-safe-left, 0px) * 2.4);
 }
 
@@ -33,31 +33,176 @@
   margin: 0 auto;
 }
 
-.dace-app .home-review-notice {
-  grid-column: 1 / -1;
+/* Daily review is a quiet card in the right-hand zone, never a full-width row. */
+.dace-app .daily-review {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.dace-app .daily-review-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--hairline);
-  color: var(--body-ink);
-  font-size: 13px;
 }
-.dace-app .home-review-notice span { flex: 1; }
-.dace-app .home-review-notice button,
+
+.dace-app .daily-review-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dace-app .daily-review-count {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  background: var(--state-active);
+  color: var(--text-secondary);
+  font-family: var(--font-interface);
+  font-size: 11px;
+  font-weight: 500;
+}
+
 .dace-app .daily-review button {
-  min-height: 32px;
-  padding: 6px 10px;
-  border: 1px solid var(--hairline);
-  border-radius: 5px;
-  background: var(--surface-card);
-  color: var(--ink);
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  font-family: var(--font-interface);
+  font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
 }
-.dace-app .home-review-notice button:focus-visible,
-.dace-app .daily-review button:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; }
-.dace-app .daily-review { grid-column: 1 / -1; padding: 18px; border: 1px solid var(--hairline); background: var(--surface-card); }
-.dace-app .daily-review > div { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.dace-app .daily-review button:hover:not(:disabled) {
+  border-color: var(--border-medium);
+  color: var(--text-primary);
+}
+
+.dace-app .daily-review button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.dace-app .daily-review button:focus-visible {
+  outline: 2px solid var(--brand-blue);
+  outline-offset: 2px;
+}
+
+.dace-app .daily-review-hide {
+  min-height: 24px !important;
+  padding: 2px 8px !important;
+  border-color: transparent !important;
+  background: transparent !important;
+}
+
+.dace-app .daily-review-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-app);
+}
+
+.dace-app .daily-review-intro p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.dace-app .daily-review-intro-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dace-app .daily-review-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.dace-app .daily-review-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dace-app .daily-review-prompt {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-family: var(--font-editorial);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.dace-app .daily-review-answer {
+  width: 100%;
+  max-height: 120px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow-y: auto;
+  border-left: 2px solid var(--accent-primary);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--bg-app);
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.dace-app .daily-review-reveal {
+  border-color: var(--text-bright) !important;
+  background: var(--text-bright) !important;
+  color: var(--bg-surface) !important;
+}
+
+.dace-app .daily-review-reveal:hover:not(:disabled) {
+  border-color: var(--text-bright) !important;
+  color: var(--bg-surface) !important;
+  opacity: 0.88;
+}
+
+.dace-app .daily-review-grades {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+
+.dace-app .daily-review-grades button {
+  width: 100%;
+  padding: 4px 6px;
+}
+
+.dace-app .daily-review-loading {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px dashed var(--border-subtle);
+  border-radius: var(--radius-lg);
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
 
 /* --------------------------------------------------------------------------
    Clock
@@ -167,23 +312,6 @@
   opacity: 0.88;
 }
 
-.dace-app .home-pill.is-ghost {
-  border-color: transparent;
-  background: transparent;
-  color: var(--text-muted);
-}
-
-.dace-app .home-pill.is-ghost:hover {
-  background: var(--state-hover);
-  color: var(--text-secondary);
-}
-
-.dace-app .home-pill kbd {
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
-}
-
 /* --------------------------------------------------------------------------
    Clean zone
    -------------------------------------------------------------------------- */
@@ -191,7 +319,7 @@
 .dace-app .home-zone {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: clamp(18px, 2.8vh, 26px);
   min-width: 0;
 }
 
@@ -260,11 +388,6 @@
 
 .dace-app .home-continue:hover .home-continue-foot svg {
   color: var(--text-primary);
-}
-
-.dace-app .home-continue.is-empty {
-  border-style: dashed;
-  background: transparent;
 }
 
 .dace-app .home-block {
@@ -340,35 +463,6 @@
   color: var(--text-muted);
   font-family: var(--font-interface);
   font-size: 12px;
-}
-
-.dace-app .home-spaces {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.dace-app .home-space {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 10px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  background: var(--state-hover);
-  color: var(--text-secondary);
-  font-family: var(--font-interface);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.dace-app .home-space:hover {
-  border-color: var(--border-subtle);
-  background: var(--bg-surface);
-  color: var(--text-primary);
 }
 
 /* --------------------------------------------------------------------------
