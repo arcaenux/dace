@@ -15,6 +15,7 @@ import {
 } from "./graphModel.ts";
 import { CATEGORY_INFO, KIND_INFO } from "./graphTheme.ts";
 import { explainSemanticLink, type SemanticLinkExplanation } from "./graphApi.ts";
+import { describeKeystoneGroups, describeReach, type Keystone, type SuggestionInsight } from "./graphInsights.ts";
 
 /**
  * The contextual inspector: everything that belongs next to the canvas
@@ -189,6 +190,11 @@ export interface NodeInspectorProps {
   islandSize: number;
   availability: SuggestionAvailability;
   semanticThreshold: number;
+  /** Reach and ranking for pending suggestions, keyed by edge id. */
+  insights?: Map<string, SuggestionInsight>;
+  /** Set when this note alone holds parts of its island together. */
+  keystone?: Keystone | null;
+  islandName?: string | null;
   onClose: () => void;
   onOpen: (id: string) => void;
   onGoTo: (id: string) => void;
@@ -201,7 +207,7 @@ export interface NodeInspectorProps {
 }
 
 export const NodeInspector: FC<NodeInspectorProps> = (props) => {
-  const { node, edges, nodesById, availability } = props;
+  const { node, edges, nodesById, availability, insights } = props;
   const kind = nodeKind(node);
   const titleOf = (id: string) => nodesById.get(id)?.title || "Untitled note";
 
@@ -213,9 +219,14 @@ export const NodeInspector: FC<NodeInspectorProps> = (props) => {
         const category = classifyEdge(edge);
         return (category === "semantic" && availability.semantic) || (category === "suggestion" && availability.lexical);
       })
-      .sort((a, b) => (edgeScore(b) ?? 0) - (edgeScore(a) ?? 0));
+      // Links that would add something new come first, then by score.
+      .sort((a, b) => {
+        const va = insights?.get(a.id)?.value ?? -1;
+        const vb = insights?.get(b.id)?.value ?? -1;
+        return vb - va || (edgeScore(b) ?? 0) - (edgeScore(a) ?? 0);
+      });
     return { confirmed: confirmedList, suggestions: suggestionList };
-  }, [edges, node.id, availability]);
+  }, [edges, node.id, availability, insights]);
 
   const created = formatDate(node.created_at);
   const updated = formatDate(node.updated_at);
@@ -258,7 +269,11 @@ export const NodeInspector: FC<NodeInspectorProps> = (props) => {
       </div>
       {props.islandSize > 1 ? (
         <div className="cx-island-row">
-          <span className="cx-muted">Island of {props.islandSize} linked notes</span>
+          <span className="cx-muted">
+            {props.islandName && props.islandName !== (node.title || "Untitled note")
+              ? `In “${props.islandName}”, ${props.islandSize} notes`
+              : `Island of ${props.islandSize} linked notes`}
+          </span>
           <span className="cx-island-actions">
             <button type="button" className="cx-link-btn" onClick={() => props.onIsolateIsland(node.id)}>
               <Network size={12} aria-hidden="true" /> Show only
@@ -270,6 +285,11 @@ export const NodeInspector: FC<NodeInspectorProps> = (props) => {
         </div>
       ) : (
         <p className="cx-muted cx-island-row">Not linked to any note yet.</p>
+      )}
+      {props.keystone && (
+        <p className="cx-keystone-note">
+          Holds its island together: without it, the notes split into {describeKeystoneGroups(props.keystone.parts)}.
+        </p>
       )}
 
       <Section title="Linked notes" count={confirmed.length}>
@@ -312,6 +332,7 @@ export const NodeInspector: FC<NodeInspectorProps> = (props) => {
                 const other = edge.source === node.id ? edge.target : edge.source;
                 const score = edgeScore(edge);
                 const hidden = category === "semantic" && score !== null && score < props.semanticThreshold;
+                const insight = insights?.get(edge.id);
                 return (
                   <li key={edge.id} className={`cx-suggestion ${hidden ? "is-below" : ""}`}>
                     <div className="cx-list-row">
@@ -322,6 +343,9 @@ export const NodeInspector: FC<NodeInspectorProps> = (props) => {
                           {hidden && " · below threshold"}
                         </span>
                         <span className="cx-row-title">{titleOf(other)}</span>
+                        {insight && (
+                          <span className={`cx-reach is-${insight.reach}`}>{describeReach(insight)}</span>
+                        )}
                       </button>
                       {category === "semantic" && score !== null && <ScoreBar score={score} />}
                     </div>

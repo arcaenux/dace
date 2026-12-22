@@ -410,7 +410,7 @@
   display: flex;
   justify-content: space-between;
   color: var(--text-muted);
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: var(--type-micro);
   font-weight: 600;
   letter-spacing: var(--tracking-upper-label);
@@ -500,7 +500,7 @@
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-pill);
   color: var(--text-secondary);
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: var(--type-micro);
   font-weight: 600;
   letter-spacing: var(--tracking-upper-label);
@@ -563,7 +563,7 @@
   align-items: center;
   margin: 0;
   color: var(--text-muted);
-  font-family: var(--font-label);
+  font-family: var(--font-interface);
   font-size: var(--type-micro);
   font-weight: 600;
   letter-spacing: var(--tracking-upper-label);
@@ -689,7 +689,7 @@
   padding-left: 10px;
   border-left: 2px solid var(--cx-semantic);
   color: var(--text-secondary);
-  font-family: var(--font-quotation);
+  font-family: var(--font-reading);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -932,3 +932,43 @@
 .dace-app .cx-root .cx-minimap[data-idle="1"] {
   visibility: hidden;
 }
+
+/* Insights: reach of a suggestion, keystones and the Tend list ----------- */
+.dace-app .cx-root .cx-reach {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.dace-app .cx-root .cx-reach.is-joins-islands,
+.dace-app .cx-root .cx-reach.is-far,
+.dace-app .cx-root .cx-reach.is-first-link { color: var(--accent-text); }
+
+.dace-app .cx-root .cx-keystone-note {
+  margin: 0 0 4px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--accent-subtle);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.dace-app .cx-root .cx-btn .cx-count { margin-left: 0; }
+
+.dace-app .cx-root .cx-tend-group .cx-hint { margin: -2px 0 6px; }
+.dace-app .cx-root .cx-tend-empty { padding: 12px 0; }
+
+.dace-app .cx-root .cx-tend-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.dace-app .cx-root .cx-tend-row .cx-row-title { white-space: normal; }
+
+.dace-app .cx-root .cx-tend-actions {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+}
+
+.dace-app .cx-root .cx-tend-more { margin: 4px 0 0 6px; }

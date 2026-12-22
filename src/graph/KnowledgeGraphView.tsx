@@ -22,6 +22,7 @@ import {
   Route,
   Search,
   SlidersHorizontal,
+  Sprout,
   Undo2,
   Wand2,
   X,
@@ -32,7 +33,7 @@ import { stripMarkdownPreview } from "../knowledge/markdownFormat";
 import { useDismissable } from "../core/useDismissable";
 import { isTauriEnvironment } from "../focus/tauriWindow";
 import { useSettings } from "../settings/SettingsContext";
-import { FONT_FALLBACKS, fontStack, readFontStack } from "../settings/fonts";
+import { resolveFontStacks } from "../settings/fonts";
 import {
   DEFAULT_GRAPH_FILTERS,
   EDGE_CATEGORIES,
@@ -73,6 +74,8 @@ import { drawGraph, drawMinimap, hitTestEdge, hitTestNode, type MinimapTransform
 import { readGraphPalette, KIND_INFO, type GraphPalette } from "./graphTheme";
 import { loadGraphPositions, saveGraphPositions } from "./graphApi";
 import { EdgeInspector, NodeInspector, PathInspector, CategorySwatch } from "./GraphInspector";
+import { GraphTend } from "./GraphTend";
+import { computeInsights } from "./graphInsights";
 import { GraphViewPanel } from "./GraphViewPanel";
 
 interface KnowledgeGraphViewProps {
@@ -174,6 +177,7 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
   const [searchOpen, setSearchOpen] = useState(false);
   const [activeResult, setActiveResult] = useState(0);
   const [panel, setPanel] = useState<"view" | "arrange" | null>(null);
+  const [tendOpen, setTendOpen] = useState(false);
   const [undoSnapshot, setUndoSnapshot] = useState<Map<string, StoredPosition> | null>(null);
 
   useDismissable(searchOpen && query.trim().length > 0, () => setSearchOpen(false), searchWrapRef, {
@@ -220,8 +224,10 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
   const fittedRef = useRef(false);
   const familyRef = useRef<"atlas" | "structure" | "timeline">("atlas");
 
-  const labelFont = fontStack(settings.appearance.appFont, "app");
-  const monoFont = readFontStack("--font-mono", FONT_FALLBACKS.mono);
+  // Labels follow the Interface font and edge tags the Code font.
+  const fontStacks = resolveFontStacks(settings.appearance);
+  const labelFont = fontStacks.interface;
+  const monoFont = fontStacks.code;
 
   // ---- Persistence --------------------------------------------------------
   const persist = useCallback(
@@ -353,6 +359,14 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
   );
   const sceneRef = useRef(scene);
   sceneRef.current = scene;
+
+  // What the map means: ranked suggestions, unlinked notes, keystones, island names.
+  const insights = useMemo(
+    () => computeInsights(data.nodes, data.edges, { semanticThreshold: filters.semanticThreshold, availability }),
+    [data, filters.semanticThreshold, availability]
+  );
+  const islandNamesRef = useRef<Map<string, string>>(new Map());
+  islandNamesRef.current = useMemo(() => new Map(insights.islands.map((island) => [island.key, island.title])), [insights]);
   const inputRef = useRef(input);
   inputRef.current = input;
   const selectedNodeIdRef = useRef(selectedNodeId);
@@ -398,6 +412,7 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
       positions: displayRef.current,
       hoveredId: hoveredRef.current,
       islands: frames.islands,
+      islandNames: islandNamesRef.current,
       isolatedBlock: isolateIdsRef.current ? null : frames.block,
       modeLayout: modeLayoutRef.current,
       timeCursorX,
@@ -453,7 +468,7 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
   useEffect(() => {
     paletteRef.current = null;
     scheduleDraw();
-  }, [settings.appearance.colorMode, settings.appearance.appFont, scheduleDraw]);
+  }, [settings.appearance.colorMode, labelFont, monoFont, scheduleDraw]);
 
   useEffect(
     () => () => {
@@ -1022,6 +1037,7 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
       if (searchOpen) setSearchOpen(false);
       else if (panel) setPanel(null);
       else if (selectedEdgeId || selectedNodeId) clearSelection();
+      else if (tendOpen) setTendOpen(false);
       else if (isolateKey) setIsolateKey(null);
       else if (mode !== "atlas" && !embedded) changeMode("atlas");
       return;
@@ -1094,12 +1110,16 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
   }, [mode, scene]);
 
   const showInspector = !embedded && (mode === "path" || selectedNode || selectedEdge);
+  // Tend sits where the inspector goes; choosing something from it opens the
+  // inspector, and closing that brings the list back.
+  const showTend = !embedded && tendOpen && !showInspector;
+  const tendCount = insights.bridges.length + insights.orphans.length;
 
   // ---- Render ---------------------------------------------------------------
   return (
     <div
       ref={containerRef}
-      className={`knowledge-graph-container cx-root ${embedded ? "embedded" : ""} ${showInspector ? "has-inspector" : ""}`}
+      className={`knowledge-graph-container cx-root ${embedded ? "embedded" : ""} ${showInspector || showTend ? "has-inspector" : ""}`}
       tabIndex={0}
       onKeyDown={handleKeyDown}
       aria-label={embedded ? "Note connections" : "Connections workspace"}
@@ -1195,6 +1215,19 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
 
       {!embedded && (
         <div className="cx-top-right">
+          <button
+            type="button"
+            className={`cx-btn ${tendOpen ? "is-pressed" : ""}`}
+            onClick={() => {
+              if (!tendOpen && mode === "path") changeMode("atlas");
+              setTendOpen(!tendOpen);
+            }}
+            aria-pressed={tendOpen}
+            title="What to connect next"
+          >
+            <Sprout size={14} aria-hidden="true" /> Tend
+            {tendCount > 0 && <span className="cx-count">{tendCount}</span>}
+          </button>
           <div className="cx-popover-anchor" ref={viewAnchorRef}>
             <button
               type="button"
@@ -1304,6 +1337,25 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
         </div>
       )}
 
+      {showTend && (
+        <GraphTend
+          insights={insights}
+          nodesById={nodesById}
+          availability={availability}
+          onClose={() => setTendOpen(false)}
+          // The chosen row unmounts; keep focus in the view so Esc returns here.
+          onGoTo={(id) => {
+            containerRef.current?.focus({ preventScroll: true });
+            goTo(id);
+          }}
+          onSelectEdge={(id) => {
+            containerRef.current?.focus({ preventScroll: true });
+            setSelectedEdgeId(id);
+          }}
+          onDecide={handleDecide}
+        />
+      )}
+
       {/* Inspector */}
       {showInspector && mode === "path" && !selectedEdge && (
         <PathInspector
@@ -1348,6 +1400,9 @@ export const KnowledgeGraphView: FC<KnowledgeGraphViewProps> = ({
           islandSize={islandIdsOf(selectedNode.id).length}
           availability={availability}
           semanticThreshold={filters.semanticThreshold}
+          insights={insights.suggestions}
+          keystone={insights.keystones.find((keystone) => keystone.id === selectedNode.id) ?? null}
+          islandName={insights.islandByNode.get(selectedNode.id)?.title ?? null}
           onClose={clearSelection}
           onOpen={onOpenRecordInDesk}
           onGoTo={goTo}

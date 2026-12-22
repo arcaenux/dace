@@ -34,6 +34,8 @@ export interface DrawOptions {
   positions: Map<string, Point>;
   hoveredId: string | null;
   islands: IslandFrame[] | null;
+  /** Island names (its most linked note), keyed by island key. */
+  islandNames?: Map<string, string> | null;
   isolatedBlock: { bounds: Bounds; count: number } | null;
   modeLayout: ModeLayout | null;
   timeCursorX: number | null;
@@ -169,6 +171,48 @@ function drawIslands(opts: DrawOptions) {
     ctx.fillStyle = `rgb(${palette.island})`;
     ctx.stroke();
     ctx.fill();
+  }
+  ctx.restore();
+  drawIslandNames(opts, pad);
+}
+
+/**
+ * Overview names: what each island is about, above its outline. Only while
+ * zoomed out, where note labels are sparse; they never overlap each other.
+ */
+function drawIslandNames(opts: DrawOptions, pad: number) {
+  const { ctx, camera, palette, fonts } = opts;
+  if (!opts.islands || !opts.islandNames || camera.zoom >= 0.85) return;
+  const placed: Rect[] = [];
+  ctx.save();
+  ctx.font = `600 12px ${fonts.label}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  const frames = [...opts.islands].sort((a, b) => b.ids.length - a.ids.length);
+  for (const frame of frames) {
+    if (frame.ids.length < 3) continue;
+    const name = opts.islandNames.get(frame.key);
+    if (!name || !frame.ids.some((id) => opts.scene.nodeById.has(id))) continue;
+    let top = Infinity;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    for (const point of frame.hull) {
+      const s = toScreen(point, camera);
+      top = Math.min(top, s.y);
+      minX = Math.min(minX, s.x);
+      maxX = Math.max(maxX, s.x);
+    }
+    const short = name.length > 34 ? `${name.slice(0, 33).trimEnd()}…` : name;
+    const text = `${short} · ${frame.ids.length}`;
+    const width = ctx.measureText(text).width;
+    const x = (minX + maxX) / 2;
+    const y = top - pad - 8;
+    const rect = { x0: x - width / 2 - 4, y0: y - 14, x1: x + width / 2 + 4, y1: y + 4 };
+    if (rect.x1 < 0 || rect.x0 > opts.width || rect.y1 < 0 || rect.y0 > opts.height) continue;
+    if (placed.some((other) => intersects(rect, other))) continue;
+    placed.push(rect);
+    ctx.fillStyle = rgba(palette.textSecondary, 0.95);
+    ctx.fillText(text, x, y);
   }
   ctx.restore();
 }
